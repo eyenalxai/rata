@@ -3,7 +3,7 @@ import type { FileSystem, Path, Terminal } from "effect"
 import { Context, Effect, Layer, Option, Redacted, Stdio } from "effect"
 
 import type { LabelOperations } from "@/api/label"
-import type { TeamCreateError, TeamNotFoundError, TeamUpdateError } from "@/api/team"
+import type { TeamNotFoundError } from "@/api/team"
 import type { AuthStoreError } from "@/config/auth/error"
 import type { LinkTargetOptions, TimezoneChange } from "@/config/link/team"
 import type { RepoConfigError } from "@/config/repo"
@@ -46,9 +46,7 @@ type LinkServiceShape = {
     | LinearApiError
     | LinkError
     | RepoConfigError
-    | TeamCreateError
-    | TeamNotFoundError
-    | TeamUpdateError,
+    | TeamNotFoundError,
     FileSystem.FileSystem | Path.Path | Terminal.Terminal
   >
 }

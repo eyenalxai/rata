@@ -120,7 +120,7 @@ describe("ProjectService.restore", () => {
         return yield* projects.restore(missing)
       }).pipe(Effect.flip),
     )
-    expect(error._tag).toBe("ProjectRestoreError")
+    expect(error._tag).toBe("LinearInternalError")
     expect(error.message).toContain("Missing")
   })
 })

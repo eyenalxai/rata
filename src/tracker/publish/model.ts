@@ -7,7 +7,6 @@ import type { TeamId } from "@/domain/id"
 import type { PlanStatus, WriteAction } from "@/domain/plan"
 import type { Priority } from "@/domain/priority"
 import type { PublishDocument, PublishKind } from "@/domain/publish"
-import type { LinearClientShape } from "@/linear/client"
 import type { LinearGatewayShape } from "@/linear/gateway"
 import type { IssueSummary } from "@/tracker/model"
 import type { IssueWriteFailure } from "@/tracker/write/model"
@@ -115,7 +114,6 @@ type PublishResult = {
 }
 
 type PublishDependencies = {
-  readonly client: LinearClientShape
   readonly gateway: LinearGatewayShape
   readonly contexts: ContextResolver["Service"]
   readonly resolvers: ReturnType<typeof makeIssueWriteResolvers>

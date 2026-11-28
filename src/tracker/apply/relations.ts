@@ -4,7 +4,7 @@ import type { ApplyDocument, ApplyRelations } from "@/domain/apply"
 import type { IssueId } from "@/domain/id"
 import type { WriteAction } from "@/domain/plan"
 import type { RelationKind } from "@/domain/relation"
-import type { LinearClientShape } from "@/linear/client"
+import type { MutationRunner } from "@/linear/mutation"
 import type { ApplyPlanOptions } from "@/tracker/apply/model"
 import type { IssueWorkingSetFull } from "@/tracker/model"
 import type { ApplyPlanError, ApplyStep } from "@/tracker/plan"
@@ -14,11 +14,10 @@ import { TrackerError } from "@/domain/error"
 import { relationKindInfo } from "@/domain/relation"
 import { CreateRelationResponse, DeleteRelationResponse } from "@/linear/decode/issue"
 import { createRelationMutation, deleteRelationMutation } from "@/tracker/write/documents"
-import { unwrapRelation } from "@/tracker/write/model"
 import { planRelationUnlinks } from "@/tracker/write/relation-plan"
 
 type RelationDependencies = {
-  readonly client: LinearClientShape
+  readonly mutations: MutationRunner
   readonly resolvers: ReturnType<typeof makeIssueWriteResolvers>
 }
 
@@ -151,19 +150,19 @@ const additionSteps = Effect.fn("IssueApply.planRelationAdditions")(function* pl
         target.kind,
         target.target,
         "updated",
-        dependencies.client
-          .execute(
-            createRelationMutation,
-            {
-              input: {
-                issueId: info.inverse ? target.targetId : snapshot.id,
-                relatedIssueId: info.inverse ? snapshot.id : target.targetId,
-                type: info.type,
-              },
+        dependencies.mutations.runUnit({
+          document: createRelationMutation,
+          variables: {
+            input: {
+              issueId: info.inverse ? target.targetId : snapshot.id,
+              relatedIssueId: info.inverse ? snapshot.id : target.targetId,
+              type: info.type,
             },
-            CreateRelationResponse,
-          )
-          .pipe(Effect.flatMap((data) => unwrapRelation(data.issueRelationCreate))),
+          },
+          response: CreateRelationResponse,
+          success: (data) => data.issueRelationCreate.success,
+          message: "Linear did not apply the relation change.",
+        }),
       ),
     )
   }
@@ -220,9 +219,13 @@ const removalSteps = Effect.fn("IssueApply.planRelationRemovals")(function* plan
             changes: { relation: plan.kind, issue: plan.target },
           },
         ],
-        execute: dependencies.client
-          .execute(deleteRelationMutation, { id: relationId }, DeleteRelationResponse)
-          .pipe(Effect.flatMap((data) => unwrapRelation(data.issueRelationDelete))),
+        execute: dependencies.mutations.runUnit({
+          document: deleteRelationMutation,
+          variables: { id: relationId },
+          response: DeleteRelationResponse,
+          success: (data) => data.issueRelationDelete.success,
+          message: "Linear did not remove the relation.",
+        }),
       })
     }
   }

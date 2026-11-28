@@ -1,10 +1,11 @@
 import { Effect, Schema } from "effect"
 
-import type { LinearClientShape } from "@/linear/client"
+import type { MutationRunner } from "@/linear/mutation"
 import type { IssueWorkingSetFull } from "@/tracker/model"
 import type { ApplyPlanError, ApplyStep } from "@/tracker/plan"
 
 import { TrackerError } from "@/domain/error"
+import { mutationValue } from "@/linear/mutation"
 import { attachGitHubPrMutation } from "@/tracker/write/documents"
 
 const AttachPrResponse = Schema.Struct({
@@ -15,7 +16,7 @@ const AttachPrResponse = Schema.Struct({
 })
 
 type PrDependencies = {
-  readonly client: LinearClientShape
+  readonly mutations: MutationRunner
 }
 
 const planPrStep = (
@@ -53,25 +54,19 @@ const planPrStep = (
     execute:
       status === "skipped"
         ? Effect.void
-        : dependencies.client
-            .execute(
-              attachGitHubPrMutation,
-              { issueId: snapshot.id, url: trimmed },
-              AttachPrResponse,
-            )
-            .pipe(
-              Effect.flatMap((data) =>
-                data.attachmentLinkGitHubPR.success
-                  ? Effect.void
-                  : Effect.fail(
-                      new TrackerError({
-                        code: "internal",
-                        message: "Linear did not attach the pull request.",
-                        hint: null,
-                      }),
-                    ),
-              ),
-            ),
+        : dependencies.mutations
+            .run({
+              document: attachGitHubPrMutation,
+              variables: { issueId: snapshot.id, url: trimmed },
+              response: AttachPrResponse,
+              select: (data) =>
+                mutationValue(
+                  data.attachmentLinkGitHubPR.success,
+                  data.attachmentLinkGitHubPR.attachment,
+                ),
+              message: "Linear did not attach the pull request.",
+            })
+            .pipe(Effect.asVoid),
   })
 }
 

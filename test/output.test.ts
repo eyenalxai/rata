@@ -2,13 +2,13 @@ import { runTest } from "@test/app"
 import { describe, expect, test } from "bun:test"
 import { Effect } from "effect"
 
-import { LabelCreateError } from "@/api/label"
+import { LabelExistsError } from "@/api/label"
 import { TeamResolutionError } from "@/api/team"
 import { JsonOutput, reportFailure } from "@/cli/output"
 import { LinearNetworkError, LinearRateLimitError } from "@/linear/errors"
 
 const runReport = (
-  error: LinearNetworkError | LinearRateLimitError | LabelCreateError | TeamResolutionError,
+  error: LinearNetworkError | LinearRateLimitError | LabelExistsError | TeamResolutionError,
   env: Record<string, string>,
   lines: string[],
   json = false,
@@ -65,7 +65,11 @@ describe("reportFailure", () => {
   test("maps a duplicate label to conflict", async () => {
     const lines: string[] = []
     await runReport(
-      new LabelCreateError({ name: "bug", message: "The label already exists." }),
+      new LabelExistsError({
+        name: "bug",
+        existingName: "Bug",
+        message: "The label already exists.",
+      }),
       {},
       lines,
       true,

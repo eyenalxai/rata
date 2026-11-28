@@ -5,7 +5,7 @@ import type { ResolvedContext } from "@/context/model"
 import type { ContextResolver } from "@/context/resolve"
 import type { ApplyDocument } from "@/domain/apply"
 import type { WriteAction } from "@/domain/plan"
-import type { LinearClientShape } from "@/linear/client"
+import type { MutationRunner } from "@/linear/mutation"
 import type { IssueWorkingSetFull } from "@/tracker/model"
 import type { ApplyPlanError, ApplyStep } from "@/tracker/plan"
 import type { makeIssueWriteResolvers } from "@/tracker/write/resolvers"
@@ -14,9 +14,9 @@ import { TrackerError } from "@/domain/error"
 import { isUuid, userId } from "@/domain/id"
 import { parsePriority, priorityValue } from "@/domain/priority"
 import { UpdateIssueResponse } from "@/linear/decode/issue"
+import { mutationValue } from "@/linear/mutation"
 import { AssigneeInputError } from "@/tracker/error"
 import { updateIssueMutation } from "@/tracker/write/documents"
-import { unwrapIssue } from "@/tracker/write/model"
 
 type FieldName = "title" | "state" | "assignee" | "priority" | "project" | "parent"
 
@@ -28,7 +28,7 @@ type FieldPlan = {
 }
 
 type FieldDependencies = {
-  readonly client: LinearClientShape
+  readonly mutations: MutationRunner
   readonly contexts: ContextResolver["Service"]
   readonly resolvers: ReturnType<typeof makeIssueWriteResolvers>
 }
@@ -242,13 +242,15 @@ const planFieldStep = Effect.fn("IssueApply.planFieldStep")(function* planFieldW
     execute:
       status === "skipped"
         ? Effect.void
-        : dependencies.client
-            .execute(
-              updateIssueMutation,
-              { id: snapshot.id, input: inputOfPlans(updated) },
-              UpdateIssueResponse,
-            )
-            .pipe(Effect.flatMap((data) => unwrapIssue(data.issueUpdate))),
+        : dependencies.mutations
+            .run({
+              document: updateIssueMutation,
+              variables: { id: snapshot.id, input: inputOfPlans(updated) },
+              response: UpdateIssueResponse,
+              select: (data) => mutationValue(data.issueUpdate.success, data.issueUpdate.issue),
+              message: "Linear did not update the issue fields.",
+            })
+            .pipe(Effect.asVoid),
   }
 })
 

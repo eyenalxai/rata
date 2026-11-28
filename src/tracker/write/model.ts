@@ -1,5 +1,3 @@
-import { Effect, Schema } from "effect"
-
 import type { LabelNotFoundError } from "@/api/label"
 import type { ProjectNotFoundError } from "@/api/project/errors"
 import type { TeamNotFoundError, TeamResolutionError } from "@/api/team"
@@ -15,21 +13,15 @@ import type { PlanStatus } from "@/domain/plan"
 import type { Priority } from "@/domain/priority"
 import type { RelationKind } from "@/domain/relation"
 import type { LinearClientShape } from "@/linear/client"
-import type { IssueComment, IssueSummaryNode } from "@/linear/decode/issue"
 import type { LinearApiError } from "@/linear/errors"
 import type { LinearGatewayShape } from "@/linear/gateway"
 import type { IssueSummary } from "@/tracker/model"
 import type { IssueRefNotFoundError } from "@/tracker/read/batch"
-
-import { toSummary } from "@/tracker/model"
-
-class IssueWriteError extends Schema.TaggedError<IssueWriteError>()("IssueWriteError", {
-  code: Schema.tag("internal"),
-  message: Schema.String,
-}) {}
+import type { MutationRunner } from "@/tracker/write/mutation"
 
 type IssueWriteDependencies = {
   readonly client: LinearClientShape
+  readonly mutations: MutationRunner
   readonly contexts: ContextResolver["Service"]
   readonly gateway: LinearGatewayShape
 }
@@ -72,7 +64,6 @@ type ResolvedRelationTarget = {
 type IssueWriteFailure =
   | InvalidIssueRef
   | IssueRefNotFoundError
-  | IssueWriteError
   | ConflictError
   | ContextLabelNotFoundError
   | ContextResolveError
@@ -95,36 +86,9 @@ type IssueCreatePlan = {
 
 const isNoneValue = (value: string): boolean => value.toLowerCase() === "none"
 
-const unwrapRelation = (payload: {
-  readonly success: boolean
-}): Effect.Effect<void, IssueWriteError> =>
-  payload.success
-    ? Effect.void
-    : Effect.fail(new IssueWriteError({ message: "Linear did not apply the relation change." }))
-
-const unwrapIssue = (payload: {
-  readonly success: boolean
-  readonly issue: IssueSummaryNode | null
-}): Effect.Effect<IssueSummary, IssueWriteError> =>
-  payload.success && payload.issue !== null
-    ? Effect.succeed(toSummary(payload.issue))
-    : Effect.fail(new IssueWriteError({ message: "Linear did not apply the change." }))
-
-const unwrapComment = (
-  payload: {
-    readonly success: boolean
-    readonly comment: IssueComment | null
-  },
-  message = "Linear did not create the comment.",
-): Effect.Effect<IssueComment, IssueWriteError> =>
-  payload.success && payload.comment !== null
-    ? Effect.succeed(payload.comment)
-    : Effect.fail(new IssueWriteError({ message }))
-
 export {
   type BulkWriteResult,
   type BulkWriteSuccess,
-  IssueWriteError,
   isNoneValue,
   type IssueCreatePlan,
   type IssueWriteDependencies,
@@ -132,8 +96,5 @@ export {
   type IssueRelationChanges,
   type ResolvedLabel,
   type ResolvedRelationTarget,
-  unwrapComment,
-  unwrapIssue,
-  unwrapRelation,
   type WriteStatus,
 }

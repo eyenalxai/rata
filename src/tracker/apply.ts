@@ -16,6 +16,7 @@ import { planRelationSteps } from "@/tracker/apply/relations"
 import { planSectionStep } from "@/tracker/apply/sections"
 import { IssueReader } from "@/tracker/read"
 import { makeCommentWrites } from "@/tracker/write/comments"
+import { makeMutationRunner } from "@/linear/mutation"
 import { makeIssueWriteResolvers } from "@/tracker/write/resolvers"
 import { makeVisibilityChecks } from "@/tracker/write/visibility"
 
@@ -85,14 +86,16 @@ class IssueApply extends Context.Service<IssueApply, IssueApplyShape>()(
       const contexts = yield* ContextResolver
       const reader = yield* IssueReader
       const client = gateway.client
-      const resolvers = makeIssueWriteResolvers({ client, contexts, gateway })
+      const mutations = makeMutationRunner(client)
+      const resolvers = makeIssueWriteResolvers({ client, mutations, contexts, gateway })
       const comments = makeCommentWrites({
         client,
+        mutations,
         resolvers,
         visibility: makeVisibilityChecks({ client }),
       })
       const dependencies: ApplyDependencies = {
-        client,
+        mutations,
         gateway,
         contexts,
         reader,

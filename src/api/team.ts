@@ -2,17 +2,18 @@ import type { Redacted } from "effect"
 
 import { Context, Effect, Layer, Schema } from "effect"
 
-import type { LinearClientShape } from "@/linear/client"
 import type { Connection, PageOptions } from "@/linear/connection"
 import type { Team, TeamDetail } from "@/linear/decode/team"
 import type { LinearApiError } from "@/linear/errors"
 import type { LinearGatewayShape } from "@/linear/gateway"
+import type { MutationRunner } from "@/tracker/write/mutation"
 
 import { LinearClient } from "@/api/client"
 import { teamCreateMutation, teamDeleteMutation, teamUpdateMutation } from "@/api/team/queries"
 import { isUuid, teamId } from "@/domain/id"
 import { DeletePayload, TeamWritePayload } from "@/linear/decode/team"
 import { LinearGateway } from "@/linear/gateway"
+import { makeMutationRunner, mutationValue } from "@/tracker/write/mutation"
 
 class TeamNotFoundError extends Schema.TaggedError<TeamNotFoundError>()("TeamNotFoundError", {
   code: Schema.tag("not_found"),
@@ -22,24 +23,6 @@ class TeamNotFoundError extends Schema.TaggedError<TeamNotFoundError>()("TeamNot
 
 class TeamResolutionError extends Schema.TaggedError<TeamResolutionError>()("TeamResolutionError", {
   code: Schema.tag("not_linked"),
-  message: Schema.String,
-}) {}
-
-class TeamCreateError extends Schema.TaggedError<TeamCreateError>()("TeamCreateError", {
-  code: Schema.tag("internal"),
-  name: Schema.String,
-  message: Schema.String,
-}) {}
-
-class TeamDeleteError extends Schema.TaggedError<TeamDeleteError>()("TeamDeleteError", {
-  code: Schema.tag("internal"),
-  key: Schema.String,
-  message: Schema.String,
-}) {}
-
-class TeamUpdateError extends Schema.TaggedError<TeamUpdateError>()("TeamUpdateError", {
-  code: Schema.tag("internal"),
-  key: Schema.String,
   message: Schema.String,
 }) {}
 
@@ -65,12 +48,9 @@ type TeamOperations = {
   readonly details: (ref: string) => Effect.Effect<TeamDetail, LinearApiError | TeamNotFoundError>
   readonly create: (
     options: TeamCreateOptions,
-  ) => Effect.Effect<Team, LinearApiError | TeamCreateError | TeamNotFoundError>
-  readonly updateTimezone: (
-    team: Team,
-    timezone: string,
-  ) => Effect.Effect<Team, LinearApiError | TeamUpdateError>
-  readonly delete: (team: Team) => Effect.Effect<DeletedTeam, LinearApiError | TeamDeleteError>
+  ) => Effect.Effect<Team, LinearApiError | TeamNotFoundError>
+  readonly updateTimezone: (team: Team, timezone: string) => Effect.Effect<Team, LinearApiError>
+  readonly delete: (team: Team) => Effect.Effect<DeletedTeam, LinearApiError>
 }
 
 type TeamServiceShape = TeamOperations & {
@@ -95,7 +75,7 @@ const requireTeam = (
 
 const makeTeamOperations = (
   gateway: LinearGatewayShape,
-  client: LinearClientShape,
+  mutations: MutationRunner,
 ): TeamOperations => {
   const list = Effect.fn("TeamService.list")(function* listTeams(options: PageOptions) {
     return yield* gateway.team.list(options)
@@ -149,51 +129,37 @@ const makeTeamOperations = (
         ? options.copySettingsFrom
         : (yield* byKey(options.copySettingsFrom)).id
     }
-    const data = yield* client.execute(
-      teamCreateMutation,
+    return yield* mutations.run({
+      document: teamCreateMutation,
       variables,
-      Schema.Struct({ teamCreate: TeamWritePayload }),
-    )
-    if (!data.teamCreate.success || data.teamCreate.team === null) {
-      return yield* new TeamCreateError({
-        name: options.name,
-        message: `Linear did not create the team ${options.name}.`,
-      })
-    }
-    return data.teamCreate.team
+      response: Schema.Struct({ teamCreate: TeamWritePayload }),
+      select: (payload) => mutationValue(payload.teamCreate.success, payload.teamCreate.team),
+      message: `Linear did not create the team ${options.name}.`,
+    })
   })
 
   const updateTimezone = Effect.fn("TeamService.updateTimezone")(function* updateTeamTimezone(
     team: Team,
     timezone: string,
   ) {
-    const data = yield* client.execute(
-      teamUpdateMutation,
-      { id: team.id, input: { timezone } },
-      Schema.Struct({ teamUpdate: TeamWritePayload }),
-    )
-    if (!data.teamUpdate.success || data.teamUpdate.team === null) {
-      return yield* new TeamUpdateError({
-        key: team.key,
-        message: `Linear did not update the timezone of the team ${team.key}.`,
-      })
-    }
-    return data.teamUpdate.team
+    return yield* mutations.run({
+      document: teamUpdateMutation,
+      variables: { id: team.id, input: { timezone } },
+      response: Schema.Struct({ teamUpdate: TeamWritePayload }),
+      select: (payload) => mutationValue(payload.teamUpdate.success, payload.teamUpdate.team),
+      message: `Linear did not update the timezone of the team ${team.key}.`,
+    })
   })
 
   const deleteTeam = Effect.fn("TeamService.delete")(function* deleteTeam(team: Team) {
-    const data = yield* client.execute(
-      teamDeleteMutation,
-      { id: team.id },
-      Schema.Struct({ teamDelete: DeletePayload }),
-    )
-    if (!data.teamDelete.success) {
-      return yield* new TeamDeleteError({
-        key: team.key,
-        message: `Linear did not delete the team ${team.key}.`,
-      })
-    }
-    return { id: teamId(data.teamDelete.entityId), key: team.key, name: team.name }
+    const entityId = yield* mutations.run({
+      document: teamDeleteMutation,
+      variables: { id: team.id },
+      response: Schema.Struct({ teamDelete: DeletePayload }),
+      select: (payload) => mutationValue(payload.teamDelete.success, payload.teamDelete.entityId),
+      message: `Linear did not delete the team ${team.key}.`,
+    })
+    return { id: teamId(entityId), key: team.key, name: team.name }
   })
 
   return { byId, byKey, byName, create, delete: deleteTeam, details, list, updateTimezone }
@@ -208,8 +174,11 @@ class TeamService extends Context.Service<TeamService, TeamServiceShape>()(
       const gateway = yield* LinearGateway
       const client = yield* LinearClient
       return TeamService.of({
-        ...makeTeamOperations(gateway, client),
-        withKey: (apiKey) => makeTeamOperations(gateway.withKey(apiKey), client.withKey(apiKey)),
+        ...makeTeamOperations(gateway, makeMutationRunner(client)),
+        withKey: (apiKey) => {
+          const scoped = client.withKey(apiKey)
+          return makeTeamOperations(gateway.withKey(apiKey), makeMutationRunner(scoped))
+        },
       })
     }),
   )
@@ -217,12 +186,9 @@ class TeamService extends Context.Service<TeamService, TeamServiceShape>()(
 
 export {
   type DeletedTeam,
-  TeamCreateError,
   type TeamCreateOptions,
-  TeamDeleteError,
   TeamNotFoundError,
   type TeamOperations,
   TeamResolutionError,
   TeamService,
-  TeamUpdateError,
 }

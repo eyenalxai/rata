@@ -1,7 +1,7 @@
 import type { HttpClientRequest } from "effect/http"
 
 import { describe, expect, test } from "bun:test"
-import { Clock, ConfigProvider, Effect, Fiber, Layer, Option, Redacted } from "effect"
+import { Clock, ConfigProvider, Effect, Fiber, Layer, Option, Redacted, Schema } from "effect"
 import { HttpClient, HttpClientError, HttpClientResponse } from "effect/http"
 import { TestClock } from "effect/testing"
 

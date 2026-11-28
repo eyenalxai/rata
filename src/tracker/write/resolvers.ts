@@ -13,12 +13,18 @@ import { isUuid, projectId as asProjectId, userId as asUserId } from "@/domain/i
 import { parseRefOrFail } from "@/domain/issue-ref"
 import { collectConnection, pageSize } from "@/linear/connection"
 import { AddLabelResponse, RemoveLabelResponse } from "@/linear/decode/issue"
+import { toSummary } from "@/tracker/model"
 import { resolveLabels as resolveLabelNames, resolveStateName } from "@/tracker/resolve"
 import { addLabelMutation, removeLabelMutation } from "@/tracker/write/documents"
-import { unwrapIssue } from "@/tracker/write/model"
+import { mutationValue } from "@/tracker/write/mutation"
 import { makeRelationResolvers } from "@/tracker/write/relations"
 
-const makeIssueWriteResolvers = ({ client, contexts, gateway }: IssueWriteDependencies) => {
+const makeIssueWriteResolvers = ({
+  client,
+  mutations,
+  contexts,
+  gateway,
+}: IssueWriteDependencies) => {
   const resolveIssueId = Effect.fn("IssueWriter.resolveIssueId")(function* resolveIssueId(
     input: string,
   ) {
@@ -40,20 +46,30 @@ const makeIssueWriteResolvers = ({ client, contexts, gateway }: IssueWriteDepend
     issueId: IssueId,
     labelId: LabelId,
   ) {
-    const data = yield* client.execute(addLabelMutation, { id: issueId, labelId }, AddLabelResponse)
-    return yield* unwrapIssue(data.issueAddLabel)
+    return yield* mutations
+      .run({
+        document: addLabelMutation,
+        variables: { id: issueId, labelId },
+        response: AddLabelResponse,
+        select: (data) => mutationValue(data.issueAddLabel.success, data.issueAddLabel.issue),
+        message: "Linear did not add the label.",
+      })
+      .pipe(Effect.map(toSummary))
   })
 
   const removeLabel = Effect.fn("IssueWriter.removeLabel")(function* removeLabel(
     issueId: IssueId,
     labelId: LabelId,
   ) {
-    const data = yield* client.execute(
-      removeLabelMutation,
-      { id: issueId, labelId },
-      RemoveLabelResponse,
-    )
-    return yield* unwrapIssue(data.issueRemoveLabel)
+    return yield* mutations
+      .run({
+        document: removeLabelMutation,
+        variables: { id: issueId, labelId },
+        response: RemoveLabelResponse,
+        select: (data) => mutationValue(data.issueRemoveLabel.success, data.issueRemoveLabel.issue),
+        message: "Linear did not remove the label.",
+      })
+      .pipe(Effect.map(toSummary))
   })
 
   const resolveAssignee = Effect.fn("IssueWriter.resolveAssignee")(function* resolveAssignee(

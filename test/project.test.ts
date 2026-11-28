@@ -86,7 +86,7 @@ describe("ProjectService.delete", () => {
         return yield* projects.delete(missing)
       }).pipe(Effect.flip),
     )
-    expect(error._tag).toBe("ProjectDeleteError")
+    expect(error._tag).toBe("LinearInternalError")
     expect(error.message).toContain("Missing")
   })
 })

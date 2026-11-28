@@ -1,15 +1,15 @@
 import type { ContextResolver } from "@/context/resolve"
 import type { ApplyDocument, ApplyRelations } from "@/domain/apply"
-import type { LinearClientShape } from "@/linear/client"
 import type { LinearGatewayShape } from "@/linear/gateway"
 import type { IssueWorkingSetFull } from "@/tracker/model"
 import type { ApplyCommand } from "@/tracker/plan"
 import type { IssueReader } from "@/tracker/read"
 import type { makeCommentWrites } from "@/tracker/write/comments"
+import type { MutationRunner } from "@/tracker/write/mutation"
 import type { makeIssueWriteResolvers } from "@/tracker/write/resolvers"
 
 type ApplyDependencies = {
-  readonly client: LinearClientShape
+  readonly mutations: MutationRunner
   readonly gateway: LinearGatewayShape
   readonly contexts: ContextResolver["Service"]
   readonly reader: IssueReader["Service"]

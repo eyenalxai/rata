@@ -5,7 +5,7 @@ import type { ContextResolver } from "@/context/resolve"
 import type { IssueId } from "@/domain/id"
 import type { IssueDefaults } from "@/domain/issue-defaults"
 import type { Priority } from "@/domain/priority"
-import type { LinearClientShape } from "@/linear/client"
+import type { MutationRunner } from "@/linear/mutation"
 import type { ResolvedLabel } from "@/tracker/write/model"
 import type { makeIssueWriteResolvers } from "@/tracker/write/resolvers"
 import type { makeVisibilityChecks } from "@/tracker/write/visibility"
@@ -13,12 +13,14 @@ import type { IssueCreateOptions } from "@/tracker/write/write-types"
 
 import { priorityValue } from "@/domain/priority"
 import { CreateIssueResponse } from "@/linear/decode/issue"
+import { mutationValue } from "@/linear/mutation"
+import { toSummary } from "@/tracker/model"
 import { requireTeamId, resolveStateName } from "@/tracker/resolve"
 import { createIssueMutation } from "@/tracker/write/documents"
-import { isNoneValue, unwrapIssue } from "@/tracker/write/model"
+import { isNoneValue } from "@/tracker/write/model"
 
 type CreateDependencies = {
-  readonly client: LinearClientShape
+  readonly mutations: MutationRunner
   readonly contexts: ContextResolver["Service"]
   readonly resolvers: ReturnType<typeof makeIssueWriteResolvers>
   readonly visibility: ReturnType<typeof makeVisibilityChecks>
@@ -53,7 +55,7 @@ const dedupeLabels = (labels: readonly ResolvedLabel[]): readonly ResolvedLabel[
   return unique
 }
 
-const makeCreateWrites = ({ client, contexts, resolvers, visibility }: CreateDependencies) => {
+const makeCreateWrites = ({ mutations, contexts, resolvers, visibility }: CreateDependencies) => {
   const resolve = Effect.fn("IssueWriter.resolveCreate")(function* resolveCreate(
     context: ResolvedContext,
     options: IssueCreateOptions,
@@ -110,8 +112,15 @@ const makeCreateWrites = ({ client, contexts, resolvers, visibility }: CreateDep
     options: IssueCreateOptions,
   ) {
     const { input, parentId } = yield* resolve(context, options)
-    const data = yield* client.execute(createIssueMutation, { input }, CreateIssueResponse)
-    const issue = yield* unwrapIssue(data.issueCreate)
+    const issue = yield* mutations
+      .run({
+        document: createIssueMutation,
+        variables: { input },
+        response: CreateIssueResponse,
+        select: (data) => mutationValue(data.issueCreate.success, data.issueCreate.issue),
+        message: "Linear did not create the issue.",
+      })
+      .pipe(Effect.map(toSummary))
     const visible =
       parentId === null
         ? null
