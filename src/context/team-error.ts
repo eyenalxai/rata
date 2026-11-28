@@ -1,5 +1,7 @@
 import { Effect } from "effect"
 
+import type { ResolvedContext, ResolvedTeam } from "@/context/model"
+
 import { TeamNotFoundError, TeamResolutionError } from "@/api/team"
 import { isUuid } from "@/domain/id"
 
@@ -21,4 +23,11 @@ const requireTeamError = (
   )
 }
 
-export { requireTeamError }
+const requireTeam = (
+  context: ResolvedContext,
+): Effect.Effect<ResolvedTeam, TeamNotFoundError | TeamResolutionError> =>
+  context.team === null
+    ? requireTeamError(context.teamMissing, context.storedTeam)
+    : Effect.succeed(context.team)
+
+export { requireTeam, requireTeamError }

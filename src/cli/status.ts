@@ -1,26 +1,22 @@
-import { DateTime, Effect, Option } from "effect"
+import { DateTime, Effect } from "effect"
 import { Flag } from "effect/cli"
 import { EOL } from "node:os"
 
-import type { KeySource, ResolvedAuth } from "@/config/auth"
+import type { KeySource } from "@/config/auth"
 import type { DefaultsDocument } from "@/config/defaults"
-import type { RepoConfig } from "@/config/repo/model"
 import type { ContextDocs, TriageMap } from "@/context/docs"
-import type { ResolvedTeamContext } from "@/context/team/model"
+import type { ResolvedContext, ResolvedTeam } from "@/context/model"
 import type { TeamLabel, TeamMember, TeamPriority, TeamState } from "@/linear/decode/team"
+import type { Viewer } from "@/linear/decode/viewer"
 
 import { warningLine } from "@/cli/output"
 import { defineCommand, selectOutput } from "@/cli/spec"
 import { statusFullShape, statusShape } from "@/cli/status/shape"
 import { CommandSurface } from "@/cli/surface"
-import { Auth } from "@/config/auth"
 import { defaultsDocument, formatDefaults } from "@/config/defaults"
-import { currentDirectory, RepoConfigService } from "@/config/repo"
-import { RepositoryIdentity } from "@/config/repo-identity"
 import { readContextDocs } from "@/context/docs"
-import { TeamContext } from "@/context/team"
+import { ContextResolver } from "@/context/resolve"
 import { trackerCommandWarning } from "@/docs/check"
-import { issueDefaults } from "@/domain/issue-defaults"
 
 type StatusViewer = {
   readonly id: string
@@ -74,10 +70,8 @@ type StatusDocument = {
 }
 
 type StatusInput = {
-  readonly root: string
-  readonly repo: RepoConfig | undefined
-  readonly resolved: ResolvedAuth
-  readonly context: ResolvedTeamContext
+  readonly context: ResolvedContext
+  readonly viewer: Viewer
   readonly docs: ContextDocs
   readonly full: boolean
 }
@@ -121,10 +115,10 @@ const statusWarning = (teamWarning: string | null, docs: ContextDocs["docs"]): s
   return warnings.length === 0 ? null : warnings.join(" ")
 }
 
-const teamSummary = (team: ResolvedTeamContext["team"]): StatusTeam | null =>
+const teamSummary = (team: ResolvedTeam | null): StatusTeam | null =>
   team === null ? null : { id: team.detail.id, key: team.detail.key, name: team.detail.name }
 
-const statusCache = (team: ResolvedTeamContext["team"]): StatusCache | null =>
+const statusCache = (team: ResolvedTeam | null): StatusCache | null =>
   team === null
     ? null
     : {
@@ -133,11 +127,10 @@ const statusCache = (team: ResolvedTeamContext["team"]): StatusCache | null =>
       }
 
 const statusDocument = (input: StatusInput): StatusDocument => {
-  const { repo, resolved, context, docs } = input
-  const storedTeam = repo?.team ?? repo?.teamId
-  const linked = storedTeam !== undefined
+  const { context, viewer, docs } = input
+  const linked = context.storedTeam !== null
   const team = context.team
-  const isLinked = repo !== undefined && storedTeam !== undefined && team !== null
+  const isLinked = linked && team !== null
   const teamDetail =
     input.full && team !== null
       ? {
@@ -147,20 +140,20 @@ const statusDocument = (input: StatusInput): StatusDocument => {
         }
       : undefined
   return {
-    repository: { root: input.root, linked },
-    workspace: { name: Option.getOrNull(resolved.profile), keySource: resolved.keySource },
+    repository: { root: context.root, linked },
+    workspace: { name: context.profile, keySource: context.keySource },
     viewer: {
-      id: context.viewer.id,
-      name: context.viewer.name,
-      displayName: context.viewer.displayName,
-      email: context.viewer.email,
-      organization: context.viewer.organization,
+      id: viewer.id,
+      name: viewer.name,
+      displayName: viewer.displayName,
+      email: viewer.email,
+      organization: viewer.organization,
     },
     team: teamSummary(team),
-    project: linked ? (repo?.project ?? null) : null,
-    defaults: isLinked ? defaultsDocument(issueDefaults(repo)) : null,
-    states: team?.detail.states ?? [],
-    labels: team?.detail.labels ?? [],
+    project: linked ? context.project : null,
+    defaults: isLinked ? defaultsDocument(context.defaults) : null,
+    states: context.states,
+    labels: context.labels,
     triage: docs.triage,
     cache: statusCache(team),
     docs: docs.docs,
@@ -242,25 +235,17 @@ const statusSpec = defineCommand("status", {
   outputFor: (input) => selectOutput(input.full ? statusFullShape : statusShape),
   run: (input, control) =>
     Effect.gen(function* status() {
-      const auth = yield* Auth
-      const repoConfig = yield* RepoConfigService
-      const identity = yield* RepositoryIdentity
-      const teamContext = yield* TeamContext
+      const resolver = yield* ContextResolver
       const surface = yield* CommandSurface
 
-      const directory = yield* currentDirectory
-      const location = yield* identity.locate(directory)
-      const resolved = yield* auth.require
-      const context = yield* teamContext.resolve({ refresh: input.refresh })
-      const repo = Option.getOrUndefined(yield* repoConfig.read(directory))
-      const docs = yield* readContextDocs(location.root, (content, file) =>
+      const context = yield* resolver.resolve({ refresh: input.refresh })
+      const viewer = yield* resolver.viewer(context)
+      const docs = yield* readContextDocs(context.root, (content, file) =>
         trackerCommandWarning(content, surface, file),
       )
       const document = statusDocument({
-        root: location.root,
-        repo,
-        resolved,
         context,
+        viewer,
         docs,
         full: input.full,
       })
@@ -270,7 +255,7 @@ const statusSpec = defineCommand("status", {
       return {
         kind: "resource",
         value: document,
-        text: [statusText(document, repo?.team ?? repo?.teamId)],
+        text: [statusText(document, context.storedTeam ?? undefined)],
       }
     }),
 })

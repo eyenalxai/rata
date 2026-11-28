@@ -19,7 +19,9 @@ import { RepositoryIdentity } from "@/config/repo-identity"
 import { hashApiKey } from "@/context/key-hash"
 import { profileKey, resolveKey } from "@/context/memo-key"
 import { teamAge } from "@/context/model"
+import { makeNameResolution } from "@/context/resolve/names"
 import { makeContextSources } from "@/context/resolve/sources"
+import { makeViewerLoader } from "@/context/resolve/viewer"
 import { requireTeamError } from "@/context/team-error"
 import { isUuid } from "@/domain/id"
 import { issueDefaults } from "@/domain/issue-defaults"
@@ -40,22 +42,7 @@ class ContextResolver extends Context.Service<ContextResolver, ContextResolverSh
       const cache = yield* ContextCache
       const memo = yield* Ref.make<ReadonlyMap<string, ResolvedContext>>(new Map())
 
-      const loadViewer = Effect.fn("ContextResolver.loadViewer")(function* loadContextViewer(
-        profile: string,
-        keyHash: string,
-        refresh: boolean,
-        now: number,
-      ) {
-        if (!refresh) {
-          const cached = yield* cache.readViewer(profile, keyHash, now)
-          if (Option.isSome(cached)) {
-            return cached.value.viewer
-          }
-        }
-        const viewer = yield* gateway.viewer
-        yield* cache.writeViewer(profile, keyHash, viewer, now)
-        return viewer
-      })
+      const loadViewer = makeViewerLoader({ cache, gateway })
 
       const { loadConfig, loadViewerFor, locateRoot } = makeContextSources({
         identity,
@@ -270,9 +257,11 @@ class ContextResolver extends Context.Service<ContextResolver, ContextResolverSh
         return yield* loadViewer(profileKey(profile), keyHash, false, now)
       })
 
+      const nameResolution = yield* makeNameResolution()
+
       const resolve = Effect.fn("ContextResolver.resolve")(function* resolveContext(
         options: ResolveOptions = {},
-      ) {
+      ): Effect.fn.Return<ResolvedContext, ContextResolveError> {
         const key = resolveKey(options)
         const cached = (yield* Ref.get(memo)).get(key)
         if (options.refresh !== true && cached !== undefined) {
@@ -283,13 +272,19 @@ class ContextResolver extends Context.Service<ContextResolver, ContextResolverSh
         }
         if (options.refresh === true) {
           yield* Ref.set(memo, new Map())
+          yield* nameResolution.reset()
         }
         const context = yield* buildContext(options)
         yield* Ref.update(memo, (entries) => new Map(entries).set(key, context))
+        if (options.refresh === true) {
+          yield* nameResolution.remember(context)
+        }
         return context
       })
 
-      return ContextResolver.of({ resolve, viewer })
+      yield* nameResolution.connect(resolve)
+
+      return ContextResolver.of({ resolve, resolveNames: nameResolution.resolveNames, viewer })
     }),
   )
 }

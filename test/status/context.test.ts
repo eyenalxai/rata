@@ -7,6 +7,9 @@ import { describe, expect, test } from "bun:test"
 import { Effect, Option, Schema } from "effect"
 
 import { statusCommand } from "@/cli/registry"
+import { Auth } from "@/config/auth"
+import { RepoConfigService } from "@/config/repo"
+import { RepositoryIdentity } from "@/config/repo-identity"
 import { hashApiKey } from "@/context/key-hash"
 import { TeamDetail } from "@/linear/decode/team"
 import { Viewer } from "@/linear/decode/viewer"
@@ -101,6 +104,51 @@ describe("status context", () => {
     expect(lastJson(lines)).toMatchObject({
       states: [{ id: "state-todo", name: "Todo", type: "unstarted", position: 1 }],
       labels: [{ id: "label-bug", name: "bug", color: "#EB5757", scope: "team" }],
+    })
+  })
+
+  test("runs from one resolved context without reading auth, the repository or config again", async () => {
+    const fake = makeFakeLinear({ teams: [team], labels: [] })
+    const lines: string[] = []
+    const program = Effect.gen(function* forbidStatusReads() {
+      const auth = yield* Auth
+      const repoConfig = yield* RepoConfigService
+      const identity = yield* RepositoryIdentity
+      return yield* rootProgram(statusCommand).pipe(
+        Effect.provideService(Auth, Auth.of({ ...auth, require: Effect.die("status read auth") })),
+        Effect.provideService(
+          RepoConfigService,
+          RepoConfigService.of({
+            ...repoConfig,
+            read: () => Effect.die("status read repository config"),
+          }),
+        ),
+        Effect.provideService(
+          RepositoryIdentity,
+          RepositoryIdentity.of({
+            ...identity,
+            locate: () => Effect.die("status read repository identity"),
+          }),
+        ),
+      )
+    })
+    await runTest(
+      {
+        http: fake.handler,
+        profiles,
+        repositories: [{ key: process.cwd(), teamId: "00000000-0000-0000-0000-000000000001" }],
+        stdio: {
+          args: Effect.succeed(["--format", "json"]),
+          stdoutIsTerminal: Effect.succeed(true),
+        },
+      },
+      program,
+      { lines },
+    )
+
+    expect(lastJson(lines)).toMatchObject({
+      repository: { root: process.cwd(), linked: true },
+      team: { id: "00000000-0000-0000-0000-000000000001", key: "RAT", name: "Rata" },
     })
   })
 

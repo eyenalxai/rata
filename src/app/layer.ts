@@ -17,7 +17,6 @@ import { LinkService } from "@/config/link"
 import { RepoConfigService } from "@/config/repo"
 import { RepositoryIdentity } from "@/config/repo-identity"
 import { ContextResolver } from "@/context/resolve"
-import { TeamContext } from "@/context/team"
 import { LinearGateway } from "@/linear/gateway"
 import { ContextCache } from "@/local/context-cache"
 import { IssueApply } from "@/tracker/apply"
@@ -67,7 +66,6 @@ const appLayer = (adapters: AppAdapters) => {
     Layer.provide(Layer.mergeAll(auth, gateway, teams, repoConfig, identity, contextCache)),
   )
   const repoTeam = RepoTeam.layer.pipe(Layer.provide(Layer.mergeAll(teams, repoConfig)))
-  const teamContext = TeamContext.layer.pipe(Layer.provide(contextResolver))
   const labels = LabelService.layer.pipe(Layer.provide(Layer.mergeAll(gateway, client, repoTeam)))
   const projects = ProjectService.layer.pipe(
     Layer.provide(Layer.mergeAll(gateway, client, repoTeam)),
@@ -98,7 +96,6 @@ const appLayer = (adapters: AppAdapters) => {
     repoTeam,
     contextCache,
     contextResolver,
-    teamContext,
     reader,
     apply,
     workflow,
