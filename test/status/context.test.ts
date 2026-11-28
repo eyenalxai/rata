@@ -1,12 +1,12 @@
-import { commandRoot } from "@test/cli-root"
+import { runTest } from "@test/app"
+import { rootProgram } from "@test/cli-harness"
 import { makeFakeLinear } from "@test/fake-linear"
 import { defaultViewer } from "@test/fake-linear/model"
-import { lastJson, now, profiles, runStatus, statusLayer, team } from "@test/status/harness"
+import { lastJson, now, profiles, runStatus, team } from "@test/fixtures/status"
 import { describe, expect, test } from "bun:test"
 import { Effect, Option, Schema } from "effect"
 
 import { statusCommand } from "@/cli/registry"
-import { runCli } from "@/cli/runner"
 import { hashApiKey } from "@/context/key-hash"
 import { TeamDetail } from "@/linear/decode/team"
 import { Viewer } from "@/linear/decode/viewer"
@@ -30,19 +30,23 @@ describe("status context", () => {
   test("serves a warm read from SQLite without a Linear request", async () => {
     const fake = makeFakeLinear({ teams: [team], labels: [] })
     const lines: string[] = []
-    const requests = await Effect.gen(function* runTwice() {
-      yield* commandRoot(statusCommand).pipe(Effect.flatMap((root) => runCli("test", root)))
-      const afterFirst = fake.requests.length
-      yield* commandRoot(statusCommand).pipe(Effect.flatMap((root) => runCli("test", root)))
-      return { afterFirst, afterSecond: fake.requests.length }
-    }).pipe(
-      Effect.provide(
-        statusLayer(fake.handler, ["--format", "json"], lines, {
-          profiles,
-          repositories: [{ key: process.cwd(), teamId: "00000000-0000-0000-0000-000000000001" }],
-        }),
-      ),
-      Effect.runPromise,
+    const requests = await runTest(
+      {
+        http: fake.handler,
+        profiles,
+        repositories: [{ key: process.cwd(), teamId: "00000000-0000-0000-0000-000000000001" }],
+        stdio: {
+          args: Effect.succeed(["--format", "json"]),
+          stdoutIsTerminal: Effect.succeed(true),
+        },
+      },
+      Effect.gen(function* runTwice() {
+        yield* rootProgram(statusCommand)
+        const afterFirst = fake.requests.length
+        yield* rootProgram(statusCommand)
+        return { afterFirst, afterSecond: fake.requests.length }
+      }),
+      { lines },
     )
 
     expect(requests.afterFirst).toBeGreaterThan(0)

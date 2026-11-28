@@ -1,7 +1,8 @@
 import type { GraphQLRequest, Handler } from "@test/fake-linear/model"
 
-import { apiLayer, makeFakeLinear } from "@test/fake-linear"
-import { lastJson, runProject, tracker } from "@test/project/harness"
+import { runTest } from "@test/app"
+import { makeFakeLinear } from "@test/fake-linear"
+import { lastJson, runProject, tracker } from "@test/fixtures/project"
 import { describe, expect, test } from "bun:test"
 import { Effect } from "effect"
 
@@ -11,7 +12,7 @@ import { projectId } from "@/domain/id"
 const trashed = { ...tracker, trashed: true }
 
 const run = <A, E>(handler: Handler, effect: Effect.Effect<A, E, ProjectService>) =>
-  effect.pipe(Effect.provide(apiLayer(handler)), Effect.runPromise)
+  runTest({ http: handler }, effect)
 
 const resolveTrashedProject = (ref: string) =>
   Effect.gen(function* resolveTrashed() {

@@ -1,13 +1,13 @@
-import type { ProfileSeed } from "@test/database-harness"
 import type { MemorySeed } from "@test/fake-linear/gateway/model"
 import type { Handler } from "@test/fake-linear/model"
+import type { ProfileSeed } from "@test/fixtures/database"
 import type { FileSystem, Path, Stdio, Terminal } from "effect"
 
-import { hybridApiLayer } from "@test/fake-linear/hybrid-layer"
+import { runTest } from "@test/app"
+import { makeMemoryGateway } from "@test/fake-linear/gateway/memory"
 import { defaultEnv, defaultViewer } from "@test/fake-linear/model"
-import { recordingConsole } from "@test/recording-console"
 import { fakeTerminal } from "@test/terminal-harness"
-import { Console, Effect, Option, Schema } from "effect"
+import { Effect, Option, Schema } from "effect"
 
 import type { LinkOptions } from "@/config/link"
 import type { RepoConfig } from "@/config/repo/model"
@@ -91,31 +91,31 @@ const provide = <A, E>(
     FileSystem.FileSystem | LinkService | Path.Path | RepoConfigService | Terminal.Terminal
   >,
 ): Promise<A> =>
-  effect.pipe(
-    Effect.provide(
-      hybridApiLayer(handler, harness.seed, {
-        files: harness.files,
-        profiles: harness.profiles,
-        repositories:
-          harness.config === undefined
-            ? []
-            : [
-                {
-                  key: process.cwd(),
-                  ...harness.config,
-                  defaultPriority:
-                    harness.config.defaultPriority === undefined
-                      ? undefined
-                      : (storedPriority(harness.config.defaultPriority) ?? undefined),
-                },
-              ],
-        stdio: harness.stdio,
-        env: harness.env,
-        terminal: fakeTerminal(harness.input, harness.output),
-      }),
-    ),
-    Effect.provideService(Console.Console, recordingConsole(harness.lines)),
-    Effect.runPromise,
+  runTest(
+    {
+      env: harness.env,
+      files: harness.files,
+      http: handler,
+      gateway: makeMemoryGateway(harness.seed),
+      profiles: harness.profiles,
+      repositories:
+        harness.config === undefined
+          ? []
+          : [
+              {
+                key: process.cwd(),
+                ...harness.config,
+                defaultPriority:
+                  harness.config.defaultPriority === undefined
+                    ? undefined
+                    : (storedPriority(harness.config.defaultPriority) ?? undefined),
+              },
+            ],
+      stdio: harness.stdio,
+      terminal: fakeTerminal(harness.input, harness.output),
+    },
+    effect,
+    { lines: harness.lines },
   )
 
 const linkTeam = (handler: Handler, harness: Harness, linkOptions: LinkOptions) =>

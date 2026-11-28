@@ -1,8 +1,9 @@
-import type { CacheSeed, RepositorySeed } from "@test/database-harness"
+import type { TestAppServices } from "@test/app"
 import type { MemorySeed, MemoryTeam } from "@test/fake-linear/gateway/model"
+import type { CacheSeed, RepositorySeed } from "@test/fixtures/database"
 
+import { runTest } from "@test/app"
 import { countingGateway } from "@test/fake-linear/gateway/counting"
-import { memoryApiLayer } from "@test/fake-linear/memory-layer"
 import { defaultPriorities, defaultViewer } from "@test/fake-linear/model"
 import { describe, expect, test } from "bun:test"
 import { Clock, Effect, Option, Schema } from "effect"
@@ -71,15 +72,30 @@ const repositories: readonly RepositorySeed[] = [
 
 const env = { HOME: "/home/test", LINEAR_API_KEY: "test-key" }
 
+const runContext = <A, E>(
+  counting: ReturnType<typeof countingGateway>,
+  effect: Effect.Effect<A, E, TestAppServices>,
+  options: { readonly cache?: CacheSeed; readonly repositories?: typeof repositories } = {},
+) =>
+  runTest(
+    {
+      cache: options.cache,
+      env,
+      gateway: counting.gateway,
+      repositories: options.repositories ?? repositories,
+    },
+    effect,
+  )
+
 describe("ResolvedContext", () => {
   test("resolves the root, profile, viewer, team, states, labels and defaults", async () => {
     const counting = countingGateway(seed)
-    const context = await Effect.gen(function* resolveContext() {
-      const resolver = yield* ContextResolver
-      return yield* resolver.resolve({})
-    }).pipe(
-      Effect.provide(memoryApiLayer(seed, { env, gateway: counting.gateway, repositories })),
-      Effect.runPromise,
+    const context = await runContext(
+      counting,
+      Effect.gen(function* resolveContext() {
+        const resolver = yield* ContextResolver
+        return yield* resolver.resolve({})
+      }),
     )
 
     expect(context.root.length).toBeGreaterThan(0)
@@ -107,14 +123,14 @@ describe("ResolvedContext", () => {
 
   test("returns the same value on the second resolve", async () => {
     const counting = countingGateway(seed)
-    const result = await Effect.gen(function* resolveTwice() {
-      const resolver = yield* ContextResolver
-      const first = yield* resolver.resolve({})
-      const second = yield* resolver.resolve({})
-      return { first, second }
-    }).pipe(
-      Effect.provide(memoryApiLayer(seed, { env, gateway: counting.gateway, repositories })),
-      Effect.runPromise,
+    const result = await runContext(
+      counting,
+      Effect.gen(function* resolveTwice() {
+        const resolver = yield* ContextResolver
+        const first = yield* resolver.resolve({})
+        const second = yield* resolver.resolve({})
+        return { first, second }
+      }),
     )
 
     expect(result.second).toBe(result.first)
@@ -125,14 +141,14 @@ describe("ResolvedContext", () => {
 
   test("reads Linear again when refresh is set", async () => {
     const counting = countingGateway(seed)
-    await Effect.gen(function* refreshContext() {
-      const resolver = yield* ContextResolver
-      yield* resolver.resolve({})
-      counting.counts.reset()
-      return yield* resolver.resolve({ refresh: true })
-    }).pipe(
-      Effect.provide(memoryApiLayer(seed, { env, gateway: counting.gateway, repositories })),
-      Effect.runPromise,
+    await runContext(
+      counting,
+      Effect.gen(function* refreshContext() {
+        const resolver = yield* ContextResolver
+        yield* resolver.resolve({})
+        counting.counts.reset()
+        return yield* resolver.resolve({ refresh: true })
+      }),
     )
 
     expect(counting.counts.viewer()).toBe(1)
@@ -141,12 +157,12 @@ describe("ResolvedContext", () => {
 
   test("resolves an explicit team instead of the linked team", async () => {
     const counting = countingGateway(seed)
-    const context = await Effect.gen(function* resolveOtherTeam() {
-      const resolver = yield* ContextResolver
-      return yield* resolver.resolve({ team: "OPS" })
-    }).pipe(
-      Effect.provide(memoryApiLayer(seed, { env, gateway: counting.gateway, repositories })),
-      Effect.runPromise,
+    const context = await runContext(
+      counting,
+      Effect.gen(function* resolveOtherTeam() {
+        const resolver = yield* ContextResolver
+        return yield* resolver.resolve({ team: "OPS" })
+      }),
     )
 
     expect(String(context.team?.identity.id)).toBe("00000000-0000-0000-0000-000000000002")
@@ -156,12 +172,13 @@ describe("ResolvedContext", () => {
 
   test("fails when a team is required and the repository has no link", async () => {
     const counting = countingGateway(seed)
-    const error = await Effect.gen(function* requireTeam() {
-      const resolver = yield* ContextResolver
-      return yield* Effect.flip(resolver.resolve({ requireTeam: true }))
-    }).pipe(
-      Effect.provide(memoryApiLayer(seed, { env, gateway: counting.gateway, repositories: [] })),
-      Effect.runPromise,
+    const error = await runContext(
+      counting,
+      Effect.gen(function* requireTeam() {
+        const resolver = yield* ContextResolver
+        return yield* Effect.flip(resolver.resolve({ requireTeam: true }))
+      }),
+      { repositories: [] },
     )
 
     expect(error._tag).toBe("TeamResolutionError")
@@ -210,12 +227,13 @@ describe("ResolvedContext", () => {
         },
       ],
     }
-    const context = await Effect.gen(function* resolveWarm() {
-      const resolver = yield* ContextResolver
-      return yield* resolver.resolve({})
-    }).pipe(
-      Effect.provide(memoryApiLayer(seed, { cache, env, gateway: counting.gateway, repositories })),
-      Effect.runPromise,
+    const context = await runContext(
+      counting,
+      Effect.gen(function* resolveWarm() {
+        const resolver = yield* ContextResolver
+        return yield* resolver.resolve({})
+      }),
+      { cache },
     )
 
     expect(String(context.team?.identity.id)).toBe("00000000-0000-0000-0000-000000000001")

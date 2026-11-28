@@ -1,16 +1,13 @@
-import { commandRoot } from "@test/cli-root"
-import { recordingConsoleWithErrors } from "@test/recording-console"
+import { rootProgram, runCommand } from "@test/cli-harness"
 import { describe, expect, test } from "bun:test"
-import { Console, Effect, FileSystem, Layer, Option, Path, Stdio, Terminal } from "effect"
+import { Effect, Option } from "effect"
 import { Command, Flag } from "effect/cli"
-import { ChildProcessSpawner } from "effect/process"
 
 import { arrayField, objectField, scalarField } from "@/cli/field/shape"
 import { OutputFields } from "@/cli/fields"
-import { helpLayer } from "@/cli/help"
 import { ifUnchangedFlag } from "@/cli/input"
 import { JsonOutput, dryRunFlag } from "@/cli/output"
-import { Format, OutputSelect, buildCommand, buildGroup, runCli } from "@/cli/runner"
+import { Format, OutputSelect, buildCommand, buildGroup } from "@/cli/runner"
 import { defineCommand, selectOutput } from "@/cli/spec"
 import { TrackerError } from "@/domain/error"
 
@@ -95,42 +92,9 @@ const testGroup = buildGroup("test", "Runner test commands", [
   buildCommand(failSpec),
 ]).pipe(Command.withGlobalFlags([Format, OutputSelect, JsonOutput, OutputFields]))
 
-const terminal = Terminal.make({
-  columns: Effect.succeed(80),
-  rows: Effect.succeed(24),
-  readInput: Effect.die("unused"),
-  readLine: Effect.die("unused"),
-  display: () => Effect.void,
-})
-
 type RunOptions = {
   readonly stdoutIsTerminal?: boolean
-  readonly files?: ReadonlyMap<string, string>
 }
-
-const testLayer = (
-  args: readonly string[],
-  output: string[],
-  errors: string[],
-  options: RunOptions = {},
-) =>
-  Layer.mergeAll(
-    FileSystem.layerNoop({
-      readFileString: (file) => Effect.succeed(options.files?.get(file) ?? ""),
-    }),
-    Path.layer,
-    Stdio.layerTest({
-      args: Effect.succeed(args),
-      stdoutIsTerminal: Effect.succeed(options.stdoutIsTerminal ?? false),
-    }),
-    Layer.succeed(Terminal.Terminal, terminal),
-    Layer.succeed(
-      ChildProcessSpawner.ChildProcessSpawner,
-      ChildProcessSpawner.make(() => Effect.die("unused")),
-    ),
-    Layer.succeed(Console.Console, recordingConsoleWithErrors(output, errors)),
-    helpLayer,
-  )
 
 const run = (
   args: readonly string[],
@@ -138,23 +102,12 @@ const run = (
   options: RunOptions = {},
   errors: string[] = output,
 ) =>
-  commandRoot(testGroup, [testGroup]).pipe(
-    Effect.flatMap((root) => runCli("test", root)),
-    Effect.provide(testLayer(args, output, errors, options)),
-    Effect.runPromise,
-  )
+  runCommand(rootProgram(testGroup, [testGroup]), args, output, [], {
+    errors,
+    stdio: { stdoutIsTerminal: Effect.succeed(options.stdoutIsTerminal ?? false) },
+  })
 
-const runRoot = (
-  args: readonly string[],
-  output: string[],
-  options: RunOptions = {},
-  errors: string[] = output,
-) =>
-  commandRoot(testGroup, [testGroup]).pipe(
-    Effect.flatMap((root) => runCli("test", root)),
-    Effect.provide(testLayer(args, output, errors, options)),
-    Effect.runPromise,
-  )
+const runRoot = run
 
 const lastJson = (lines: readonly string[]): unknown => JSON.parse(lines.at(-1) ?? "")
 

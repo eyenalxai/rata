@@ -1,27 +1,19 @@
 import type { Handler } from "@test/fake-linear/model"
 
-import { cliLayer, lastJson } from "@test/cli-harness"
-import { commandRoot } from "@test/cli-root"
+import { rootProgram, lastJson, runCommand } from "@test/cli-harness"
 import { inputOf } from "@test/fake-linear/model"
 import { jsonResponse, pageInfo } from "@test/issue-fixtures"
 import { makeRecorder, requestOf, team } from "@test/issue-write/fixtures"
 import { describe, expect, test } from "bun:test"
-import { Effect } from "effect"
 
 import { labelCommand } from "@/cli/registry"
-import { runCli } from "@/cli/runner"
 
 const runLabel = (
   handler: Handler,
   args: readonly string[],
   lines: string[],
   repositories: { key: string; team?: string }[] = [{ key: process.cwd(), team: "RAT" }],
-) =>
-  commandRoot(labelCommand).pipe(
-    Effect.flatMap((root) => runCli("test", root)),
-    Effect.provide(cliLayer(handler, args, lines, repositories)),
-    Effect.runPromise,
-  )
+) => runCommand(rootProgram(labelCommand), args, lines, repositories, { http: handler })
 
 const createHandler = (existing: readonly { id: string; name: string; color: string }[] = []) =>
   makeRecorder((request) => {

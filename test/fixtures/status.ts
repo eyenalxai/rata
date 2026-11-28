@@ -1,43 +1,32 @@
-import type { ApiLayerOptions } from "@test/fake-linear"
+import type { CliOptions } from "@test/cli-harness"
 import type { Handler } from "@test/fake-linear/model"
+import type { RepositorySeed } from "@test/fixtures/database"
 
-import { commandRoot } from "@test/cli-root"
-import { apiLayer } from "@test/fake-linear"
+import { rootProgram, runCommand } from "@test/cli-harness"
 import { defaultViewer } from "@test/fake-linear/model"
-import { recordingConsoleWithErrors } from "@test/recording-console"
-import { Clock, Console, Effect, Layer } from "effect"
+import { Clock, Effect } from "effect"
 import path from "node:path"
 
 import { statusCommand } from "@/cli/registry"
-import { runCli } from "@/cli/runner"
 
-const statusLayer = (
-  handler: Handler,
-  args: readonly string[],
-  lines: string[],
-  options: ApiLayerOptions = {},
-  errors: string[] = lines,
-) =>
-  Layer.mergeAll(
-    apiLayer(handler, {
-      ...options,
-      stdio: { args: Effect.succeed(args), stdoutIsTerminal: Effect.succeed(true) },
-    }),
-    Layer.succeed(Console.Console, recordingConsoleWithErrors(lines, errors)),
-  )
+type StatusOptions = Omit<CliOptions, "errors"> & {
+  readonly repositories?: readonly RepositorySeed[] | undefined
+}
 
 const runStatus = (
   handler: Handler,
   args: readonly string[],
   lines: string[],
-  options: ApiLayerOptions = {},
-  errors: string[] = lines,
-) =>
-  commandRoot(statusCommand).pipe(
-    Effect.flatMap((root) => runCli("test", root)),
-    Effect.provide(statusLayer(handler, args, lines, options, errors)),
-    Effect.runPromise,
-  )
+  options: StatusOptions = {},
+  errors?: string[],
+) => {
+  const { repositories = [], ...rest } = options
+  return runCommand(rootProgram(statusCommand), args, lines, repositories, {
+    ...rest,
+    errors,
+    http: handler,
+  })
+}
 
 const lastJson = (lines: readonly string[]): unknown => JSON.parse(lines.at(-1) ?? "")
 
@@ -80,14 +69,4 @@ const missingDocs = {
   },
 }
 
-export {
-  docsDirectory,
-  lastJson,
-  missingDocs,
-  now,
-  profiles,
-  runStatus,
-  statusLayer,
-  statusViewer,
-  team,
-}
+export { docsDirectory, lastJson, missingDocs, now, profiles, runStatus, statusViewer, team }

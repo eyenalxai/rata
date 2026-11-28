@@ -1,6 +1,8 @@
+import type { TestAppServices } from "@test/app"
 import type { MemorySeed } from "@test/fake-linear/gateway/model"
 
-import { memoryApiLayer } from "@test/fake-linear/memory-layer"
+import { runTest } from "@test/app"
+import { makeMemoryGateway } from "@test/fake-linear/gateway/memory"
 import { defaultViewer } from "@test/fake-linear/model"
 import { describe, expect, test } from "bun:test"
 import { Effect, Option, Schema } from "effect"
@@ -28,8 +30,8 @@ const memorySeed = (
 
 const runMemory = <A, E>(
   projects: Parameters<typeof memorySeed>[0],
-  effect: Effect.Effect<A, E, ProjectService>,
-) => effect.pipe(Effect.provide(memoryApiLayer(memorySeed(projects))), Effect.runPromise)
+  effect: Effect.Effect<A, E, TestAppServices>,
+) => runTest({ gateway: makeMemoryGateway(memorySeed(projects)) }, effect)
 
 const resolveProject = (ref: string) =>
   Effect.gen(function* resolve() {

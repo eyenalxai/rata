@@ -47,9 +47,9 @@ type CacheSeed = {
   readonly viewers?: readonly ViewerCacheSeed[] | undefined
 }
 
-const migrationsFolder = path.resolve(import.meta.dir, "../drizzle")
+const migrationsFolder = path.resolve(import.meta.dir, "../../drizzle")
 
-const databaseLayer = (
+const seededDatabaseLayer = (
   seed: readonly RepositorySeed[] = [],
   profileSeed: readonly ProfileSeed[] = [],
   cacheSeed: CacheSeed = {},
@@ -116,9 +116,9 @@ const databaseLayer = (
 
 export {
   type CacheSeed,
-  databaseLayer,
+  type ContextCacheSeed,
   type ProfileSeed,
   type RepositorySeed,
-  type ContextCacheSeed,
+  seededDatabaseLayer,
   type ViewerCacheSeed,
 }

@@ -9,7 +9,7 @@ import {
   rat,
   ratId,
   scratch,
-} from "@test/link-harness"
+} from "@test/fixtures/link"
 import { describe, expect, test } from "bun:test"
 import { Option } from "effect"
 

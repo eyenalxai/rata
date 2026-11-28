@@ -1,6 +1,6 @@
 import type { Handler } from "@test/fake-linear/model"
 
-import { apiLayer } from "@test/fake-linear"
+import { runTest } from "@test/app"
 import { jsonResponse, readRequest } from "@test/fake-linear/model"
 import { describe, expect, test } from "bun:test"
 import { Effect } from "effect"
@@ -35,10 +35,13 @@ const recordedHandler: Handler = (request) => {
 
 describe("ProjectService.resolve by UUID", () => {
   test("decodes a recorded response that selects nodes only", async () => {
-    const project = await Effect.gen(function* resolveProject() {
-      const projects = yield* ProjectService
-      return yield* projects.resolve(id)
-    }).pipe(Effect.provide(apiLayer(recordedHandler)), Effect.runPromise)
+    const project = await runTest(
+      { http: recordedHandler },
+      Effect.gen(function* resolveProject() {
+        const projects = yield* ProjectService
+        return yield* projects.resolve(id)
+      }),
+    )
     expect(project).toEqual({
       id: projectId(id),
       name: "Tracker",

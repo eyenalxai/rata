@@ -1,5 +1,6 @@
-import type { ProfileSeed } from "@test/database-harness"
+import type { ProfileSeed } from "@test/fixtures/database"
 
+import { runTest } from "@test/app"
 import {
   authPath,
   makeAuthHarness,
@@ -7,13 +8,11 @@ import {
   runResolve,
   runWithAuth,
   storedProfiles,
-} from "@test/auth-harness"
+} from "@test/fixtures/auth"
 import { describe, expect, test } from "bun:test"
-import { Cause, ConfigProvider, Effect, FileSystem, Layer, Option, Path, Redacted } from "effect"
+import { Cause, Effect, Layer, Option, Redacted } from "effect"
 
 import { Auth } from "@/config/auth"
-import { RepoConfigService } from "@/config/repo"
-import { RepositoryIdentity } from "@/config/repo-identity"
 import { Database, DatabaseError } from "@/db/database"
 import { profiles } from "@/db/schema"
 
@@ -349,21 +348,13 @@ describe("Auth database failures", () => {
         open: Effect.fail(new DatabaseError({ message: "Could not open the database." })),
       }),
     )
-    const platform = Layer.mergeAll(
-      FileSystem.layerNoop({}),
-      Path.layer,
-      ConfigProvider.layer(ConfigProvider.fromEnvRecord({ HOME: "/home/test" })),
+    const error = await runTest(
+      { database, env: { HOME: "/home/test" } },
+      Effect.gen(function* readProfiles() {
+        const service = yield* Auth
+        return yield* service.profiles
+      }).pipe(Effect.flip),
     )
-    const identity = RepositoryIdentity.layer.pipe(Layer.provide(platform))
-    const repoConfig = RepoConfigService.layer.pipe(
-      Layer.provide(Layer.mergeAll(platform, database, identity)),
-    )
-    const auth = Auth.layer.pipe(Layer.provide(Layer.mergeAll(repoConfig, platform, database)))
-
-    const error = await Effect.gen(function* readProfiles() {
-      const service = yield* Auth
-      return yield* service.profiles
-    }).pipe(Effect.provide(auth), Effect.flip, Effect.runPromise)
 
     expect(error._tag).toBe("DatabaseError")
   })

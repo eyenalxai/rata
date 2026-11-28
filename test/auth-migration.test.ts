@@ -1,17 +1,16 @@
 import { SqliteClient } from "@effect/sql-sqlite-bun"
+import { testApp } from "@test/app"
 import {
-  authLayerFor,
   authPath,
   makeAuthHarness,
   profileFile,
   runWithAuth,
   storedProfiles,
-} from "@test/auth-harness"
-import { memoryFileSystem } from "@test/memory-file-system"
+} from "@test/fixtures/auth"
 import { describe, expect, test } from "bun:test"
 import { makeWithDefaults } from "drizzle-orm/effect-sqlite-bun"
 import { migrate } from "drizzle-orm/effect-sqlite-bun/migrator"
-import { ConfigProvider, Effect, Layer, Option, Path, Redacted } from "effect"
+import { Effect, Layer, Option, Redacted } from "effect"
 import { cp, mkdir, mkdtemp, readdir, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import path from "node:path"
@@ -225,25 +224,13 @@ describe("Default profile migration", () => {
           Database,
           Database.of({ open: Effect.succeed({ drizzle, file: ":memory:" }) }),
         )
-        const platform = Layer.mergeAll(
-          memoryFileSystem({ directories: [], files: new Map() }),
-          Path.layer,
-        )
-        const auth = authLayerFor(database, platform)
         const logout = yield* Effect.gen(function* logoutAfterMigration() {
           const service = yield* Auth
           const first = yield* service.logout(Option.none())
           const second = yield* service.logout(Option.none())
           const resolved = yield* service.resolve
           return { first, second, resolved }
-        }).pipe(
-          Effect.provide(
-            Layer.mergeAll(
-              auth,
-              ConfigProvider.layer(ConfigProvider.fromEnvRecord({ HOME: "/home/test" })),
-            ),
-          ),
-        )
+        }).pipe(Effect.provide(testApp({ database, env: { HOME: "/home/test" } })))
         return { afterMigration, logout }
       }).pipe(Effect.provide(SqliteClient.layer({ filename: ":memory:" })), Effect.runPromise)
 

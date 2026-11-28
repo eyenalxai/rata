@@ -1,11 +1,13 @@
-import type { CacheSeed } from "@test/database-harness"
+import type { TestAppOptions, TestAppServices } from "@test/app"
 import type { FakeLabel, FakeTeam, FakeTeamMember, FakeTeamState } from "@test/fake-linear/model"
+import type { CacheSeed } from "@test/fixtures/database"
 
-import { apiLayer, makeFakeLinear } from "@test/fake-linear"
+import { runTest } from "@test/app"
+import { makeFakeLinear } from "@test/fake-linear"
 import { defaultPriorities, defaultViewer } from "@test/fake-linear/model"
 import { fakeTerminal } from "@test/terminal-harness"
 import { describe, expect, test } from "bun:test"
-import { Clock, Effect, FileSystem, Layer, Option, Path, Schema, Terminal } from "effect"
+import { Clock, Effect, Option, Schema } from "effect"
 
 import type { StateType } from "@/domain/workflow-state"
 
@@ -81,6 +83,23 @@ const repository = [{ key: process.cwd(), teamId: team.id }]
 
 const keyHash = hashApiKey("test-key")
 
+const runContext = <A, E>(
+  fake: ReturnType<typeof makeFakeLinear>,
+  effect: Effect.Effect<A, E, TestAppServices>,
+  options: Omit<TestAppOptions, "http"> = {},
+) =>
+  runTest(
+    {
+      cache: options.cache,
+      env: options.env,
+      http: fake.handler,
+      profiles: options.profiles,
+      repositories: options.repositories ?? repository,
+      terminal: options.terminal,
+    },
+    effect,
+  )
+
 const now = (): Promise<number> => Effect.runPromise(Clock.currentTimeMillis)
 
 const warmCache = async (overrides: {
@@ -107,13 +126,16 @@ const warmCache = async (overrides: {
 describe("ContextResolver resolution", () => {
   test("reads once on a miss and then serves the cache", async () => {
     const fake = makeFakeLinear(seed)
-    const result = await Effect.gen(function* readTwice() {
-      const context = yield* ContextResolver
-      const first = yield* context.resolve({})
-      const afterFirst = fake.requests.length
-      const second = yield* context.resolve({})
-      return { first, second, afterFirst, afterSecond: fake.requests.length }
-    }).pipe(Effect.provide(apiLayer(fake.handler, { repositories: repository })), Effect.runPromise)
+    const result = await runContext(
+      fake,
+      Effect.gen(function* readTwice() {
+        const context = yield* ContextResolver
+        const first = yield* context.resolve({})
+        const afterFirst = fake.requests.length
+        const second = yield* context.resolve({})
+        return { first, second, afterFirst, afterSecond: fake.requests.length }
+      }),
+    )
 
     expect(result.afterFirst).toBeGreaterThan(0)
     expect(result.afterSecond).toBe(result.afterFirst)
@@ -126,12 +148,13 @@ describe("ContextResolver resolution", () => {
     const fake = makeFakeLinear(seed)
     const fetchedAt = await now()
     const stale = await warmCache({ fetchedAt: fetchedAt - contextCacheTtlMillis - 1000 })
-    const result = await Effect.gen(function* readExpired() {
-      const context = yield* ContextResolver
-      return yield* context.resolve({})
-    }).pipe(
-      Effect.provide(apiLayer(fake.handler, { repositories: repository, cache: stale })),
-      Effect.runPromise,
+    const result = await runContext(
+      fake,
+      Effect.gen(function* readExpired() {
+        const context = yield* ContextResolver
+        return yield* context.resolve({})
+      }),
+      { cache: stale },
     )
 
     expect(fake.requests.length).toBeGreaterThan(0)
@@ -141,21 +164,16 @@ describe("ContextResolver resolution", () => {
   test("refreshes when the API key changed", async () => {
     const fake = makeFakeLinear(seed)
     const oldCache = await warmCache({ keyHash: hashApiKey("old-key") })
-    const result = await Effect.gen(function* readWithNewKey() {
-      const context = yield* ContextResolver
-      const first = yield* context.resolve({})
-      const afterFirst = fake.requests.length
-      const second = yield* context.resolve({})
-      return { first, second, afterFirst, afterSecond: fake.requests.length }
-    }).pipe(
-      Effect.provide(
-        apiLayer(fake.handler, {
-          env: { HOME: "/home/test", LINEAR_API_KEY: "new-key" },
-          repositories: repository,
-          cache: oldCache,
-        }),
-      ),
-      Effect.runPromise,
+    const result = await runContext(
+      fake,
+      Effect.gen(function* readWithNewKey() {
+        const context = yield* ContextResolver
+        const first = yield* context.resolve({})
+        const afterFirst = fake.requests.length
+        const second = yield* context.resolve({})
+        return { first, second, afterFirst, afterSecond: fake.requests.length }
+      }),
+      { cache: oldCache, env: { HOME: "/home/test", LINEAR_API_KEY: "new-key" } },
     )
 
     expect(result.afterFirst).toBeGreaterThan(0)
@@ -165,19 +183,17 @@ describe("ContextResolver resolution", () => {
 
   test("treats another profile as a cache miss", async () => {
     const fake = makeFakeLinear(seed)
-    const result = await Effect.gen(function* readWithProfile() {
-      const context = yield* ContextResolver
-      return yield* context.resolve({})
-    }).pipe(
-      Effect.provide(
-        apiLayer(fake.handler, {
-          env: { HOME: "/home/test" },
-          profiles: [{ name: "default", apiKey: "test-key", isDefault: true }],
-          repositories: repository,
-          cache: await warmCache({}),
-        }),
-      ),
-      Effect.runPromise,
+    const result = await runContext(
+      fake,
+      Effect.gen(function* readWithProfile() {
+        const context = yield* ContextResolver
+        return yield* context.resolve({})
+      }),
+      {
+        cache: await warmCache({}),
+        env: { HOME: "/home/test" },
+        profiles: [{ name: "default", apiKey: "test-key", isDefault: true }],
+      },
     )
 
     expect(fake.requests.length).toBeGreaterThan(0)
@@ -187,19 +203,16 @@ describe("ContextResolver resolution", () => {
   test("falls back to the key and repairs a stale stored UUID", async () => {
     const fake = makeFakeLinear(seed)
     const staleUuid = "11111111-1111-1111-1111-111111111111"
-    const result = await Effect.gen(function* readStaleId() {
-      const context = yield* ContextResolver
-      const repoConfig = yield* RepoConfigService
-      const resolved = yield* context.resolve({})
-      const stored = yield* repoConfig.read(yield* currentDirectory)
-      return { resolved, stored }
-    }).pipe(
-      Effect.provide(
-        apiLayer(fake.handler, {
-          repositories: [{ key: process.cwd(), team: "RAT", teamId: staleUuid }],
-        }),
-      ),
-      Effect.runPromise,
+    const result = await runContext(
+      fake,
+      Effect.gen(function* readStaleId() {
+        const context = yield* ContextResolver
+        const repoConfig = yield* RepoConfigService
+        const resolved = yield* context.resolve({})
+        const stored = yield* repoConfig.read(yield* currentDirectory)
+        return { resolved, stored }
+      }),
+      { repositories: [{ key: process.cwd(), team: "RAT", teamId: staleUuid }] },
     )
 
     expect(fake.requests.length).toBeGreaterThan(0)
@@ -218,20 +231,19 @@ describe("ContextResolver resolution", () => {
         key: "OLD",
       }),
     )
-    const result = await Effect.gen(function* readWarmRepair() {
-      const context = yield* ContextResolver
-      const repoConfig = yield* RepoConfigService
-      const resolved = yield* context.resolve({})
-      const stored = yield* repoConfig.read(yield* currentDirectory)
-      return { resolved, stored }
-    }).pipe(
-      Effect.provide(
-        apiLayer(fake.handler, {
-          repositories: [{ key: process.cwd(), team: "RAT", teamId: teamUuid }],
-          cache: await warmCache({ detail: olderDetail }),
-        }),
-      ),
-      Effect.runPromise,
+    const result = await runContext(
+      fake,
+      Effect.gen(function* readWarmRepair() {
+        const context = yield* ContextResolver
+        const repoConfig = yield* RepoConfigService
+        const resolved = yield* context.resolve({})
+        const stored = yield* repoConfig.read(yield* currentDirectory)
+        return { resolved, stored }
+      }),
+      {
+        cache: await warmCache({ detail: olderDetail }),
+        repositories: [{ key: process.cwd(), team: "RAT", teamId: teamUuid }],
+      },
     )
 
     expect(result.stored).toEqual(Option.some({ team: "RAT", teamId: teamId(teamUuid) }))
@@ -246,35 +258,30 @@ describe("ContextResolver resolution", () => {
         key: "OLD",
       }),
     )
-    const result = await Effect.gen(function* relink() {
-      const link = yield* LinkService
-      const context = yield* ContextResolver
-      const repoConfig = yield* RepoConfigService
-      yield* link.link({
-        team: Option.some("RAT"),
-        project: Option.none(),
-        workspace: Option.none(),
-        create: false,
-        name: Option.none(),
-        timezone: Option.none(),
-      })
-      const afterLink = yield* repoConfig.read(yield* currentDirectory)
-      const resolved = yield* context.resolve({})
-      const afterRead = yield* repoConfig.read(yield* currentDirectory)
-      return { afterLink, afterRead, resolved }
-    }).pipe(
-      Effect.provide(
-        Layer.mergeAll(
-          apiLayer(fake.handler, {
-            repositories: [{ key: process.cwd(), team: "OLD", teamId: teamUuid }],
-            cache: await warmCache({ detail: olderDetail }),
-          }),
-          FileSystem.layerNoop({}),
-          Path.layer,
-        ),
-      ),
-      Effect.provideService(Terminal.Terminal, fakeTerminal([])),
-      Effect.runPromise,
+    const result = await runContext(
+      fake,
+      Effect.gen(function* relink() {
+        const link = yield* LinkService
+        const context = yield* ContextResolver
+        const repoConfig = yield* RepoConfigService
+        yield* link.link({
+          team: Option.some("RAT"),
+          project: Option.none(),
+          workspace: Option.none(),
+          create: false,
+          name: Option.none(),
+          timezone: Option.none(),
+        })
+        const afterLink = yield* repoConfig.read(yield* currentDirectory)
+        const resolved = yield* context.resolve({})
+        const afterRead = yield* repoConfig.read(yield* currentDirectory)
+        return { afterLink, afterRead, resolved }
+      }),
+      {
+        cache: await warmCache({ detail: olderDetail }),
+        repositories: [{ key: process.cwd(), team: "OLD", teamId: teamUuid }],
+        terminal: fakeTerminal([]),
+      },
     )
 
     expect(result.afterLink).toEqual(Option.some({ team: "RAT", teamId: teamId(teamUuid) }))
@@ -290,20 +297,19 @@ describe("ContextResolver resolution", () => {
         id: "corrupt-id",
       }),
     )
-    const result = await Effect.gen(function* readCorruptCache() {
-      const context = yield* ContextResolver
-      const repoConfig = yield* RepoConfigService
-      const resolved = yield* context.resolve({})
-      const stored = yield* repoConfig.read(yield* currentDirectory)
-      return { resolved, stored }
-    }).pipe(
-      Effect.provide(
-        apiLayer(fake.handler, {
-          repositories: [{ key: process.cwd(), team: "RAT", teamId: teamUuid }],
-          cache: await warmCache({ detail: corruptDetail }),
-        }),
-      ),
-      Effect.runPromise,
+    const result = await runContext(
+      fake,
+      Effect.gen(function* readCorruptCache() {
+        const context = yield* ContextResolver
+        const repoConfig = yield* RepoConfigService
+        const resolved = yield* context.resolve({})
+        const stored = yield* repoConfig.read(yield* currentDirectory)
+        return { resolved, stored }
+      }),
+      {
+        cache: await warmCache({ detail: corruptDetail }),
+        repositories: [{ key: process.cwd(), team: "RAT", teamId: teamUuid }],
+      },
     )
 
     expect(fake.requests.length).toBeGreaterThan(0)
@@ -320,55 +326,48 @@ describe("ContextResolver resolution", () => {
       }),
     )
     const fetchedAt = await now()
-    const result = await Effect.gen(function* relinkInWorkspace() {
-      const link = yield* LinkService
-      const context = yield* ContextResolver
-      const repoConfig = yield* RepoConfigService
-      yield* link.link({
-        team: Option.some("RAT"),
-        project: Option.none(),
-        workspace: Option.some("work"),
-        create: false,
-        name: Option.none(),
-        timezone: Option.none(),
-      })
-      const resolved = yield* context.resolve({})
-      const stored = yield* repoConfig.read(yield* currentDirectory)
-      return { resolved, stored }
-    }).pipe(
-      Effect.provide(
-        Layer.mergeAll(
-          apiLayer(fake.handler, {
-            env: { HOME: "/home/test", LINEAR_API_KEY: "test-key" },
-            profiles: [{ name: "work", apiKey: "work-key", isDefault: true }],
-            repositories: [
-              { key: process.cwd(), team: "OLD", teamId: teamUuid, workspace: "work" },
-            ],
-            cache: {
-              teams: [
-                {
-                  profile: "env",
-                  teamId: teamUuid,
-                  keyHash: hashApiKey("test-key"),
-                  detail: olderDetail,
-                  fetchedAt,
-                },
-                {
-                  profile: "work",
-                  teamId: teamUuid,
-                  keyHash: hashApiKey("work-key"),
-                  detail: olderDetail,
-                  fetchedAt,
-                },
-              ],
+    const result = await runContext(
+      fake,
+      Effect.gen(function* relinkInWorkspace() {
+        const link = yield* LinkService
+        const context = yield* ContextResolver
+        const repoConfig = yield* RepoConfigService
+        yield* link.link({
+          team: Option.some("RAT"),
+          project: Option.none(),
+          workspace: Option.some("work"),
+          create: false,
+          name: Option.none(),
+          timezone: Option.none(),
+        })
+        const resolved = yield* context.resolve({})
+        const stored = yield* repoConfig.read(yield* currentDirectory)
+        return { resolved, stored }
+      }),
+      {
+        cache: {
+          teams: [
+            {
+              profile: "env",
+              teamId: teamUuid,
+              keyHash: hashApiKey("test-key"),
+              detail: olderDetail,
+              fetchedAt,
             },
-          }),
-          FileSystem.layerNoop({}),
-          Path.layer,
-        ),
-      ),
-      Effect.provideService(Terminal.Terminal, fakeTerminal([])),
-      Effect.runPromise,
+            {
+              profile: "work",
+              teamId: teamUuid,
+              keyHash: hashApiKey("work-key"),
+              detail: olderDetail,
+              fetchedAt,
+            },
+          ],
+        },
+        env: { HOME: "/home/test", LINEAR_API_KEY: "test-key" },
+        profiles: [{ name: "work", apiKey: "work-key", isDefault: true }],
+        repositories: [{ key: process.cwd(), team: "OLD", teamId: teamUuid, workspace: "work" }],
+        terminal: fakeTerminal([]),
+      },
     )
 
     expect(result.stored).toEqual(
@@ -379,14 +378,13 @@ describe("ContextResolver resolution", () => {
 
   test("uses the team UUID stored by link", async () => {
     const fake = makeFakeLinear(seed)
-    const result = await Effect.gen(function* readWarm() {
-      const context = yield* ContextResolver
-      return yield* context.resolve({})
-    }).pipe(
-      Effect.provide(
-        apiLayer(fake.handler, { repositories: repository, cache: await warmCache({}) }),
-      ),
-      Effect.runPromise,
+    const result = await runContext(
+      fake,
+      Effect.gen(function* readWarm() {
+        const context = yield* ContextResolver
+        return yield* context.resolve({})
+      }),
+      { cache: await warmCache({}) },
     )
 
     expect(fake.requests).toHaveLength(0)

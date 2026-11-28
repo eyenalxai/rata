@@ -1,16 +1,13 @@
 import type { Handler } from "@test/fake-linear/model"
 
-import { cliLayer, lastJson } from "@test/cli-harness"
-import { commandRoot } from "@test/cli-root"
+import { rootProgram, lastJson, runCommand } from "@test/cli-harness"
 import { makeFakeLinear } from "@test/fake-linear"
 import { defaultViewer, readRequest } from "@test/fake-linear/model"
 import { jsonResponse, summaryNode } from "@test/issue-fixtures"
 import { describe, expect, test } from "bun:test"
-import { Effect } from "effect"
 
 import { issueCommand } from "@/cli/issue"
 import { labelCommand, projectCommand } from "@/cli/registry"
-import { runCli } from "@/cli/runner"
 
 const team = {
   id: "00000000-0000-0000-0000-000000000001",
@@ -22,46 +19,22 @@ const otherTeam = { id: "team-2", key: "OPS", name: "Operations", timezone: "Ame
 const seed = [{ key: process.cwd(), team: "RAT" }]
 
 const runProject = (handler: Handler, args: readonly string[], lines: string[]) =>
-  commandRoot(projectCommand).pipe(
-    Effect.flatMap((root) => runCli("test", root)),
-    Effect.provide(cliLayer(handler, args, lines, seed)),
-    Effect.runPromise,
-  )
+  runCommand(rootProgram(projectCommand), args, lines, seed, { http: handler })
 
 const runLabel = (handler: Handler, args: readonly string[], lines: string[]) =>
-  commandRoot(labelCommand).pipe(
-    Effect.flatMap((root) => runCli("test", root)),
-    Effect.provide(cliLayer(handler, args, lines, seed)),
-    Effect.runPromise,
-  )
+  runCommand(rootProgram(labelCommand), args, lines, seed, { http: handler })
 
 const runLabelUnlinked = (handler: Handler, args: readonly string[], lines: string[]) =>
-  commandRoot(labelCommand).pipe(
-    Effect.flatMap((root) => runCli("test", root)),
-    Effect.provide(cliLayer(handler, args, lines)),
-    Effect.runPromise,
-  )
+  runCommand(rootProgram(labelCommand), args, lines, [], { http: handler })
 
 const runSearch = (handler: Handler, args: readonly string[], lines: string[]) =>
-  commandRoot(issueCommand).pipe(
-    Effect.flatMap((root) => runCli("test", root)),
-    Effect.provide(cliLayer(handler, ["search", ...args], lines, seed)),
-    Effect.runPromise,
-  )
+  runCommand(rootProgram(issueCommand), ["search", ...args], lines, seed, { http: handler })
 
 const runProjectUnlinked = (handler: Handler, args: readonly string[], lines: string[]) =>
-  commandRoot(projectCommand).pipe(
-    Effect.flatMap((root) => runCli("test", root)),
-    Effect.provide(cliLayer(handler, args, lines)),
-    Effect.runPromise,
-  )
+  runCommand(rootProgram(projectCommand), args, lines, [], { http: handler })
 
 const runSearchUnlinked = (handler: Handler, args: readonly string[], lines: string[]) =>
-  commandRoot(issueCommand).pipe(
-    Effect.flatMap((root) => runCli("test", root)),
-    Effect.provide(cliLayer(handler, ["search", ...args], lines)),
-    Effect.runPromise,
-  )
+  runCommand(rootProgram(issueCommand), ["search", ...args], lines, [], { http: handler })
 
 describe("project list team default", () => {
   test("lists the projects of the linked team without --team", async () => {

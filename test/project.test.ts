@@ -1,7 +1,8 @@
-import type { ApiLayerOptions } from "@test/fake-linear"
+import type { TestAppOptions } from "@test/app"
 import type { GraphQLRequest, Handler } from "@test/fake-linear/model"
 
-import { apiLayer, makeFakeLinear } from "@test/fake-linear"
+import { runTest } from "@test/app"
+import { makeFakeLinear } from "@test/fake-linear"
 import { inputOf } from "@test/fake-linear/model"
 import { describe, expect, test } from "bun:test"
 import { Effect } from "effect"
@@ -22,15 +23,15 @@ const otherTeam = { id: "team-2", key: "OPS", name: "Operations", timezone: "Ame
 const run = <A, E>(
   handler: Handler,
   effect: Effect.Effect<A, E, ProjectService>,
-  options: ApiLayerOptions = {},
-) => effect.pipe(Effect.provide(apiLayer(handler, options)), Effect.runPromise)
+  options: TestAppOptions = {},
+) => runTest({ ...options, http: handler }, effect)
 
 const requestOf = (
   requests: readonly GraphQLRequest[],
   fragment: string,
 ): GraphQLRequest | undefined => requests.find((request) => request.query.includes(fragment))
 
-const configWithTeam = (key: string): ApiLayerOptions => ({
+const configWithTeam = (key: string): TestAppOptions => ({
   repositories: [{ key: process.cwd(), team: key }],
 })
 

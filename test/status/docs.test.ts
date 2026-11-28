@@ -1,6 +1,6 @@
-import { rootSurface } from "@test/cli-root"
+import { rootSurface } from "@test/cli-harness"
 import { makeFakeLinear } from "@test/fake-linear"
-import { docsDirectory, lastJson, profiles, runStatus, team } from "@test/status/harness"
+import { docsDirectory, lastJson, profiles, runStatus, team } from "@test/fixtures/status"
 import { describe, expect, test } from "bun:test"
 import { Option, Schema } from "effect"
 import path from "node:path"

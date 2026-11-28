@@ -1,9 +1,9 @@
 import { SqliteClient } from "@effect/sql-sqlite-bun"
+import { runTest } from "@test/app"
 import { defaultViewer } from "@test/fake-linear/model"
-import { recordingConsoleWithErrors } from "@test/recording-console"
 import { describe, expect, test } from "bun:test"
 import { makeWithDefaults } from "drizzle-orm/effect-sqlite-bun"
-import { Console, Effect, Layer, Option, Schema } from "effect"
+import { Effect, Layer, Option, Schema } from "effect"
 
 import { Database } from "@/db/database"
 import { TeamDetail } from "@/linear/decode/team"
@@ -35,20 +35,18 @@ const databaseWithoutMigrations = Layer.effect(
   }),
 ).pipe(Layer.provide(SqliteClient.layer({ filename: ":memory:" })), Layer.orDie)
 
-const cacheLayer = ContextCache.layer.pipe(Layer.provide(databaseWithoutMigrations))
-
 describe("ContextCache advisory writes", () => {
   test("absorbs a failed write and an invalidation with a warning", async () => {
     const errors: string[] = []
-    await Effect.gen(function* writeWithoutTables() {
-      const cache = yield* ContextCache
-      yield* cache.writeTeam("env", teamUuid, "key-hash", detail, 1)
-      yield* cache.writeViewer("env", "key-hash", viewer, 1)
-      yield* cache.invalidateTeam("env", teamUuid, "key-hash")
-    }).pipe(
-      Effect.provide(cacheLayer),
-      Effect.provideService(Console.Console, recordingConsoleWithErrors([], errors)),
-      Effect.runPromise,
+    await runTest(
+      { database: databaseWithoutMigrations },
+      Effect.gen(function* writeWithoutTables() {
+        const cache = yield* ContextCache
+        yield* cache.writeTeam("env", teamUuid, "key-hash", detail, 1)
+        yield* cache.writeViewer("env", "key-hash", viewer, 1)
+        yield* cache.invalidateTeam("env", teamUuid, "key-hash")
+      }),
+      { lines: [], errors },
     )
 
     expect(errors).toEqual([

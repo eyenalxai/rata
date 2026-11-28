@@ -1,19 +1,12 @@
+import { runTest } from "@test/app"
 import { describe, expect, test } from "bun:test"
-import { Effect, FileSystem, Layer, Option, Stdio } from "effect"
+import { Option } from "effect"
 
 import { readBodyInput } from "@/cli/input"
 
 const files = new Map([["notes.md", "from the file"]])
 
-const layer = Layer.mergeAll(
-  FileSystem.layerNoop({
-    readFileString: (file) => Effect.succeed(files.get(file) ?? ""),
-  }),
-  Stdio.layerTest({}),
-)
-
-const read = (bodyFile: Option.Option<string>) =>
-  readBodyInput(bodyFile).pipe(Effect.provide(layer), Effect.runPromise)
+const read = (bodyFile: Option.Option<string>) => runTest({ files }, readBodyInput(bodyFile))
 
 describe("readBodyInput", () => {
   test("reads the body file", async () => {

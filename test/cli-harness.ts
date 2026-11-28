@@ -1,105 +1,141 @@
-import type { ApiLayerOptions } from "@test/fake-linear"
-import type { MemorySeed } from "@test/fake-linear/gateway/model"
+import type { TestAppOptions, TestAppServices } from "@test/app"
 import type { Handler } from "@test/fake-linear/model"
+import type { RepositorySeed } from "@test/fixtures/database"
 import type { Stdio } from "effect"
+import type { Command as CliCommand } from "effect/cli"
 
-import { commandRoot } from "@test/cli-root"
-import { apiLayer } from "@test/fake-linear"
-import { memoryApiLayer } from "@test/fake-linear/memory-layer"
-import { recordingConsoleWithErrors } from "@test/recording-console"
-import { Console, Effect, Layer, Option, Schema } from "effect"
+import { runTest } from "@test/app"
+import { makeMemoryGateway } from "@test/fake-linear/gateway/memory"
+import { Effect, Option, Schema } from "effect"
 
+import type { CliExit, Root } from "@/cli/spec"
+import type { Surface, SurfaceError } from "@/cli/surface"
 import type { LinearGatewayShape } from "@/linear/gateway"
 
-import { helpLayer } from "@/cli/help"
 import { issueCommand } from "@/cli/issue"
 import { commandGroups, createRoot } from "@/cli/registry"
 import { runCli } from "@/cli/runner"
 
-type CliOptions = Omit<ApiLayerOptions, "repositories" | "stdio"> & {
+type CliOptions = Omit<TestAppOptions, "gateway" | "repositories" | "stdio"> & {
   readonly stdio?: Partial<Stdio.Stdio> | undefined
   readonly errors?: string[] | undefined
 }
 
 type MemoryCliOptions = CliOptions & {
-  readonly gateway?: LinearGatewayShape
+  readonly gateway?: LinearGatewayShape | undefined
 }
 
-const cliLayer = (
+const defaultRepositories: readonly RepositorySeed[] = [{ key: process.cwd(), team: "RAT" }]
+
+const commandRoot = <Name extends string, Input, ContextInput, E, R>(
+  command: CliCommand.Command<Name, Input, ContextInput, E, R>,
+  commands: readonly CliCommand.Command.Any[] = commandGroups,
+): Effect.Effect<Root<Name, Input, ContextInput, E, R>, SurfaceError> =>
+  Effect.map(createRoot(commands), ({ surface }) => ({ command, surface }))
+
+const rootSurface = (): Promise<Surface> =>
+  Effect.runPromise(Effect.map(createRoot(commandGroups), ({ surface }) => surface))
+
+const rootProgram = <Name extends string, Input, ContextInput, E, R>(
+  command: CliCommand.Command<Name, Input, ContextInput, E, R>,
+  commands: readonly CliCommand.Command.Any[] = commandGroups,
+) => commandRoot(command, commands).pipe(Effect.flatMap((root) => runCli("test", root)))
+
+const runProgram = <A, E>(
+  program: Effect.Effect<A, E, TestAppServices>,
+  args: readonly string[],
+  lines: string[],
+  options: TestAppOptions & { readonly errors?: string[] | undefined },
+  errors?: string[],
+) => {
+  const { errors: _errors, ...appOptions } = options
+  const output = { lines, ...(errors === undefined ? {} : { errors }) }
+  const stdio = {
+    stdoutIsTerminal: Effect.succeed(true),
+    ...appOptions.stdio,
+    args: Effect.succeed(args),
+  }
+  return runTest({ ...appOptions, stdio }, program, output)
+}
+
+const runCommand = (
+  program: Effect.Effect<CliExit, SurfaceError, TestAppServices>,
+  args: readonly string[],
+  lines: string[],
+  repositories: readonly RepositorySeed[] = defaultRepositories,
+  options: CliOptions = {},
+) => {
+  const { errors, ...rest } = options
+  return runProgram(program, args, lines, { ...rest, repositories }, errors)
+}
+
+const runRoot = (
   handler: Handler,
   args: readonly string[],
   lines: string[],
-  repositories?: ApiLayerOptions["repositories"],
+  repositories: readonly RepositorySeed[] = defaultRepositories,
   options: CliOptions = {},
 ) => {
-  const { stdio, errors, ...rest } = options
-  const stdioOptions = {
-    stdoutIsTerminal: Effect.succeed(true),
-    ...stdio,
-    args: Effect.succeed(args),
-  }
-  return Layer.mergeAll(
-    apiLayer(handler, {
-      ...rest,
-      stdio: stdioOptions,
-      ...(repositories === undefined ? {} : { repositories }),
-    }),
-    Layer.succeed(Console.Console, recordingConsoleWithErrors(lines, errors ?? lines)),
-    helpLayer,
+  const { errors, ...rest } = options
+  return runProgram(
+    createRoot(commandGroups).pipe(Effect.flatMap((root) => runCli("test", root))),
+    args,
+    lines,
+    { ...rest, http: handler, repositories },
+    errors,
   )
 }
 
-const defaultRepositories: ApiLayerOptions["repositories"] = [{ key: process.cwd(), team: "RAT" }]
-
-const memoryCliLayer = (
-  seed: MemorySeed,
+const runIssue = (
+  handler: Handler,
   args: readonly string[],
   lines: string[],
-  repositories?: ApiLayerOptions["repositories"],
+  repositories: readonly RepositorySeed[] = defaultRepositories,
+  options: CliOptions = {},
+) => {
+  const { errors, ...rest } = options
+  return runProgram(
+    rootProgram(issueCommand),
+    args,
+    lines,
+    { ...rest, http: handler, repositories },
+    errors,
+  )
+}
+
+const runRootMemory = (
+  seed: Parameters<typeof makeMemoryGateway>[0],
+  args: readonly string[],
+  lines: string[],
+  repositories: readonly RepositorySeed[] = defaultRepositories,
   options: MemoryCliOptions = {},
 ) => {
-  const { stdio, errors, ...rest } = options
-  const stdioOptions = {
-    stdoutIsTerminal: Effect.succeed(true),
-    ...stdio,
-    args: Effect.succeed(args),
-  }
-  return Layer.mergeAll(
-    memoryApiLayer(seed, {
-      ...rest,
-      stdio: stdioOptions,
-      ...(repositories === undefined ? {} : { repositories }),
-    }),
-    Layer.succeed(Console.Console, recordingConsoleWithErrors(lines, errors ?? lines)),
-    helpLayer,
+  const { errors, gateway, ...rest } = options
+  return runProgram(
+    createRoot(commandGroups).pipe(Effect.flatMap((root) => runCli("test", root))),
+    args,
+    lines,
+    { ...rest, gateway: gateway ?? makeMemoryGateway(seed), repositories },
+    errors,
   )
 }
 
 const runIssueMemory = (
-  seed: MemorySeed,
+  seed: Parameters<typeof makeMemoryGateway>[0],
   args: readonly string[],
   lines: string[],
-  repositories: ApiLayerOptions["repositories"] = defaultRepositories,
+  repositories: readonly RepositorySeed[] = defaultRepositories,
   options: MemoryCliOptions = {},
-) =>
-  commandRoot(issueCommand).pipe(
-    Effect.flatMap((root) => runCli("test", root)),
-    Effect.provide(memoryCliLayer(seed, args, lines, repositories, options)),
-    Effect.runPromise,
+) => {
+  const { errors, gateway, ...rest } = options
+  return runProgram(
+    rootProgram(issueCommand),
+    args,
+    lines,
+    { ...rest, gateway: gateway ?? makeMemoryGateway(seed), repositories },
+    errors,
   )
-
-const runRootMemory = (
-  seed: MemorySeed,
-  args: readonly string[],
-  lines: string[],
-  repositories: ApiLayerOptions["repositories"] = defaultRepositories,
-  options: MemoryCliOptions = {},
-) =>
-  createRoot(commandGroups).pipe(
-    Effect.flatMap((root) => runCli("test", root)),
-    Effect.provide(memoryCliLayer(seed, args, lines, repositories, options)),
-    Effect.runPromise,
-  )
+}
 
 const lastJson = (lines: readonly string[]): unknown => JSON.parse(lines.at(-1) ?? "")
 
@@ -108,39 +144,16 @@ const lastJsonRecord = (lines: readonly string[]): Record<string, unknown> =>
     Schema.decodeUnknownOption(Schema.Record(Schema.String, Schema.Unknown))(lastJson(lines)),
   )
 
-const runIssue = (
-  handler: Handler,
-  args: readonly string[],
-  lines: string[],
-  repositories: ApiLayerOptions["repositories"] = defaultRepositories,
-  options: CliOptions = {},
-) =>
-  commandRoot(issueCommand).pipe(
-    Effect.flatMap((root) => runCli("test", root)),
-    Effect.provide(cliLayer(handler, args, lines, repositories, options)),
-    Effect.runPromise,
-  )
-
-const runRoot = (
-  handler: Handler,
-  args: readonly string[],
-  lines: string[],
-  repositories: ApiLayerOptions["repositories"] = defaultRepositories,
-  options: CliOptions = {},
-) =>
-  createRoot(commandGroups).pipe(
-    Effect.flatMap((root) => runCli("test", root)),
-    Effect.provide(cliLayer(handler, args, lines, repositories, options)),
-    Effect.runPromise,
-  )
-
 export {
-  cliLayer,
   lastJson,
   lastJsonRecord,
-  memoryCliLayer,
+  rootProgram,
+  rootSurface,
+  runCommand,
   runIssue,
   runIssueMemory,
   runRoot,
   runRootMemory,
+  type CliOptions,
+  type MemoryCliOptions,
 }

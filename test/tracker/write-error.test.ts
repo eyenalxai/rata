@@ -1,7 +1,9 @@
+import type { TestAppServices } from "@test/app"
 import type { MemorySeed } from "@test/fake-linear/gateway/model"
 
+import { runTest } from "@test/app"
 import { seed } from "@test/apply/fixtures"
-import { memoryApiLayer } from "@test/fake-linear/memory-layer"
+import { makeMemoryGateway } from "@test/fake-linear/gateway/memory"
 import { defaultEnv } from "@test/fake-linear/model"
 import { describe, expect, test } from "bun:test"
 import { Effect } from "effect"
@@ -17,14 +19,8 @@ const repositories = [
   { key: process.cwd(), team: "RAT", teamId: "00000000-0000-0000-0000-000000000001" },
 ]
 
-const run = <A, E>(
-  seedValue: MemorySeed,
-  effect: Effect.Effect<A, E, ContextResolver | IssueApply | IssuePublish>,
-) =>
-  effect.pipe(
-    Effect.provide(memoryApiLayer(seedValue, { env: defaultEnv, repositories })),
-    Effect.runPromise,
-  )
+const run = <A, E>(seedValue: MemorySeed, effect: Effect.Effect<A, E, TestAppServices>) =>
+  runTest({ env: defaultEnv, gateway: makeMemoryGateway(seedValue), repositories }, effect)
 
 const conflictClassifier = (): TrackerError =>
   new TrackerError({ code: "conflict", message: "The stub classifier ran.", hint: null })

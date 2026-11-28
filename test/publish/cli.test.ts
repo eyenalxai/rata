@@ -1,5 +1,5 @@
-import type { ApiLayerOptions } from "@test/fake-linear"
 import type { MemoryIssue, MemorySeed } from "@test/fake-linear/gateway/model"
+import type { RepositorySeed } from "@test/fixtures/database"
 
 import { bugLabel, makeIssue, seed, viewer } from "@test/apply/fixtures"
 import { lastJson, runIssueMemory } from "@test/cli-harness"
@@ -27,7 +27,7 @@ const runPublish = async (
   gateway: LinearGatewayShape,
   document: unknown,
   extraArgs: readonly string[] = [],
-  repositories?: ApiLayerOptions["repositories"],
+  repositories?: readonly RepositorySeed[],
 ) => {
   const lines: string[] = []
   const exit = await runIssueMemory(

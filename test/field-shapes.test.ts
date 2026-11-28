@@ -1,15 +1,13 @@
 import type { Handler } from "@test/fake-linear/model"
 
-import { cliLayer, lastJson } from "@test/cli-harness"
-import { commandRoot } from "@test/cli-root"
+import { rootProgram, lastJson, runCommand } from "@test/cli-harness"
 import { makeFakeLinear } from "@test/fake-linear"
 import { describe, expect, test } from "bun:test"
-import { Effect, Result } from "effect"
+import { Result } from "effect"
 
 import { selectFields } from "@/cli/field/select"
 import { arrayField, objectField, scalarField } from "@/cli/field/shape"
 import { teamCommand } from "@/cli/registry"
-import { runCli } from "@/cli/runner"
 
 const team = {
   id: "00000000-0000-0000-0000-000000000001",
@@ -25,11 +23,7 @@ const team = {
 const repositories = [{ key: process.cwd(), team: "RAT" }]
 
 const runTeam = (handler: Handler, args: readonly string[], lines: string[]) =>
-  commandRoot(teamCommand).pipe(
-    Effect.flatMap((root) => runCli("test", root)),
-    Effect.provide(cliLayer(handler, args, lines, repositories)),
-    Effect.runPromise,
-  )
+  runCommand(rootProgram(teamCommand), args, lines, repositories, { http: handler })
 
 describe("field shape validation", () => {
   test("rejects a path through an array of scalars", () => {

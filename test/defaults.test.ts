@@ -1,6 +1,8 @@
-import type { RepositorySeed } from "@test/database-harness"
+import type { TestAppServices } from "@test/app"
+import type { RepositorySeed } from "@test/fixtures/database"
 
-import { apiLayer, makeFakeLinear } from "@test/fake-linear"
+import { runTest } from "@test/app"
+import { makeFakeLinear } from "@test/fake-linear"
 import { describe, expect, test } from "bun:test"
 import { Effect, Option } from "effect"
 
@@ -28,13 +30,10 @@ const linked: readonly RepositorySeed[] = [{ key: process.cwd(), team: "RAT" }]
 
 const runDefaults = <A, E>(
   repositorySeed: readonly RepositorySeed[],
-  effect: Effect.Effect<A, E, IssueDefaultsService | RepoConfigService>,
+  effect: Effect.Effect<A, E, TestAppServices>,
 ): Promise<A> => {
   const fake = makeFakeLinear({ teams: [team], labels })
-  return effect.pipe(
-    Effect.provide(apiLayer(fake.handler, { repositories: repositorySeed })),
-    Effect.runPromise,
-  )
+  return runTest({ http: fake.handler, repositories: repositorySeed }, effect)
 }
 
 describe("IssueDefaultsService.set", () => {

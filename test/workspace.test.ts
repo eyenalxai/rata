@@ -1,8 +1,11 @@
+import type { TestAppServices } from "@test/app"
 import type { MemorySeed } from "@test/fake-linear/gateway/model"
+import type { Effect } from "effect"
 
-import { memoryApiLayer } from "@test/fake-linear/memory-layer"
+import { runTest } from "@test/app"
+import { makeMemoryGateway } from "@test/fake-linear/gateway/memory"
 import { describe, expect, test } from "bun:test"
-import { Effect, Option, Result, Schema } from "effect"
+import { Option, Result, Schema } from "effect"
 
 import { collectWorkspaces } from "@/cli/workspace"
 import { Viewer } from "@/linear/decode/viewer"
@@ -26,16 +29,21 @@ const seed: MemorySeed = {
   rejectedKeys: ["bad-key"],
 }
 
-const layer = memoryApiLayer(seed, {
-  profiles: [
-    { name: "good", apiKey: "good-key", isDefault: true },
-    { name: "bad", apiKey: "bad-key" },
-  ],
-})
+const run = <A, E>(effect: Effect.Effect<A, E, TestAppServices>) =>
+  runTest(
+    {
+      gateway: makeMemoryGateway(seed),
+      profiles: [
+        { name: "good", apiKey: "good-key", isDefault: true },
+        { name: "bad", apiKey: "bad-key" },
+      ],
+    },
+    effect,
+  )
 
 describe("workspace list", () => {
   test("keeps the other profiles when one key is rejected", async () => {
-    const entries = await collectWorkspaces().pipe(Effect.provide(layer), Effect.runPromise)
+    const entries = await run(collectWorkspaces())
     expect(entries.map((entry) => entry.name)).toEqual(["bad", "good"])
     const good = entries.find((entry) => entry.name === "good")
     const bad = entries.find((entry) => entry.name === "bad")

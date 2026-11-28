@@ -1,12 +1,12 @@
 import type { Handler } from "@test/fake-linear/model"
 
+import { runTest } from "@test/app"
 import { runIssue, runRoot } from "@test/cli-harness"
 import { makeFakeLinear } from "@test/fake-linear"
+import { rat } from "@test/fixtures/link"
 import { jsonResponse } from "@test/issue-fixtures"
-import { rat } from "@test/link-harness"
-import { recordingConsole } from "@test/recording-console"
 import { describe, expect, test } from "bun:test"
-import { ConfigProvider, Console, Effect, Layer } from "effect"
+import { Effect, Layer } from "effect"
 import { CliError } from "effect/cli"
 
 import type { CodedError, ErrorCode } from "@/domain/error"
@@ -82,16 +82,12 @@ const unusedHandler: Handler = () => {
   throw new Error("the command must fail before the first request")
 }
 
-const report = (error: unknown) =>
-  Effect.gen(function* runReport() {
-    const lines: string[] = []
-    const exit = yield* reportFailure(error).pipe(
-      Effect.provideService(Console.Console, recordingConsole(lines)),
-      Effect.provideService(ConfigProvider.ConfigProvider, ConfigProvider.fromEnvRecord({})),
-      Effect.provideService(JsonOutput, true),
-    )
-    return { exit, lines }
-  }).pipe(Effect.runPromise)
+const report = (error: unknown) => {
+  const lines: string[] = []
+  return runTest({ env: {} }, reportFailure(error).pipe(Effect.provideService(JsonOutput, true)), {
+    lines,
+  }).then((exit) => ({ exit, lines }))
+}
 
 describe("the exit code map", () => {
   test("maps every error code to its stable exit code", () => {

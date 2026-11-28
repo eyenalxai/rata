@@ -23,10 +23,28 @@ const fileInfo = (type: FileSystem.File.Type): FileSystem.File.Info => ({
   blocks: Option.none(),
 })
 
+const notFound = (method: string, target: string) =>
+  PlatformError.systemError({
+    _tag: "NotFound",
+    module: "FileSystem",
+    method,
+    description: "No such file or directory",
+    pathOrDescriptor: target,
+  })
+
 const memoryFileSystem = (tree: MemoryTree) =>
   FileSystem.layerNoop({
     exists: (target) => Effect.succeed(tree.directories.includes(target) || tree.files.has(target)),
-    readFileString: (target) => Effect.succeed(tree.files.get(target) ?? ""),
+    readFileString: (target) => {
+      const content = tree.files.get(target)
+      return content === undefined
+        ? Effect.fail(notFound("readFileString", target))
+        : Effect.succeed(content)
+    },
+    writeFileString: (target, data) =>
+      Effect.sync(() => {
+        tree.files.set(target, data)
+      }),
     remove: (target) =>
       tree.removeFailure === undefined
         ? Effect.sync(() => {
@@ -47,7 +65,7 @@ const memoryFileSystem = (tree: MemoryTree) =>
       if (tree.files.has(target)) {
         return Effect.succeed(fileInfo("File"))
       }
-      return Effect.die(`The memory tree has no path: ${target}`)
+      return Effect.fail(notFound("stat", target))
     },
   })
 
