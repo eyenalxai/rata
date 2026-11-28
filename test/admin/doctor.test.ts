@@ -24,7 +24,7 @@ const block = (content: string): string =>
 
 const runDoctor = (args: readonly string[], files: Map<string, string>, lines: string[]) =>
   runRootMemory(seed, ["admin", "doctor", ...args], lines, [], {
-    files,
+    files: { directories: [], files },
     env: { HOME: "/home/test" },
   })
 

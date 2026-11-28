@@ -32,19 +32,57 @@ const notFound = (method: string, target: string) =>
     pathOrDescriptor: target,
   })
 
-const memoryFileSystem = (tree: MemoryTree) =>
-  FileSystem.layerNoop({
-    exists: (target) => Effect.succeed(tree.directories.includes(target) || tree.files.has(target)),
+const memoryTree = (
+  files: Map<string, string> = new Map<string, string>(),
+  directories: readonly string[] = [],
+): MemoryTree => ({ directories, files })
+
+const memoryFileSystem = (tree: MemoryTree) => {
+  const directories = new Set<string>(tree.directories)
+  return FileSystem.layerNoop({
+    exists: (target) => Effect.succeed(directories.has(target) || tree.files.has(target)),
     readFileString: (target) => {
       const content = tree.files.get(target)
       return content === undefined
         ? Effect.fail(notFound("readFileString", target))
         : Effect.succeed(content)
     },
+    readDirectory: (target) => {
+      if (!directories.has(target)) {
+        return Effect.fail(notFound("readDirectory", target))
+      }
+      const prefix = target.endsWith("/") ? target : `${target}/`
+      const entries = new Set<string>()
+      for (const file of tree.files.keys()) {
+        if (file.startsWith(prefix)) {
+          const name = file.slice(prefix.length).split("/")[0]
+          if (name !== undefined && name !== "") {
+            entries.add(name)
+          }
+        }
+      }
+      for (const directory of directories) {
+        if (directory.startsWith(prefix)) {
+          const name = directory.slice(prefix.length).split("/")[0]
+          if (name !== undefined && name !== "") {
+            entries.add(name)
+          }
+        }
+      }
+      return Effect.succeed([...entries])
+    },
     writeFileString: (target, data) =>
       Effect.sync(() => {
         tree.files.set(target, data)
       }),
+    makeDirectory: (target) =>
+      Effect.sync(() => {
+        const parts = target.split("/").filter(Boolean)
+        for (let index = 1; index <= parts.length; index += 1) {
+          directories.add(`/${parts.slice(0, index).join("/")}`)
+        }
+      }),
+    chmod: () => Effect.void,
     remove: (target) =>
       tree.removeFailure === undefined
         ? Effect.sync(() => {
@@ -59,7 +97,7 @@ const memoryFileSystem = (tree: MemoryTree) =>
             }),
           ),
     stat: (target) => {
-      if (tree.directories.includes(target)) {
+      if (directories.has(target)) {
         return Effect.succeed(fileInfo("Directory"))
       }
       if (tree.files.has(target)) {
@@ -68,5 +106,6 @@ const memoryFileSystem = (tree: MemoryTree) =>
       return Effect.fail(notFound("stat", target))
     },
   })
+}
 
-export { memoryFileSystem, type MemoryTree }
+export { memoryFileSystem, memoryTree, type MemoryTree }

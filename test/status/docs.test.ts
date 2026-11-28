@@ -1,6 +1,7 @@
 import { rootSurface } from "@test/cli-harness"
 import { makeFakeLinear } from "@test/fake-linear"
 import { docsDirectory, lastJson, profiles, runStatus, team } from "@test/fixtures/status"
+import { memoryTree } from "@test/memory-file-system"
 import { describe, expect, test } from "bun:test"
 import { Option, Schema } from "effect"
 import path from "node:path"
@@ -43,10 +44,12 @@ describe("status documents", () => {
       repositories: [
         { key: process.cwd(), team: "RAT", teamId: "00000000-0000-0000-0000-000000000001" },
       ],
-      files: new Map([
-        [tracker, await trackerDocument()],
-        [triage, "# Triage labels\n\nNo table."],
-      ]),
+      files: memoryTree(
+        new Map([
+          [tracker, await trackerDocument()],
+          [triage, "# Triage labels\n\nNo table."],
+        ]),
+      ),
     })
 
     const document = Option.getOrThrow(
@@ -81,10 +84,12 @@ describe("status documents", () => {
     await runStatus(fake.handler, ["--format", "json"], lines, {
       profiles,
       repositories: [{ key: process.cwd(), teamId: "00000000-0000-0000-0000-000000000001" }],
-      files: new Map([
-        [tracker, await trackerDocument()],
-        [triage, triageDocument],
-      ]),
+      files: memoryTree(
+        new Map([
+          [tracker, await trackerDocument()],
+          [triage, triageDocument],
+        ]),
+      ),
     })
 
     expect(lastJson(lines)).toMatchObject({
@@ -129,10 +134,12 @@ describe("status documents", () => {
     await runStatus(fake.handler, ["--format", "json"], lines, {
       profiles,
       repositories: [{ key: process.cwd(), teamId: "00000000-0000-0000-0000-000000000001" }],
-      files: new Map([
-        [tracker, await trackerDocument()],
-        [triage, reordered],
-      ]),
+      files: memoryTree(
+        new Map([
+          [tracker, await trackerDocument()],
+          [triage, reordered],
+        ]),
+      ),
     })
 
     expect(lastJson(lines)).toMatchObject({
@@ -161,15 +168,19 @@ describe("status documents", () => {
     await runStatus(fake.handler, ["--format", "json"], lines, {
       profiles,
       repositories: [{ key: process.cwd(), teamId: "00000000-0000-0000-0000-000000000001" }],
-      files: new Map([
-        [tracker, await trackerDocument()],
-        [
-          triage,
-          ["| Canonical label | Label in our tracker |", "| --- | --- |", "| `bug` | `bug` |"].join(
-            "\n",
-          ),
-        ],
-      ]),
+      files: memoryTree(
+        new Map([
+          [tracker, await trackerDocument()],
+          [
+            triage,
+            [
+              "| Canonical label | Label in our tracker |",
+              "| --- | --- |",
+              "| `bug` | `bug` |",
+            ].join("\n"),
+          ],
+        ]),
+      ),
     })
 
     const document = Option.getOrThrow(
@@ -201,7 +212,7 @@ describe("status documents", () => {
       repositories: [
         { key: process.cwd(), team: "RAT", teamId: "00000000-0000-0000-0000-000000000001" },
       ],
-      files: new Map([[document, withoutSkill]]),
+      files: memoryTree(new Map([[document, withoutSkill]])),
     })
 
     expect(exit.code).toBe(0)
@@ -228,7 +239,7 @@ describe("status documents", () => {
       repositories: [
         { key: process.cwd(), team: "RAT", teamId: "00000000-0000-0000-0000-000000000001" },
       ],
-      files: new Map([[document, stale]]),
+      files: memoryTree(new Map([[document, stale]])),
     })
 
     const result = Option.getOrThrow(

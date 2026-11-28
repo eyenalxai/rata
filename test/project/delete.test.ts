@@ -1,7 +1,8 @@
 import type { GraphQLRequest } from "@test/fake-linear/model"
 
+import { lastJson } from "@test/cli-harness"
 import { makeFakeLinear } from "@test/fake-linear"
-import { lastJson, runProject, tracker } from "@test/fixtures/project"
+import { runProject, tracker } from "@test/fixtures/project"
 import { typed } from "@test/terminal-harness"
 import { describe, expect, test } from "bun:test"
 

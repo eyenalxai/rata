@@ -1,11 +1,9 @@
 import type { MemorySeed } from "@test/fake-linear/gateway/model"
 
 import { makeMemoryGateway } from "@test/fake-linear/gateway/memory"
-import { Effect, Layer } from "effect"
+import { Effect } from "effect"
 
 import type { LinearGatewayShape } from "@/linear/gateway"
-
-import { LinearGateway } from "@/linear/gateway"
 
 type GatewayCounts = {
   readonly byId: () => number
@@ -79,7 +77,4 @@ const countingGateway = (
   }
 }
 
-const countingGatewayLayer = (seed: MemorySeed): Layer.Layer<LinearGateway> =>
-  Layer.succeed(LinearGateway, countingGateway(seed).gateway)
-
-export { countingGateway, countingGatewayLayer, type GatewayCounts }
+export { countingGateway, type GatewayCounts }

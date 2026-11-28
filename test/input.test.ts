@@ -6,7 +6,8 @@ import { readBodyInput } from "@/cli/input"
 
 const files = new Map([["notes.md", "from the file"]])
 
-const read = (bodyFile: Option.Option<string>) => runTest({ files }, readBodyInput(bodyFile))
+const read = (bodyFile: Option.Option<string>) =>
+  runTest({ files: { directories: [], files } }, readBodyInput(bodyFile))
 
 describe("readBodyInput", () => {
   test("reads the body file", async () => {

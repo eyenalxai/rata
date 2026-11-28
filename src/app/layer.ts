@@ -113,4 +113,4 @@ const appLayer = (adapters: AppAdapters) => {
   )
 }
 
-export { appLayer, type AppAdapters }
+export { appLayer, type AppAdapters, type PlatformServices }

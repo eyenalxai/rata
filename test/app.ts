@@ -1,7 +1,6 @@
 import type { Handler } from "@test/fake-linear/model"
 import type { CacheSeed, ProfileSeed, RepositorySeed } from "@test/fixtures/database"
 import type { MemoryTree } from "@test/memory-file-system"
-import type { FileSystem } from "effect"
 
 import { defaultEnv } from "@test/fake-linear/model"
 import { seededDatabaseLayer } from "@test/fixtures/database"
@@ -18,6 +17,7 @@ import { HttpClient as HttpClientModule, HttpClientResponse } from "effect/http"
 import { ChildProcessSpawner } from "effect/process"
 import { TestConsole } from "effect/testing"
 
+import type { PlatformServices } from "@/app/layer"
 import type { Database } from "@/db/database"
 import type { LinearGatewayShape } from "@/linear/gateway"
 
@@ -28,15 +28,8 @@ import { Auth } from "@/config/auth"
 import { makeClient } from "@/linear/client"
 import { authKey, LinearGateway } from "@/linear/gateway"
 
-type PlatformServices =
-  | FileSystem.FileSystem
-  | Path.Path
-  | StdioModule.Stdio
-  | TerminalModule.Terminal
-  | ChildProcessSpawner.ChildProcessSpawner
-
 type TestAppOptions = {
-  readonly files?: MemoryTree | Map<string, string> | undefined
+  readonly files?: MemoryTree | undefined
   readonly env?: Readonly<Record<string, string>> | undefined
   readonly stdio?: Partial<StdioModule.Stdio> | undefined
   readonly terminal?: TerminalModule.Terminal | undefined
@@ -83,16 +76,9 @@ const httpClient = LayerModule.effect(
   }),
 )
 
-const treeOf = (files: TestAppOptions["files"]): MemoryTree => {
-  if (files === undefined) {
-    return { directories: [], files: new Map() }
-  }
-  return files instanceof Map ? { directories: [], files } : files
-}
-
 const platformOf = (options: TestAppOptions): LayerModule.Layer<PlatformServices> =>
   LayerModule.mergeAll(
-    memoryFileSystem(treeOf(options.files)),
+    memoryFileSystem(options.files ?? { directories: [], files: new Map() }),
     Path.layer,
     StdioModule.layerTest(options.stdio ?? {}),
     LayerModule.succeed(TerminalModule.Terminal, options.terminal ?? defaultTerminal),
@@ -127,28 +113,39 @@ type TestAppServices = LayerModule.Success<TestAppLayer>
 
 const stringsOf = (values: readonly unknown[]): readonly string[] => values.map(String)
 
+const writeOutput = (
+  output: TestOutput | undefined,
+  logs: readonly unknown[],
+  errors: readonly unknown[],
+): void => {
+  if (output === undefined) {
+    return
+  }
+  if (output.errors === undefined) {
+    output.lines.push(...stringsOf(errors), ...stringsOf(logs))
+    return
+  }
+  output.lines.push(...stringsOf(logs))
+  output.errors.push(...stringsOf(errors))
+}
+
 const runTest = <A, E>(
   options: TestAppOptions,
   effect: Effect.Effect<A, E, TestAppServices>,
   output?: TestOutput,
 ): Promise<A> =>
-  Effect.gen(function* captureTestOutput() {
-    const value = yield* effect
-    const logs = yield* TestConsole.logLines
-    const errors = yield* TestConsole.errorLines
-    return { errors, logs, value }
-  })
-    .pipe(Effect.provide(testApp(options)), Effect.runPromise)
-    .then(({ errors, logs, value }) => {
-      if (output !== undefined) {
-        if (output.errors === undefined) {
-          output.lines.push(...stringsOf(errors), ...stringsOf(logs))
-        } else {
-          output.lines.push(...stringsOf(logs))
-          output.errors.push(...stringsOf(errors))
-        }
-      }
-      return value
-    })
+  effect.pipe(
+    Effect.onExit(() =>
+      Effect.gen(function* captureTestOutput() {
+        const logs = yield* TestConsole.logLines
+        const errors = yield* TestConsole.errorLines
+        yield* Effect.sync(() => {
+          writeOutput(output, logs, errors)
+        })
+      }),
+    ),
+    Effect.provide(testApp(options)),
+    Effect.runPromise,
+  )
 
 export { runTest, testApp, type TestAppOptions, type TestAppServices, type TestOutput }

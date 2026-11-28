@@ -94,7 +94,7 @@ const provide = <A, E>(
   runTest(
     {
       env: harness.env,
-      files: harness.files,
+      files: { directories: [], files: harness.files },
       http: handler,
       gateway: makeMemoryGateway(harness.seed),
       profiles: harness.profiles,

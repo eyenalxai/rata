@@ -2,7 +2,7 @@ import type { Handler } from "@test/fake-linear/model"
 import type { Terminal } from "effect"
 
 import { runTest } from "@test/app"
-import { lastJson, rootProgram } from "@test/cli-harness"
+import { rootProgram } from "@test/cli-harness"
 import { fakeTerminal } from "@test/terminal-harness"
 import { Effect } from "effect"
 
@@ -37,4 +37,4 @@ const runProject = (
     { lines },
   )
 
-export { lastJson, runProject, tracker }
+export { runProject, tracker }
