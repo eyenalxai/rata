@@ -7,6 +7,7 @@ import type { ResolvedLabel } from "@/tracker/write/model"
 
 import { parseRefOrFail } from "@/domain/issue-ref"
 import { uniqueNames, uniqueValues } from "@/tracker/publish/plan/graph"
+import { resolveStateName } from "@/tracker/resolve"
 
 type ParentSummary = {
   readonly id: IssueId
@@ -56,9 +57,9 @@ const resolveStateMap = (
   names: readonly string[],
 ): Effect.Effect<ReadonlyMap<string, string>, PublishPlanError> =>
   Effect.forEach(uniqueNames(names), (name) =>
-    dependencies.resolvers
-      .teamStateIdByName(context, name)
-      .pipe(Effect.map((id) => [name.toLowerCase(), String(id)] as const)),
+    resolveStateName(dependencies.contexts, context, name).pipe(
+      Effect.map((state) => [name.toLowerCase(), String(state.id)] as const),
+    ),
   ).pipe(Effect.map((entries) => new Map(entries)))
 
 const resolveAssigneeMap = (

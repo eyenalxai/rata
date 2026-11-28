@@ -57,6 +57,17 @@ const unchangedSpec = defineCommand("unchanged", {
     }),
 })
 
+const blankLineSpec = defineCommand("blank", {
+  summary: "Write a blank line",
+  input: {},
+  output: { kind: "text" },
+  run: () =>
+    Effect.succeed({
+      kind: "text",
+      lines: ["first", "", "last"],
+    }),
+})
+
 const failureCodes = [
   "usage",
   "validation",
@@ -89,6 +100,7 @@ const testGroup = buildGroup("test", "Runner test commands", [
   buildCommand(echoSpec),
   buildCommand(dryRunSpec),
   buildCommand(unchangedSpec),
+  buildCommand(blankLineSpec),
   buildCommand(failSpec),
 ]).pipe(Command.withGlobalFlags([Format, OutputSelect, JsonOutput, OutputFields]))
 
@@ -146,6 +158,13 @@ describe("the command runner", () => {
     await run(["echo", "--name", "Ada", "--format", "text"], lines)
 
     expect(lines).toEqual(["name: Ada"])
+  })
+
+  test("keeps an empty text line", async () => {
+    const lines: string[] = []
+    await run(["blank", "--format", "text"], lines)
+
+    expect(lines).toEqual(["first", "", "last"])
   })
 
   test("--select projects a declared shape and crosses arrays", async () => {

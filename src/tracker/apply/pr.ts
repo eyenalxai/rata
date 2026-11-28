@@ -2,7 +2,7 @@ import { Effect, Schema } from "effect"
 
 import type { LinearClientShape } from "@/linear/client"
 import type { IssueWorkingSetFull } from "@/tracker/model"
-import type { ApplyPlanError, PlanStep } from "@/tracker/plan"
+import type { ApplyPlanError, ApplyStep } from "@/tracker/plan"
 
 import { TrackerError } from "@/domain/error"
 import { attachGitHubPrMutation } from "@/tracker/write/documents"
@@ -23,7 +23,7 @@ const planPrStep = (
   ref: string,
   snapshot: IssueWorkingSetFull,
   url: string,
-): Effect.Effect<PlanStep, ApplyPlanError> => {
+): Effect.Effect<ApplyStep, ApplyPlanError> => {
   const trimmed = url.trim()
   if (trimmed.length === 0) {
     return Effect.fail(

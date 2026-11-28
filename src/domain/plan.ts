@@ -1,48 +1,37 @@
 import { Schema } from "effect"
 
-const planActionNames = [
-  "assign",
-  "unassign",
-  "close",
-  "reopen",
-  "create",
-  "reuse",
-  "update",
-  "config-set",
-  "config-unset",
-  "comment-create",
-  "comment-update",
-  "comment-delete",
-  "section-append",
-  "section-replace",
+const writeActionNames = [
+  "update-fields",
+  "update-sections",
   "add-label",
   "remove-label",
+  "section-replace",
+  "section-append",
+  "comment-create",
+  "relation-add",
+  "relation-remove",
+  "pr-attach",
+  "create",
+  "reuse",
   "link",
-  "unlink",
-  "publish",
+  "config-set",
+  "config-unset",
 ] as const
-type PlanActionName = (typeof planActionNames)[number]
+type WriteActionName = (typeof writeActionNames)[number]
 
-const PlanActionNameSchema = Schema.Literals(planActionNames)
+const WriteActionNameSchema = Schema.Literals(writeActionNames)
 
 const planStatuses = ["updated", "skipped"] as const
 type PlanStatus = (typeof planStatuses)[number]
 
 const PlanStatusSchema = Schema.Literals(planStatuses)
 
-const PlanAction = Schema.Struct({
-  action: PlanActionNameSchema,
-  target: Schema.String,
-  changes: Schema.Record(Schema.String, Schema.Unknown),
-})
-type PlanAction = typeof PlanAction.Type
-
-const PlanStep = Schema.Struct({
-  action: PlanActionNameSchema,
+const WriteAction = Schema.Struct({
+  action: WriteActionNameSchema,
   target: Schema.String,
   status: PlanStatusSchema,
   changes: Schema.Record(Schema.String, Schema.Unknown),
 })
-type PlanStep = typeof PlanStep.Type
+type WriteAction = typeof WriteAction.Type
 
-export { type PlanActionName, type PlanStatus, PlanAction, PlanStep }
+export { type PlanStatus, WriteAction, type WriteActionName }

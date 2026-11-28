@@ -1,4 +1,6 @@
-import type { PlanStatus } from "@/domain/plan"
+import { Effect } from "effect"
+
+import type { PlanStatus, WriteAction } from "@/domain/plan"
 import type {
   FailedPublishAction,
   PublishEdgeResult,
@@ -53,16 +55,19 @@ const initialNodeResults = (plan: PublishPlan): MutableNodeResults =>
 const initialEdgeResults = (plan: PublishPlan): PublishEdgeResult[] =>
   plan.edges.map((edge) => ({ from: edge.from, to: edge.to, action: edge.action }))
 
-const nodeResult = (nodes: NodeResults, key: string): PublishNodeResult => {
+const nodeResult = (nodes: NodeResults, key: string): Effect.Effect<PublishNodeResult> => {
   const result = nodes.get(key)
-  if (result === undefined) {
-    throw new Error(`The publish result is missing the node ${key}.`)
-  }
-  return result
+  return result === undefined
+    ? Effect.die(`The publish result is missing the node ${key}.`)
+    : Effect.succeed(result)
 }
 
-const nodesInOrder = (plan: PublishPlan, nodes: NodeResults): readonly PublishNodeResult[] =>
-  plan.nodes.map((node) => nodeResult(nodes, node.key))
+const nodesInOrder = Effect.fnUntraced(function* orderedNodes(
+  plan: PublishPlan,
+  nodes: NodeResults,
+): Effect.fn.Return<readonly PublishNodeResult[]> {
+  return yield* Effect.forEach(plan.nodes, (node) => nodeResult(nodes, node.key))
+})
 
 const statusOfNode = (action: PublishNodeResult["action"]): PlanStatus | undefined => {
   if (action === "reused") {
@@ -78,33 +83,47 @@ const statusOfEdge = (action: PublishEdgeResult["action"]): PlanStatus | undefin
   return action === "created" ? "updated" : undefined
 }
 
-const actionsFrom = (
+const actionsFrom = Effect.fnUntraced(function* publishActions(
   plan: PublishPlan,
   nodes: NodeResults,
   edges: readonly PublishEdgeResult[],
-): readonly PublishPlan["actions"][number][] => [
-  ...plan.nodes.flatMap((node) => {
-    const status = statusOfNode(nodeResult(nodes, node.key).action)
-    return status === undefined ? [] : [nodeStep(node, status)]
-  }),
-  ...plan.edges.flatMap((edge, index) => {
+): Effect.fn.Return<readonly WriteAction[]> {
+  const actions: WriteAction[] = []
+  for (const node of plan.nodes) {
+    const result = yield* nodeResult(nodes, node.key)
+    const status = statusOfNode(result.action)
+    if (status !== undefined) {
+      actions.push(nodeStep(node, status))
+    }
+  }
+  for (const [index, edge] of plan.edges.entries()) {
     const status = statusOfEdge(edges[index]?.action ?? "create")
-    return status === undefined ? [] : [edgeStep(edge, status)]
-  }),
-]
+    if (status !== undefined) {
+      actions.push(edgeStep(edge, status))
+    }
+  }
+  return actions
+})
 
-const changedFrom = (
+const changedFrom = Effect.fnUntraced(function* publishChanged(
   plan: PublishPlan,
   nodes: NodeResults,
   edges: readonly PublishEdgeResult[],
-): readonly string[] => [
-  ...plan.nodes
-    .filter((node) => nodeResult(nodes, node.key).action === "created")
-    .map((node) => `node:${node.key}`),
-  ...plan.edges.flatMap((edge, index) =>
-    edges[index]?.action === "created" ? [`edge:${edge.to}:${edge.from}`] : [],
-  ),
-]
+): Effect.fn.Return<readonly string[]> {
+  const changed: string[] = []
+  for (const node of plan.nodes) {
+    const result = yield* nodeResult(nodes, node.key)
+    if (result.action === "created") {
+      changed.push(`node:${node.key}`)
+    }
+  }
+  for (const [index, edge] of plan.edges.entries()) {
+    if (edges[index]?.action === "created") {
+      changed.push(`edge:${edge.to}:${edge.from}`)
+    }
+  }
+  return changed
+})
 
 const changedReuse = (plan: PublishPlan): readonly PublishReuseNodePlan[] =>
   plan.nodes.filter((node): node is PublishReuseNodePlan => node.action === "reuse" && node.changed)
@@ -120,27 +139,32 @@ const changedReuseWarning = (plan: PublishPlan): string | null => {
   return `The reused ${subject} ${list} ${verb} from the document. The stored values are kept. Use a new key to publish a changed node, or run \`rata issue apply\` to change the issue.`
 }
 
-const failureResult = (
+const failureResult = Effect.fnUntraced(function* publishFailure(
   plan: PublishPlan,
   nodes: NodeResults,
   edges: readonly PublishEdgeResult[],
   failed: FailedPublishAction,
   cause: PublishPlanError,
   classifyError: PublishErrorClassifier,
-): PublishResult => ({
-  action: "publish",
-  status: "failed",
-  changed: changedFrom(plan, nodes, edges),
-  dryRun: false,
-  snapshot: plan.snapshot,
-  order: plan.order,
-  batches: batchKeys(plan),
-  actions: actionsFrom(plan, nodes, edges),
-  nodes: nodesInOrder(plan, nodes),
-  edges,
-  warning: changedReuseWarning(plan),
-  failed,
-  cause: classifyError(cause),
+): Effect.fn.Return<PublishResult> {
+  const changed = yield* changedFrom(plan, nodes, edges)
+  const actions = yield* actionsFrom(plan, nodes, edges)
+  const ordered = yield* nodesInOrder(plan, nodes)
+  return {
+    action: "publish",
+    status: "failed",
+    changed,
+    dryRun: false,
+    snapshot: plan.snapshot,
+    order: plan.order,
+    batches: batchKeys(plan),
+    actions,
+    nodes: ordered,
+    edges,
+    warning: changedReuseWarning(plan),
+    failed,
+    cause: classifyError(cause),
+  }
 })
 
 const dryRunPublish = (plan: PublishPlan): PublishResult => ({
@@ -157,16 +181,17 @@ const dryRunPublish = (plan: PublishPlan): PublishResult => ({
   warning: changedReuseWarning(plan),
 })
 
-const markBatchFailed = (
+const markBatchFailed = Effect.fnUntraced(function* markPublishBatchFailed(
   nodes: NodeResults,
   batch: PublishPlan["batches"][number],
-): MutableNodeResults => {
+): Effect.fn.Return<MutableNodeResults> {
   const updated = new Map(nodes)
   for (const node of batch) {
-    updated.set(node.key, { ...nodeResult(nodes, node.key), action: "failed" })
+    const current = yield* nodeResult(nodes, node.key)
+    updated.set(node.key, { ...current, action: "failed" })
   }
   return updated
-}
+})
 
 export {
   actionsFrom,

@@ -4,9 +4,10 @@ import { Effect } from "effect"
 import type { ResolvedContext } from "@/context/model"
 import type { ContextResolver } from "@/context/resolve"
 import type { ApplyDocument } from "@/domain/apply"
+import type { WriteAction } from "@/domain/plan"
 import type { LinearClientShape } from "@/linear/client"
 import type { IssueWorkingSetFull } from "@/tracker/model"
-import type { ApplyPlanError, PlannedAction, PlanStep } from "@/tracker/plan"
+import type { ApplyPlanError, ApplyStep } from "@/tracker/plan"
 import type { makeIssueWriteResolvers } from "@/tracker/write/resolvers"
 
 import { TrackerError } from "@/domain/error"
@@ -189,25 +190,24 @@ const planParent = (
     )
 }
 
-const planFields = (
+const planFields = Effect.fn("IssueApply.planFields")(function* planIssueFields(
   dependencies: FieldDependencies,
   context: ResolvedContext,
   snapshot: IssueWorkingSetFull,
   document: ApplyDocument,
-): Effect.Effect<readonly FieldPlan[], ApplyPlanError> =>
-  Effect.gen(function* planIssueFields() {
-    const candidates = [
-      yield* planTitle(document.title, snapshot),
-      yield* planState(dependencies, context, snapshot, document.state),
-      yield* planAssignee(dependencies, context, snapshot, document.assignee),
-      yield* planPriority(document.priority, snapshot),
-      yield* planProject(dependencies, snapshot, document.project),
-      yield* planParent(dependencies, snapshot, document.parent),
-    ]
-    return candidates.filter((plan): plan is FieldPlan => plan !== null)
-  })
+): Effect.fn.Return<readonly FieldPlan[], ApplyPlanError> {
+  const candidates = [
+    yield* planTitle(document.title, snapshot),
+    yield* planState(dependencies, context, snapshot, document.state),
+    yield* planAssignee(dependencies, context, snapshot, document.assignee),
+    yield* planPriority(document.priority, snapshot),
+    yield* planProject(dependencies, snapshot, document.project),
+    yield* planParent(dependencies, snapshot, document.parent),
+  ]
+  return candidates.filter((plan): plan is FieldPlan => plan !== null)
+})
 
-const fieldAction = (ref: string, plan: FieldPlan): PlannedAction => ({
+const fieldAction = (ref: string, plan: FieldPlan): WriteAction => ({
   action: "update-fields",
   target: ref,
   status: plan.status,
@@ -219,38 +219,37 @@ const inputOfPlans = (plans: readonly FieldPlan[]): Readonly<Record<string, unkn
     plans.flatMap((plan) => (plan.input === undefined ? [] : Object.entries(plan.input))),
   )
 
-const planFieldStep = (
+const planFieldStep = Effect.fn("IssueApply.planFieldStep")(function* planFieldWrite(
   dependencies: FieldDependencies,
   context: ResolvedContext,
   ref: string,
   snapshot: IssueWorkingSetFull,
   document: ApplyDocument,
-): Effect.Effect<PlanStep | null, ApplyPlanError> =>
-  Effect.gen(function* planFieldWrite() {
-    const plans = yield* planFields(dependencies, context, snapshot, document)
-    if (plans.length === 0) {
-      return null
-    }
-    const updated = plans.filter((plan) => plan.status === "updated")
-    const status = updated.length === 0 ? "skipped" : "updated"
-    return {
-      action: "update-fields",
-      target: ref,
-      status,
-      changes: Object.fromEntries(updated.map((plan) => [plan.name, plan.value])),
-      changed: updated.map((plan) => plan.name),
-      actions: plans.map((plan) => fieldAction(ref, plan)),
-      execute:
-        status === "skipped"
-          ? Effect.void
-          : dependencies.client
-              .execute(
-                updateIssueMutation,
-                { id: snapshot.id, input: inputOfPlans(updated) },
-                UpdateIssueResponse,
-              )
-              .pipe(Effect.flatMap((data) => unwrapIssue(data.issueUpdate))),
-    }
-  })
+): Effect.fn.Return<ApplyStep | null, ApplyPlanError> {
+  const plans = yield* planFields(dependencies, context, snapshot, document)
+  if (plans.length === 0) {
+    return null
+  }
+  const updated = plans.filter((plan) => plan.status === "updated")
+  const status = updated.length === 0 ? "skipped" : "updated"
+  return {
+    action: "update-fields",
+    target: ref,
+    status,
+    changes: Object.fromEntries(updated.map((plan) => [plan.name, plan.value])),
+    changed: updated.map((plan) => plan.name),
+    actions: plans.map((plan) => fieldAction(ref, plan)),
+    execute:
+      status === "skipped"
+        ? Effect.void
+        : dependencies.client
+            .execute(
+              updateIssueMutation,
+              { id: snapshot.id, input: inputOfPlans(updated) },
+              UpdateIssueResponse,
+            )
+            .pipe(Effect.flatMap((data) => unwrapIssue(data.issueUpdate))),
+  }
+})
 
 export { planFieldStep }

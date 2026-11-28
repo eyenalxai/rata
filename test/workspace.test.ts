@@ -11,7 +11,7 @@ import { collectWorkspaces } from "@/cli/workspace"
 import { Viewer } from "@/linear/decode/viewer"
 
 const viewer = Option.getOrThrow(
-  Schema.decodeUnknownOption(Viewer)({
+  Schema.decodeOption(Viewer)({
     id: "user-1",
     name: "Good User",
     displayName: "good",

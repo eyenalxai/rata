@@ -1,7 +1,7 @@
 import { Effect, Option } from "effect"
 import { Flag } from "effect/cli"
 
-import type { PlanAction } from "@/domain/plan"
+import type { WriteAction } from "@/domain/plan"
 
 import { arrayField, objectField, scalarField } from "@/cli/field/shape"
 import { dryRunFlag } from "@/cli/output"
@@ -27,6 +27,7 @@ const changeShape = objectField({
     objectField({
       action: scalarField,
       target: scalarField,
+      status: scalarField,
       changes: scalarField,
     }),
   ),
@@ -48,9 +49,10 @@ const configAction = (
   action: "config-set" | "config-unset",
   target: string,
   document: ReturnType<typeof defaultsDocument>,
-): PlanAction => ({
+): WriteAction => ({
   action,
   target,
+  status: "updated",
   changes: document,
 })
 

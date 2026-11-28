@@ -1,10 +1,11 @@
 import { describe, expect, test } from "bun:test"
-import { Result } from "effect"
+import { Effect, Exit, Result } from "effect"
 
 import type { PublishNode } from "@/domain/publish"
 
 import { TrackerError } from "@/domain/error"
 import { publishOrder, publishUuid } from "@/domain/publish"
+import { toIssueRef } from "@/tracker/publish/plan/graph"
 
 const node = (key: string, extra: Partial<PublishNode> = {}): PublishNode => ({
   key,
@@ -56,6 +57,20 @@ describe("publish UUIDs", () => {
 
     expect(first).toBe("95fad5ea-3b07-44a8-8076-7a375cc62a1f")
     expect(first).not.toBe(second)
+  })
+})
+
+describe("publish defects", () => {
+  test("a client UUID that is not an issue reference dies with a stable message", async () => {
+    const exit = await Effect.runPromiseExit(toIssueRef("not a reference"))
+    const defect = Exit.findDefect(exit)
+
+    expect(Result.isSuccess(defect)).toBe(true)
+    if (Result.isSuccess(defect)) {
+      expect(defect.success).toBe(
+        "The publish client UUID not a reference is not a valid issue reference.",
+      )
+    }
   })
 })
 

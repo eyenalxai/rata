@@ -43,7 +43,7 @@ const twoWorkspaces = () => ({
   "work-key": { viewer: bob, teams: [scratch] },
 })
 
-const bobViewer = Option.getOrThrow(Schema.decodeUnknownOption(Viewer)(bob))
+const bobViewer = Option.getOrThrow(Schema.decodeOption(Viewer)(bob))
 
 const workspaceSeed = (overrides: Partial<Parameters<typeof makeLinkSeed>[0]> = {}) =>
   makeLinkSeed({

@@ -9,6 +9,7 @@ import { issueWriteShape, postWriteRead, writeOutput } from "@/cli/issue/write-o
 import { dryRunFlag } from "@/cli/output"
 import { defineCommand, selectOutput } from "@/cli/spec"
 import { TrackerError } from "@/domain/error"
+import { parseRefOrFail } from "@/domain/issue-ref"
 import { IssueApply } from "@/tracker/apply"
 import { applyPlan, dryRunPlan } from "@/tracker/plan"
 
@@ -51,9 +52,6 @@ const commentSpec = defineCommand("comment", {
   output: selectOutput(issueWriteShape),
   run: (input, control) =>
     Effect.gen(function* commentOnIssue() {
-      if (Option.isNone(control.body) || control.body.value.trim().length === 0) {
-        return yield* emptyBody()
-      }
       const dedupeKey = Option.getOrUndefined(input.dedupeKey)
       if (dedupeKey === undefined || dedupeKey.trim().length === 0) {
         return yield* new TrackerError({
@@ -62,10 +60,15 @@ const commentSpec = defineCommand("comment", {
           hint: "Pass a stable key so a retry returns skipped instead of posting again.",
         })
       }
-      const document: ApplyDocument = {
-        comment: { body: control.body.value, dedupeKey },
-      }
+      yield* parseRefOrFail(input.ref)
       const context = yield* resolveIssueContext({ viewer: true })
+      const body = yield* control.readBody
+      if (Option.isNone(body) || body.value.trim().length === 0) {
+        return yield* emptyBody()
+      }
+      const document: ApplyDocument = {
+        comment: { body: body.value, dedupeKey },
+      }
       const engine = yield* IssueApply
       const plan = yield* engine.plan(context, input.ref, document, { command: "comment" })
       const result = control.dryRun

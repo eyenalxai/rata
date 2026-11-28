@@ -1,3 +1,5 @@
+import { Effect } from "effect"
+
 import type { ResolvedContext } from "@/context/model"
 import type { IssueId, TeamId } from "@/domain/id"
 import type { Priority } from "@/domain/priority"
@@ -45,18 +47,18 @@ const effectiveAssignee = (
 const effectiveState = (node: PublishNode, document: PublishDocument): string | undefined =>
   node.state ?? document.defaults?.state
 
-const resolvedNodeLabels = (
+const resolvedNodeLabels = Effect.fnUntraced(function* resolveNodeLabels(
   node: PublishNode,
   document: PublishDocument,
   context: ResolvedContext,
   labels: ReadonlyMap<string, ResolvedLabel>,
-): readonly ResolvedLabel[] => {
+): Effect.fn.Return<readonly ResolvedLabel[]> {
   const resolved: ResolvedLabel[] = []
   const seen = new Set<string>()
   for (const name of effectiveLabels(node, document, context)) {
     const label = labels.get(name.toLowerCase())
     if (label === undefined) {
-      throw new Error(`The label ${name} was not resolved before the publish plan.`)
+      return yield* Effect.die(`The label ${name} was not resolved before the publish plan.`)
     }
     if (!seen.has(String(label.id))) {
       seen.add(String(label.id))
@@ -64,7 +66,7 @@ const resolvedNodeLabels = (
     }
   }
   return resolved
-}
+})
 
 const sameNames = (left: readonly string[], right: readonly string[]): boolean => {
   const leftNames = new Set(left.map((name) => name.toLowerCase()))
@@ -118,7 +120,7 @@ const changedFields = (
   return fields
 }
 
-const createInput = (
+const createInput = Effect.fnUntraced(function* createPublishInput(
   draft: DraftNode,
   document: PublishDocument,
   context: ResolvedContext,
@@ -126,7 +128,7 @@ const createInput = (
   labels: readonly ResolvedLabel[],
   states: ReadonlyMap<string, string>,
   assignees: ReadonlyMap<string, string>,
-): Readonly<Record<string, unknown>> => {
+): Effect.fn.Return<Readonly<Record<string, unknown>>> {
   const input: Record<string, unknown> = {
     id: draft.id,
     teamId,
@@ -145,7 +147,7 @@ const createInput = (
   if (state !== undefined) {
     const stateId = states.get(state.toLowerCase())
     if (stateId === undefined) {
-      throw new Error(`The state ${state} was not resolved before the publish plan.`)
+      return yield* Effect.die(`The state ${state} was not resolved before the publish plan.`)
     }
     input.stateId = stateId
   }
@@ -155,7 +157,7 @@ const createInput = (
   } else if (assignee !== undefined) {
     const assigneeId = assignees.get(assignee)
     if (assigneeId === undefined) {
-      throw new Error(`The assignee ${assignee} was not resolved before the publish plan.`)
+      return yield* Effect.die(`The assignee ${assignee} was not resolved before the publish plan.`)
     }
     input.assigneeId = assigneeId
   }
@@ -164,13 +166,13 @@ const createInput = (
     input.priority = priorityValue(priority)
   }
   return input
-}
+})
 
-const makeEdges = (
+const makeEdges = Effect.fnUntraced(function* makePublishEdges(
   drafts: readonly DraftNode[],
   references: ReadonlyMap<string, IssueId>,
   existing: ReadonlyMap<string, IssueSummary>,
-): readonly PublishEdgePlan[] => {
+): Effect.fn.Return<readonly PublishEdgePlan[]> {
   const byKey = new Map(drafts.map((draft) => [draft.node.key, draft] as const))
   const edges: PublishEdgePlan[] = []
   const seen = new Set<string>()
@@ -180,7 +182,7 @@ const makeEdges = (
     for (const blocker of draft.node.blockedBy ?? []) {
       const fromId = byKey.get(blocker)?.id ?? references.get(blocker)
       if (fromId === undefined) {
-        throw new Error(`The blocker ${blocker} was not resolved before the publish plan.`)
+        return yield* Effect.die(`The blocker ${blocker} was not resolved before the publish plan.`)
       }
       const id = `${draft.id}\0${fromId}`
       if (seen.has(id)) {
@@ -197,7 +199,7 @@ const makeEdges = (
     }
   }
   return edges
-}
+})
 
 export {
   changedFields,

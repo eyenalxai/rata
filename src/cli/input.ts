@@ -1,4 +1,4 @@
-import { Effect, Option, Stdio, Stream } from "effect"
+import { Effect, FileSystem, Option, Stdio, Stream } from "effect"
 import { Flag } from "effect/cli"
 
 import { resolveBody } from "@/cli/body"
@@ -16,8 +16,14 @@ const ifUnchangedFlag = Flag.String("if-unchanged").pipe(
   Flag.optional,
 )
 
-const readBodyInput = (bodyFile: Option.Option<string>) =>
+const readBodyInput = (
+  stdio: Stdio.Stdio,
+  fs: FileSystem.FileSystem,
+  bodyFile: Option.Option<string>,
+) =>
   resolveBody({ body: "body", file: "body-file" }, Option.none(), bodyFile).pipe(
+    Effect.provideService(Stdio.Stdio, stdio),
+    Effect.provideService(FileSystem.FileSystem, fs),
     Effect.mapError(toTrackerError),
   )
 

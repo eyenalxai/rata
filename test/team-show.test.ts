@@ -11,7 +11,7 @@ import { TeamService } from "@/api/team"
 import { labelId, teamId, userId, workflowStateId } from "@/domain/id"
 import { Viewer } from "@/linear/decode/viewer"
 
-const viewer = Option.getOrThrow(Schema.decodeUnknownOption(Viewer)(defaultViewer))
+const viewer = Option.getOrThrow(Schema.decodeOption(Viewer)(defaultViewer))
 
 const states = Array.from({ length: 60 }, (_, index) => ({
   id: workflowStateId(`state-${index}`),

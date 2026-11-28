@@ -40,8 +40,8 @@ const executePublish = Effect.fn("IssuePublish.execute")(function* runPublish(
       ),
     )
     if (Result.isFailure(outcome)) {
-      nodes = markBatchFailed(nodes, batch)
-      return failureResult(
+      nodes = yield* markBatchFailed(nodes, batch)
+      return yield* failureResult(
         plan,
         nodes,
         edges,
@@ -57,8 +57,8 @@ const executePublish = Effect.fn("IssuePublish.execute")(function* runPublish(
     }
     const payload = outcome.success.issueBatchCreate
     if (!payload.success) {
-      nodes = markBatchFailed(nodes, batch)
-      return failureResult(
+      nodes = yield* markBatchFailed(nodes, batch)
+      return yield* failureResult(
         plan,
         nodes,
         edges,
@@ -80,8 +80,8 @@ const executePublish = Effect.fn("IssuePublish.execute")(function* runPublish(
     for (const node of batch) {
       const issue = byId.get(node.id)
       if (issue === undefined) {
-        nodes = markBatchFailed(nodes, batch)
-        return failureResult(
+        nodes = yield* markBatchFailed(nodes, batch)
+        return yield* failureResult(
           plan,
           nodes,
           edges,
@@ -99,8 +99,9 @@ const executePublish = Effect.fn("IssuePublish.execute")(function* runPublish(
           classifyError,
         )
       }
+      const current = yield* nodeResult(nodes, node.key)
       nodes.set(node.key, {
-        ...nodeResult(nodes, node.key),
+        ...current,
         id: String(issue.id),
         identifier: issue.identifier,
         priority: issue.priority,
@@ -130,7 +131,7 @@ const executePublish = Effect.fn("IssuePublish.execute")(function* runPublish(
     )
     if (Result.isFailure(outcome) || !outcome.success.issueRelationCreate.success) {
       edges[index] = { ...current, action: "failed" }
-      return failureResult(
+      return yield* failureResult(
         plan,
         nodes,
         edges,
@@ -152,7 +153,9 @@ const executePublish = Effect.fn("IssuePublish.execute")(function* runPublish(
     }
     edges[index] = { ...current, action: "created" }
   }
-  const changed = changedFrom(plan, nodes, edges)
+  const changed = yield* changedFrom(plan, nodes, edges)
+  const actions = yield* actionsFrom(plan, nodes, edges)
+  const ordered = yield* nodesInOrder(plan, nodes)
   return {
     action: "publish",
     status: changed.length === 0 ? "skipped" : "updated",
@@ -161,8 +164,8 @@ const executePublish = Effect.fn("IssuePublish.execute")(function* runPublish(
     snapshot: plan.snapshot,
     order: plan.order,
     batches: batchKeys(plan),
-    actions: actionsFrom(plan, nodes, edges),
-    nodes: nodesInOrder(plan, nodes),
+    actions,
+    nodes: ordered,
     edges,
     warning: changedReuseWarning(plan),
   }

@@ -14,7 +14,7 @@ import { issueId, labelId, projectId, teamId, userId, workflowStateId } from "@/
 import { Viewer } from "@/linear/decode/viewer"
 import { IssueReader } from "@/tracker/read"
 
-const viewer = Option.getOrThrow(Schema.decodeUnknownOption(Viewer)(defaultViewer))
+const viewer = Option.getOrThrow(Schema.decodeOption(Viewer)(defaultViewer))
 const uuid = "5f0c1f2a-3b4c-4d5e-8f90-1234567890ab"
 const team = {
   id: teamId(uuid),

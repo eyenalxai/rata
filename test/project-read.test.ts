@@ -11,7 +11,7 @@ import { ProjectService } from "@/api/project"
 import { projectId } from "@/domain/id"
 import { Viewer } from "@/linear/decode/viewer"
 
-const memoryViewer = Option.getOrThrow(Schema.decodeUnknownOption(Viewer)(defaultViewer))
+const memoryViewer = Option.getOrThrow(Schema.decodeOption(Viewer)(defaultViewer))
 
 const memorySeed = (
   projects: readonly {

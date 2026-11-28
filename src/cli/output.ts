@@ -3,7 +3,6 @@ import { Flag, GlobalFlag } from "effect/cli"
 
 import type { CliExit } from "@/cli/spec"
 import type { ErrorCode } from "@/domain/error"
-import type { PlanAction } from "@/domain/plan"
 
 import { exitCodeOf, toTrackerError } from "@/cli/error-report"
 import { TrackerError } from "@/domain/error"
@@ -89,15 +88,6 @@ const writeJson = (value: unknown): Effect.Effect<void> =>
 const writeLine = (line: string): Effect.Effect<void> => Console.log(line)
 
 const warningLine = (message: string): Effect.Effect<void> => Console.error(`warning: ${message}`)
-
-const writeDryRun = <A extends PlanAction>(
-  json: boolean,
-  actions: readonly A[],
-  format: (action: A) => string,
-): Effect.Effect<void> =>
-  json
-    ? writeJson({ dryRun: true, actions })
-    : Effect.forEach(actions, (action) => writeLine(format(action)), { discard: true })
 
 const noChange = (result: { readonly status: string }): string =>
   result.status === "skipped" ? " (no change)" : ""
@@ -205,7 +195,6 @@ export {
   reportTrackerError,
   validatePageSize,
   warningLine,
-  writeDryRun,
   writeJson,
   writeLine,
 }

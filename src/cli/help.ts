@@ -11,6 +11,8 @@ const agentNotes = [
   "  A list returns one page. Use --all to drain every page.",
 ].join("\n")
 
+const suppressedHelp = "\u0000rata.suppressedHelp\u0000"
+
 const AgentNotes = Context.Reference<boolean>("rata-cli/cli/help/AgentNotes", {
   defaultValue: () => false,
 })
@@ -63,7 +65,7 @@ const setSuppressHelp = (value: boolean): void => {
 const helpFormatter: CliOutput.Formatter = {
   formatHelpDoc: (doc: HelpDoc.HelpDoc) => {
     if (suppressHelp) {
-      return ""
+      return suppressedHelp
     }
     const text = defaultFormatter.formatHelpDoc(filterGlobalFlags(doc))
     return Context.get(doc.annotations, AgentNotes) ? `${text}\n\n${agentNotes}` : text
@@ -81,6 +83,7 @@ export {
   ModernOutput,
   Selectable,
   setSuppressHelp,
+  suppressedHelp,
   withAgentNotes,
   withModernOutput,
   withSelectable,

@@ -19,12 +19,7 @@ const writeActionShape = objectField({
   changes: scalarField,
 })
 
-const failedActionShape = objectField({
-  action: scalarField,
-  target: scalarField,
-  status: scalarField,
-  changes: scalarField,
-})
+const failedActionShape = writeActionShape
 
 const writeErrorShape = objectField({
   code: scalarField,
@@ -156,4 +151,4 @@ const postWriteRead = Effect.fn("IssueWrite.postWriteRead")(function* postWriteR
   )
 })
 
-export { applyResultShape, issueWriteShape, postWriteRead, writeOutput }
+export { applyResultShape, issueWriteShape, postWriteRead, writeActionShape, writeOutput }

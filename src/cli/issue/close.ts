@@ -6,6 +6,7 @@ import { resolveIssueContext } from "@/cli/issue/context"
 import { issueWriteShape, postWriteRead, writeOutput } from "@/cli/issue/write-output"
 import { dryRunFlag } from "@/cli/output"
 import { defineCommand, selectOutput } from "@/cli/spec"
+import { parseRefOrFail } from "@/domain/issue-ref"
 import { applyPlan, dryRunPlan } from "@/tracker/plan"
 import { IssueWorkflow } from "@/tracker/workflow"
 
@@ -43,10 +44,12 @@ const closeSpec = defineCommand("close", {
   output: selectOutput(issueWriteShape),
   run: (input, control) =>
     Effect.gen(function* closeIssue() {
+      yield* parseRefOrFail(input.ref)
       const context = yield* resolveIssueContext({ viewer: true })
+      const body = yield* control.readBody
       const workflow = yield* IssueWorkflow
       const plan = yield* workflow.close(context, input.ref, {
-        comment: Option.getOrUndefined(control.body),
+        comment: Option.getOrUndefined(body),
         force: input.force,
       })
       const result = control.dryRun

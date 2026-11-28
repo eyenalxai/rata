@@ -7,6 +7,7 @@ import { decodeHandoffDocument, emptyHandoffDocument, requireDedupeKey } from "@
 import { issueWriteShape, postWriteRead, writeOutput } from "@/cli/issue/write-output"
 import { dryRunFlag } from "@/cli/output"
 import { defineCommand, selectOutput } from "@/cli/spec"
+import { parseRefOrFail } from "@/domain/issue-ref"
 import { applyPlan, dryRunPlan } from "@/tracker/plan"
 import { IssueWorkflow } from "@/tracker/workflow"
 
@@ -35,13 +36,15 @@ const handoffSpec = defineCommand("handoff", {
   output: selectOutput(issueWriteShape),
   run: (input, control) =>
     Effect.gen(function* handoffIssue() {
-      if (Option.isNone(control.body)) {
+      yield* parseRefOrFail(input.ref)
+      const context = yield* resolveIssueContext({ viewer: true })
+      const body = yield* control.readBody
+      if (Option.isNone(body)) {
         return yield* emptyHandoffDocument()
       }
-      const decoded = yield* decodeHandoffDocument(control.body.value)
+      const decoded = yield* decodeHandoffDocument(body.value)
       yield* requireDedupeKey(decoded)
       const { pr, ...document } = decoded
-      const context = yield* resolveIssueContext({ viewer: true })
       const workflow = yield* IssueWorkflow
       const plan = yield* workflow.handoff(context, input.ref, document, pr)
       const result = control.dryRun
