@@ -219,27 +219,21 @@ describe("ResolvedContext", () => {
     }
   })
 
-  test("serves a warm team and viewer cache without a gateway read", async () => {
+  test("serves the cached team and viewer", async () => {
     const gateway = makeMemoryGateway(seed)
     const keyHash = hashApiKey("test-key")
     const fetchedAt = await Effect.runPromise(Clock.currentTimeMillis)
-    const detail = Option.getOrThrow(
-      Schema.decodeOption(TeamDetail)({
-        id: team.id,
-        key: team.key,
-        name: team.name,
-        timezone: team.timezone,
-        states: team.states ?? [],
-        labels: team.labels ?? [],
-        members: (team.members ?? []).map(({ id, name, displayName, email }) => ({
-          id,
-          name,
-          displayName,
-          email,
-        })),
-        priorities: team.priorities ?? [],
-      }),
-    )
+    const detail = cachedTeam({
+      states: [
+        {
+          id: workflowStateId("s-cached"),
+          name: "Cached Todo",
+          type: "unstarted",
+          position: 1,
+        },
+      ],
+      labels: [{ id: labelId("l-cached"), name: "cached-label", color: "#111111", scope: "team" }],
+    })
     const cache: CacheSeed = {
       teams: [
         {
@@ -269,9 +263,11 @@ describe("ResolvedContext", () => {
     )
 
     expect(String(context.team?.identity.id)).toBe("00000000-0000-0000-0000-000000000001")
+    expect(context.states.map((state) => state.name)).toEqual(["Cached Todo"])
+    expect(context.labels.map((label) => label.name)).toEqual(["cached-label"])
   })
 
-  test("refreshes once for two unknown names in one command", async () => {
+  test("resolves two unknown names from the refreshed team", async () => {
     const gateway = makeMemoryGateway(seed)
     const fetchedAt = await Effect.runPromise(Clock.currentTimeMillis)
     const cache = warmCache(cachedTeam({ states: [todoState], labels: [agentLabel] }), fetchedAt)
@@ -291,7 +287,7 @@ describe("ResolvedContext", () => {
     expect(result.label?.name).toBe("bug")
   })
 
-  test("keeps one refresh when two unknown names stay missing", async () => {
+  test("reports both missing names after a refresh", async () => {
     const gateway = makeMemoryGateway(seed)
     const fetchedAt = await Effect.runPromise(Clock.currentTimeMillis)
     const cache = warmCache(cachedTeam({ states: [todoState], labels: [agentLabel] }), fetchedAt)
@@ -360,7 +356,7 @@ describe("ResolvedContext", () => {
     expect(result.staleError._tag).toBe("ContextStateNotFoundError")
   })
 
-  test("does not refresh names again after a forced refresh", async () => {
+  test("reports a missing name after a forced refresh", async () => {
     const gateway = makeMemoryGateway(seed)
     const fetchedAt = await Effect.runPromise(Clock.currentTimeMillis)
     const cache = warmCache(cachedTeam({ states: [todoState], labels: [] }), fetchedAt)

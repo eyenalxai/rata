@@ -12,7 +12,7 @@ const SelectedDocument = Schema.Struct({
 })
 
 describe("issue <ref>...", () => {
-  test("reads many refs in one working-set request", async () => {
+  test("reads many refs in one call", async () => {
     const lines: string[] = []
     await runIssueMemory(seed(), ["RAT-1", "RAT-2", "RAT-3", "--format", "json"], lines)
 

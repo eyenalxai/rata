@@ -168,6 +168,33 @@ export default defineConfig({
       },
     },
     {
+      // The domain layer is pure: it owns the vocabulary and rules, and it must
+      // not reach into the application, wire, storage or CLI layers.
+      files: ["src/domain/**/*.ts"],
+      rules: {
+        "no-restricted-imports": [
+          "error",
+          {
+            patterns: [
+              {
+                group: [
+                  "@/api/**",
+                  "@/cli/**",
+                  "@/config/**",
+                  "@/context/**",
+                  "@/db/**",
+                  "@/linear/**",
+                  "@/local/**",
+                  "@/tracker/**",
+                ],
+                message: "The domain layer must not import an outer layer.",
+              },
+            ],
+          },
+        ],
+      },
+    },
+    {
       // main.ts and the docs generator are application entry points. They own
       // the final platform layer, so providing it there is the intended
       // boundary.

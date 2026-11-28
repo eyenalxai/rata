@@ -1,21 +1,14 @@
-import type { TestAppServices } from "@test/app"
 import type { MemoryIssue, MemorySeed, MemoryTeam } from "@test/fake-linear/gateway/model"
 
-import { runTest } from "@test/app"
-import { makeMemoryGateway } from "@test/fake-linear/gateway/memory"
+import { lastJsonRecord, runIssueMemory } from "@test/cli-harness"
 import { defaultPriorities, defaultViewer } from "@test/fake-linear/model"
 import { summaryNode } from "@test/issue-fixtures"
 import { describe, expect, test } from "bun:test"
-import { Effect, Option, Schema } from "effect"
+import { Option, Schema } from "effect"
 
-import type { LinearGatewayShape } from "@/linear/gateway"
-
-import { resolveIssueContext } from "@/cli/issue/context"
-import { ContextResolver } from "@/context/resolve"
 import { labelId, teamId, workflowStateId } from "@/domain/id"
 import { IssueSummaryNode } from "@/linear/decode/issue"
 import { Viewer } from "@/linear/decode/viewer"
-import { IssueReader } from "@/tracker/read"
 
 const viewer = Option.getOrThrow(Schema.decodeOption(Viewer)(defaultViewer))
 
@@ -60,84 +53,54 @@ const seed: MemorySeed = {
   issues: [issue("RAT-1", team), issue("RAT-2", team), issue("OPS-1", otherTeam)],
 }
 
-const repositories = [
-  { key: process.cwd(), team: "RAT", teamId: "00000000-0000-0000-0000-000000000001" },
+const staleRepositories = [
+  { key: process.cwd(), team: "OLD", teamId: "00000000-0000-0000-0000-000000000001" },
 ]
-const env = { HOME: "/home/test", LINEAR_API_KEY: "test-key" }
 
-const program = <A, E>(
-  gateway: LinearGatewayShape,
-  effect: Effect.Effect<A, E, TestAppServices>,
-  errors?: string[],
-) =>
-  runTest(
-    { env, gateway, repositories },
-    effect,
-    errors === undefined ? undefined : { lines: [], errors },
-  )
-
-describe("IssueReader", () => {
+describe("issue reads", () => {
   test("reads a list, a search and a working set from the context", async () => {
-    const result = await program(
-      makeMemoryGateway(seed),
-      Effect.gen(function* readIssues() {
-        const resolver = yield* ContextResolver
-        const reader = yield* IssueReader
-        const context = yield* resolver.resolve({})
-        const list = yield* reader.list(context, { after: null, limit: 50 })
-        const workingSet = yield* reader.workingSet(["RAT-1"], {
-          comments: false,
-          mode: "working",
-        })
-        const search = yield* reader.search(context, "Body", { after: null, limit: 10 })
-        return { list, search, workingSet }
-      }),
-    )
+    const listLines: string[] = []
+    await runIssueMemory(seed, ["list", "--format", "json"], listLines)
 
-    expect(result.list.issues.map((row) => row.identifier)).toEqual(["RAT-1", "RAT-2"])
-    expect(result.workingSet.items[0]?.identifier).toBe("RAT-1")
-    const item = result.workingSet.items[0]
-    expect(item !== undefined && "description" in item ? item.description : undefined).toBe(
-      "Body RAT-1",
-    )
-    expect(result.search.issues.map((row) => row.identifier)).toEqual(["RAT-1", "RAT-2"])
+    expect(lastJsonRecord(listLines)).toMatchObject({
+      issues: [{ identifier: "RAT-1" }, { identifier: "RAT-2" }],
+    })
+
+    const searchLines: string[] = []
+    await runIssueMemory(seed, ["search", "Body", "--format", "json"], searchLines)
+
+    expect(lastJsonRecord(searchLines)).toMatchObject({
+      issues: [{ identifier: "RAT-1" }, { identifier: "RAT-2" }],
+    })
+
+    const readLines: string[] = []
+    await runIssueMemory(seed, ["RAT-1", "--full", "--format", "json"], readLines)
+
+    expect(lastJsonRecord(readLines)).toMatchObject({
+      identifier: "RAT-1",
+      description: "Body RAT-1",
+    })
   })
 
   test("uses an explicit team context for the list and search", async () => {
-    const result = await program(
-      makeMemoryGateway(seed),
-      Effect.gen(function* readOtherTeam() {
-        const resolver = yield* ContextResolver
-        const reader = yield* IssueReader
-        const context = yield* resolver.resolve({ team: "OPS" })
-        const list = yield* reader.list(context, { after: null, limit: 50 })
-        const search = yield* reader.search(context, "Body", { after: null, limit: 10 })
-        return { list, search }
-      }),
-    )
+    const listLines: string[] = []
+    await runIssueMemory(seed, ["list", "--team", "OPS", "--format", "json"], listLines)
 
-    expect(result.list.issues.map((row) => row.identifier)).toEqual(["OPS-1"])
-    expect(result.search.issues.map((row) => row.identifier)).toEqual(["OPS-1"])
+    expect(lastJsonRecord(listLines)).toMatchObject({ issues: [{ identifier: "OPS-1" }] })
+
+    const searchLines: string[] = []
+    await runIssueMemory(seed, ["search", "Body", "--team", "OPS", "--format", "json"], searchLines)
+
+    expect(lastJsonRecord(searchLines)).toMatchObject({ issues: [{ identifier: "OPS-1" }] })
   })
 
   test("list prints the stale-link warning", async () => {
     const errors: string[] = []
-    await runTest(
-      {
-        env,
-        gateway: makeMemoryGateway(seed),
-        repositories: [
-          { key: process.cwd(), team: "OLD", teamId: "00000000-0000-0000-0000-000000000001" },
-        ],
-      },
-      Effect.gen(function* listStale() {
-        const reader = yield* IssueReader
-        const context = yield* resolveIssueContext({ viewer: false })
-        yield* reader.list(context, { after: null, limit: 50 })
-      }),
-      { lines: [], errors },
-    )
+    const exit = await runIssueMemory(seed, ["list", "--format", "json"], [], staleRepositories, {
+      errors,
+    })
 
+    expect(exit.code).toBe(0)
     expect(errors).toEqual(["warning: The stored team key OLD is stale. Repaired the link to RAT."])
   })
 })

@@ -2,7 +2,7 @@ import type { MemoryIssue, MemorySeed } from "@test/fake-linear/gateway/model"
 import type { RepositorySeed } from "@test/fixtures/database"
 
 import { bugLabel, makeIssue, seed, viewer } from "@test/apply/fixtures"
-import { lastJson, runIssueMemory } from "@test/cli-harness"
+import { lastJson, lastJsonRecord, runIssueMemory } from "@test/cli-harness"
 import { makeMemoryGateway } from "@test/fake-linear/gateway/memory"
 import { describe, expect, test } from "bun:test"
 import { Option, Schema, Stream } from "effect"
@@ -58,6 +58,18 @@ const readDoc = async (seedValue: MemorySeed, gateway: LinearGatewayShape, ref: 
     { gateway },
   )
   return recordOf(lastJson(lines))
+}
+
+const IssueRows = Schema.Array(Schema.Struct({ identifier: Schema.String }))
+
+const issueIdentifiers = async (seedValue: MemorySeed, gateway: LinearGatewayShape) => {
+  const lines: string[] = []
+  await runIssueMemory(seedValue, ["list", "--all", "--format", "json"], lines, undefined, {
+    gateway,
+  })
+  return Option.getOrThrow(Schema.decodeUnknownOption(IssueRows)(lastJsonRecord(lines).issues))
+    .map((issue) => issue.identifier)
+    .toSorted()
 }
 
 const storedChild = (): MemoryIssue => {
@@ -473,6 +485,14 @@ describe("issue publish", () => {
     })
     expect(exit.code).toBe(2)
     expect(lastJson(cycle)).toMatchObject({ error: { code: "validation" } })
+    expect(await issueIdentifiers(seedValue, gateway)).toEqual([
+      "RAT-1",
+      "RAT-2",
+      "RAT-3",
+      "RAT-4",
+      "RAT-9",
+    ])
+    expect((await readDoc(seedValue, gateway, "RAT-1")).children).toEqual([])
 
     const { lines: missing, exit: missingExit } = await runPublish(seedValue, gateway, {
       team: "RAT",
@@ -480,6 +500,14 @@ describe("issue publish", () => {
     })
     expect(missingExit.code).toBe(2)
     expect(lastJson(missing)).toMatchObject({ error: { code: "validation" } })
+    expect(await issueIdentifiers(seedValue, gateway)).toEqual([
+      "RAT-1",
+      "RAT-2",
+      "RAT-3",
+      "RAT-4",
+      "RAT-9",
+    ])
+    expect((await readDoc(seedValue, gateway, "RAT-1")).children).toEqual([])
   })
 
   test("a partial edge failure reports the created nodes and the failed edge", async () => {
