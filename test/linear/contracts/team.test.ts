@@ -6,8 +6,9 @@ import { teamId } from "@/domain/id"
 import { makeTeamOperations } from "@/linear/operations/team"
 
 const readTeam = () =>
-  runRecorded({ operation: "TeamByKey", response: teamByKeyResponse }, (client) =>
-    makeTeamOperations(client.execute).byKey("RAT"),
+  runRecorded(
+    { operation: "TeamByKey", variables: { key: "RAT" }, response: teamByKeyResponse },
+    (client) => makeTeamOperations(client.execute).byKey("RAT"),
   )
 
 describe("the team by key contract", () => {

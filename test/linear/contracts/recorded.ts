@@ -1,7 +1,6 @@
-import type { HttpClientRequest } from "effect/http"
-
+import { readRequest } from "@test/fake-linear/model"
 import { operationName, responseViolations } from "@test/linear/contracts/selection"
-import { Cause, Effect, Exit, Option, Redacted, Schema } from "effect"
+import { Cause, Effect, Exit, Redacted } from "effect"
 import { HttpClient, HttpClientResponse } from "effect/http"
 
 import type { LinearClientShape } from "@/linear/client"
@@ -11,6 +10,7 @@ import { makeClient } from "@/linear/client"
 
 type RecordedExchange = {
   readonly operation: string
+  readonly variables: Record<string, unknown>
   readonly response: unknown
 }
 
@@ -20,36 +20,34 @@ type RecordedHttp = {
   readonly violations: readonly string[]
 }
 
-type RecordedClient = RecordedHttp & {
+type RecordedClient = {
   readonly client: LinearClientShape
+  readonly requests: readonly string[]
+  readonly violations: readonly string[]
 }
 
-const RequestBody = Schema.Struct({ query: Schema.String })
-
-const requestDocument = (request: HttpClientRequest.HttpClientRequest): string => {
-  const body = request.body
-  if (body._tag !== "Uint8Array") {
-    return ""
-  }
-  const text = body.text ?? new TextDecoder().decode(body.body)
-  const decoded = Schema.decodeOption(Schema.fromJsonString(RequestBody))(text)
-  return Option.isSome(decoded) ? decoded.value.query : ""
-}
+const show = (value: unknown): string => JSON.stringify(value) ?? String(value)
 
 const makeRecordedHttp = (exchange: RecordedExchange): RecordedHttp => {
   const requests: string[] = []
   const violations: string[] = []
   const http = HttpClient.make((request) =>
     Effect.sync(() => {
-      const document = requestDocument(request)
-      requests.push(document)
-      const name = operationName(document)
+      const body = readRequest(request)
+      requests.push(body.query)
+      const name = operationName(body.query)
       if (name !== exchange.operation) {
         violations.push(
           `Expected the ${exchange.operation} operation, got ${name ?? "an unknown operation"}.`,
         )
       }
-      violations.push(...responseViolations(document, exchange.response))
+      for (const [key, expected] of Object.entries(exchange.variables)) {
+        const actual = body.variables[key]
+        if (!Bun.deepEquals(actual, expected)) {
+          violations.push(`Expected variable ${key} to be ${show(expected)}, saw ${show(actual)}.`)
+        }
+      }
+      violations.push(...responseViolations(body.query, exchange.response))
       return HttpClientResponse.fromWeb(request, Response.json(exchange.response))
     }),
   )
@@ -60,7 +58,6 @@ const makeRecordedClient = (exchange: RecordedExchange): RecordedClient => {
   const recorded = makeRecordedHttp(exchange)
   return {
     client: makeClient(recorded.http, () => Effect.succeed(Redacted.make("test-key"))),
-    http: recorded.http,
     requests: recorded.requests,
     violations: recorded.violations,
   }
