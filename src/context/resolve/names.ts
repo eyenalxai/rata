@@ -25,6 +25,9 @@ type NameLookup = ResolvedNames & {
 }
 
 type NameResolution = {
+  readonly connect: (resolve: ContextResolverShape["resolve"]) => Effect.Effect<void>
+  readonly remember: (context: ResolvedContext) => Effect.Effect<void>
+  readonly reset: () => Effect.Effect<void>
   readonly resolveNames: (
     context: ResolvedContext,
     request: NameRequest,
@@ -32,10 +35,6 @@ type NameResolution = {
     ResolvedNames,
     ContextResolveError | ContextLabelNotFoundError | ContextStateNotFoundError
   >
-}
-
-type NameResolutionDependencies = {
-  readonly resolve: ContextResolverShape["resolve"]
 }
 
 const lookupNames = (context: ResolvedContext, request: NameRequest): NameLookup => {
@@ -98,26 +97,33 @@ const labelNotFound = (
   })
 }
 
-const makeNameResolution = ({ resolve }: NameResolutionDependencies) =>
+const makeNameResolution = (): Effect.Effect<NameResolution> =>
   Effect.gen(function* nameResolution() {
     const refreshedNameContexts = yield* Ref.make<ReadonlyMap<TeamId, ResolvedContext>>(new Map())
+    const resolveRef = yield* Ref.make<ContextResolverShape["resolve"] | null>(null)
+
+    const connect = (resolve: ContextResolverShape["resolve"]): Effect.Effect<void> =>
+      Ref.set(resolveRef, resolve)
+
+    const remember = (context: ResolvedContext): Effect.Effect<void> => {
+      const team = context.team
+      return team === null
+        ? Effect.void
+        : Ref.update(refreshedNameContexts, (entries) =>
+            new Map(entries).set(team.identity.id, context),
+          )
+    }
+
+    const reset = (): Effect.Effect<void> => Ref.set(refreshedNameContexts, new Map())
 
     const refreshNames = Effect.fn("ContextResolver.refreshNames")(function* refreshNameContext(
       team: ResolvedTeam,
     ): Effect.fn.Return<ResolvedContext, ContextResolveError> {
-      const refreshed = (yield* Ref.get(refreshedNameContexts)).get(team.identity.id)
-      if (refreshed !== undefined) {
-        return refreshed
+      const resolve = yield* Ref.get(resolveRef)
+      if (resolve === null) {
+        return yield* Effect.die("The context resolver used name resolution before connect.")
       }
-      const context = yield* resolve({
-        refresh: true,
-        teamId: team.identity.id,
-        viewer: false,
-      })
-      yield* Ref.update(refreshedNameContexts, (entries) =>
-        new Map(entries).set(team.identity.id, context),
-      )
-      return context
+      return yield* resolve({ refresh: true, teamId: team.identity.id, viewer: false })
     })
 
     const resolveNames = Effect.fn("ContextResolver.resolveNames")(function* resolveNames(
@@ -128,11 +134,13 @@ const makeNameResolution = ({ resolve }: NameResolutionDependencies) =>
       ContextResolveError | ContextLabelNotFoundError | ContextStateNotFoundError
     > {
       const team = yield* requireTeam(context)
-      const initial = lookupNames(context, request)
+      const remembered = (yield* Ref.get(refreshedNameContexts)).get(team.identity.id)
+      const current = remembered ?? context
+      const initial = lookupNames(current, request)
       if (namesComplete(initial)) {
         return resolvedNames(initial)
       }
-      const refreshed = yield* refreshNames(team)
+      const refreshed = remembered === undefined ? yield* refreshNames(team) : current
       const after = lookupNames(refreshed, request)
       const freshTeam = yield* requireTeam(refreshed)
       const [missingState] = after.missingStates
@@ -146,7 +154,7 @@ const makeNameResolution = ({ resolve }: NameResolutionDependencies) =>
       return resolvedNames(after)
     })
 
-    return { resolveNames } satisfies NameResolution
+    return { connect, remember, reset, resolveNames } satisfies NameResolution
   })
 
 export { makeNameResolution }

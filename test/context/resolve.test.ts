@@ -30,6 +30,12 @@ const doneState: TeamState = {
   type: "completed",
   position: 2,
 }
+const oldDoneState: TeamState = {
+  id: workflowStateId("s-done"),
+  name: "Old Done",
+  type: "completed",
+  position: 2,
+}
 const agentLabel: TeamLabel = {
   id: labelId("l1"),
   name: "ready-for-agent",
@@ -362,6 +368,51 @@ describe("ResolvedContext", () => {
     expect(result.names.labels.get("bug")?.name).toBe("bug")
     expect(counting.counts.byKey()).toBe(0)
     expect(counting.counts.byId()).toBe(1)
+    expect(counting.counts.details()).toBe(1)
+  })
+
+  test("uses the forced refresh for names and drops stale state names", async () => {
+    const counting = countingGateway(seed)
+    const fetchedAt = await Effect.runPromise(Clock.currentTimeMillis)
+    const cache = warmCache(cachedTeam({ states: [oldDoneState], labels: [] }), fetchedAt)
+    const result = await runContext(
+      counting,
+      Effect.gen(function* resolveAfterForcedRefresh() {
+        const resolver = yield* ContextResolver
+        const stale = yield* resolver.resolve({})
+        counting.counts.reset()
+        yield* resolver.resolve({ refresh: true })
+        const fresh = yield* resolver.resolveNames(stale, { states: ["Done"] })
+        const staleError = yield* Effect.flip(
+          resolver.resolveNames(stale, { states: ["Old Done"] }),
+        )
+        return { fresh, staleError }
+      }),
+      { cache },
+    )
+
+    expect(result.fresh.states.get("done")?.name).toBe("Done")
+    expect(result.staleError._tag).toBe("ContextStateNotFoundError")
+    expect(counting.counts.details()).toBe(1)
+  })
+
+  test("does not refresh names again after a forced refresh", async () => {
+    const counting = countingGateway(seed)
+    const fetchedAt = await Effect.runPromise(Clock.currentTimeMillis)
+    const cache = warmCache(cachedTeam({ states: [todoState], labels: [] }), fetchedAt)
+    const result = await runContext(
+      counting,
+      Effect.gen(function* resolveMissingAfterForcedRefresh() {
+        const resolver = yield* ContextResolver
+        const stale = yield* resolver.resolve({})
+        counting.counts.reset()
+        yield* resolver.resolve({ refresh: true })
+        return yield* Effect.flip(resolver.resolveNames(stale, { states: ["Nope"] }))
+      }),
+      { cache },
+    )
+
+    expect(result._tag).toBe("ContextStateNotFoundError")
     expect(counting.counts.details()).toBe(1)
   })
 })
