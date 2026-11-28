@@ -1,6 +1,7 @@
 import type { Handler } from "@test/fake-linear/model"
 
 import { cliLayer, lastJson, runRoot } from "@test/cli-harness"
+import { commandRoot } from "@test/cli-root"
 import { makeFakeLinear } from "@test/fake-linear"
 import { defaultViewer } from "@test/fake-linear/model"
 import { describe, expect, test } from "bun:test"
@@ -17,7 +18,8 @@ const team = {
 }
 
 const runTeam = (handler: Handler, args: readonly string[], lines: string[]) =>
-  runCli("test", teamCommand).pipe(
+  commandRoot(teamCommand).pipe(
+    Effect.flatMap((root) => runCli("test", root)),
     Effect.provide(cliLayer(handler, args, lines, [{ key: process.cwd(), team: "RAT" }])),
     Effect.runPromise,
   )
@@ -26,7 +28,8 @@ describe("global output flags", () => {
   test("defaults a migrated command to JSON off a terminal", async () => {
     const fake = makeFakeLinear({ teams: [team], labels: [] })
     const lines: string[] = []
-    await runCli("test", teamCommand).pipe(
+    await commandRoot(teamCommand).pipe(
+      Effect.flatMap((root) => runCli("test", root)),
       Effect.provide(
         cliLayer(fake.handler, ["list"], lines, [{ key: process.cwd(), team: "RAT" }], {
           stdio: { stdoutIsTerminal: Effect.succeed(false) },

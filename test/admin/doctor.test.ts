@@ -1,12 +1,12 @@
 import type { MemorySeed } from "@test/fake-linear/gateway/model"
 
 import { lastJson, runRootMemory } from "@test/cli-harness"
+import { rootSurface } from "@test/cli-root"
 import { defaultViewer } from "@test/fake-linear/model"
 import { describe, expect, test } from "bun:test"
 import { Option, Schema } from "effect"
 import path from "node:path"
 
-import { surface } from "@/cli/registry"
 import { buildTrackerBlock, trackerMarkers } from "@/docs/blocks"
 import { Viewer } from "@/linear/decode/viewer"
 
@@ -14,7 +14,8 @@ const viewer = Option.getOrThrow(Schema.decodeOption(Viewer)(defaultViewer))
 const seed: MemorySeed = { viewer, teams: [], labels: [] }
 
 const trackerFile = path.join(process.cwd(), "docs", "agents", "issue-tracker.md")
-const commandBlock = buildTrackerBlock(surface())
+
+const commandBlock = async (): Promise<string> => buildTrackerBlock(await rootSurface())
 
 const withBlock = (body: string): string =>
   ["Load the `rata` skill before the first tracker command.", "", body].join("\n")
@@ -31,11 +32,9 @@ const runDoctor = (args: readonly string[], files: Map<string, string>, lines: s
 describe("admin doctor", () => {
   test("reports a stale command with its replacement", async () => {
     const lines: string[] = []
+    const generated = await commandBlock()
     const files = new Map([
-      [
-        trackerFile,
-        withBlock(`${block(commandBlock)}\n\nRun \`rata team list\` to see the teams.`),
-      ],
+      [trackerFile, withBlock(`${block(generated)}\n\nRun \`rata team list\` to see the teams.`)],
     ])
     const exit = await runDoctor(["--format", "json"], files, lines)
 
@@ -50,8 +49,9 @@ describe("admin doctor", () => {
 
   test("names the replacement in the text output", async () => {
     const lines: string[] = []
+    const generated = await commandBlock()
     const files = new Map([
-      [trackerFile, withBlock(`${block(commandBlock)}\n\nRun \`rata issue show RAT-1\`.`)],
+      [trackerFile, withBlock(`${block(generated)}\n\nRun \`rata issue show RAT-1\`.`)],
     ])
     await runDoctor([], files, lines)
 
@@ -60,6 +60,7 @@ describe("admin doctor", () => {
 
   test("--write repairs a stale block", async () => {
     const lines: string[] = []
+    const generated = await commandBlock()
     const files = new Map([[trackerFile, withBlock(block("stale block"))]])
     await runDoctor(["--write", "--format", "json"], files, lines)
 
@@ -71,7 +72,7 @@ describe("admin doctor", () => {
     })
     const repaired = files.get(trackerFile) ?? ""
     expect(repaired).toContain(trackerMarkers.begin)
-    expect(repaired).toContain(commandBlock)
+    expect(repaired).toContain(generated)
     expect(repaired).not.toContain("stale block")
 
     const second: string[] = []
@@ -81,6 +82,7 @@ describe("admin doctor", () => {
 
   test("--write adds the block when the markers are missing", async () => {
     const lines: string[] = []
+    const generated = await commandBlock()
     const files = new Map([[trackerFile, withBlock("Run `rata status`.")]])
     await runDoctor(["--write", "--format", "json"], files, lines)
 
@@ -89,7 +91,7 @@ describe("admin doctor", () => {
       block: { present: true, fresh: true },
       written: true,
     })
-    expect(files.get(trackerFile)).toContain(commandBlock)
+    expect(files.get(trackerFile)).toContain(generated)
   })
 
   test("writes only the tracker document", async () => {

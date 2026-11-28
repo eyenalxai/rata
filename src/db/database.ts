@@ -12,6 +12,7 @@ import {
   Layer,
   Option,
   Path,
+  Result,
   Schema,
   Scope,
 } from "effect"
@@ -130,10 +131,16 @@ class Database extends Context.Service<Database, DatabaseShape>()("rata-cli/db/d
     Effect.gen(function* databaseLayer() {
       const fs = yield* FileSystem.FileSystem
       const path = yield* Path.Path
-      const file = yield* resolveDatabaseFile(path)
       const scope = yield* Scope.make("sequential")
       yield* Effect.addFinalizer(() => Scope.close(scope, Exit.void))
-      return Database.of({ open: yield* Effect.cached(openDatabase(fs, path, file, scope)) })
+      const file = yield* Effect.result(resolveDatabaseFile(path))
+      const open = Effect.gen(function* openStoredDatabase() {
+        if (Result.isFailure(file)) {
+          return yield* file.failure
+        }
+        return yield* openDatabase(fs, path, file.success, scope)
+      })
+      return Database.of({ open: yield* Effect.cached(open) })
     }),
   )
 }

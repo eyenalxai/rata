@@ -1,6 +1,7 @@
 import type { Handler } from "@test/fake-linear/model"
 
 import { cliLayer, lastJson } from "@test/cli-harness"
+import { commandRoot } from "@test/cli-root"
 import { makeFakeLinear } from "@test/fake-linear"
 import { defaultViewer, readRequest } from "@test/fake-linear/model"
 import { jsonResponse, summaryNode } from "@test/issue-fixtures"
@@ -21,37 +22,43 @@ const otherTeam = { id: "team-2", key: "OPS", name: "Operations", timezone: "Ame
 const seed = [{ key: process.cwd(), team: "RAT" }]
 
 const runProject = (handler: Handler, args: readonly string[], lines: string[]) =>
-  runCli("test", projectCommand).pipe(
+  commandRoot(projectCommand).pipe(
+    Effect.flatMap((root) => runCli("test", root)),
     Effect.provide(cliLayer(handler, args, lines, seed)),
     Effect.runPromise,
   )
 
 const runLabel = (handler: Handler, args: readonly string[], lines: string[]) =>
-  runCli("test", labelCommand).pipe(
+  commandRoot(labelCommand).pipe(
+    Effect.flatMap((root) => runCli("test", root)),
     Effect.provide(cliLayer(handler, args, lines, seed)),
     Effect.runPromise,
   )
 
 const runLabelUnlinked = (handler: Handler, args: readonly string[], lines: string[]) =>
-  runCli("test", labelCommand).pipe(
+  commandRoot(labelCommand).pipe(
+    Effect.flatMap((root) => runCli("test", root)),
     Effect.provide(cliLayer(handler, args, lines)),
     Effect.runPromise,
   )
 
 const runSearch = (handler: Handler, args: readonly string[], lines: string[]) =>
-  runCli("test", issueCommand).pipe(
+  commandRoot(issueCommand).pipe(
+    Effect.flatMap((root) => runCli("test", root)),
     Effect.provide(cliLayer(handler, ["search", ...args], lines, seed)),
     Effect.runPromise,
   )
 
 const runProjectUnlinked = (handler: Handler, args: readonly string[], lines: string[]) =>
-  runCli("test", projectCommand).pipe(
+  commandRoot(projectCommand).pipe(
+    Effect.flatMap((root) => runCli("test", root)),
     Effect.provide(cliLayer(handler, args, lines)),
     Effect.runPromise,
   )
 
 const runSearchUnlinked = (handler: Handler, args: readonly string[], lines: string[]) =>
-  runCli("test", issueCommand).pipe(
+  commandRoot(issueCommand).pipe(
+    Effect.flatMap((root) => runCli("test", root)),
     Effect.provide(cliLayer(handler, ["search", ...args], lines)),
     Effect.runPromise,
   )

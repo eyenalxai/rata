@@ -13,8 +13,7 @@ import { RepositoryIdentity } from "@/config/repo-identity"
 import { ContextResolver } from "@/context/resolve"
 import { attachmentId, issueId, labelId, projectId, userId } from "@/domain/id"
 import { makeClient } from "@/linear/client"
-import { LinearAuthError } from "@/linear/errors"
-import { LinearGateway, makeLinearGateway } from "@/linear/gateway"
+import { authKey, LinearGateway, makeLinearGateway } from "@/linear/gateway"
 import { ContextCache } from "@/local/context-cache"
 import { IssueReader } from "@/tracker/read"
 
@@ -168,14 +167,7 @@ const issueLayer = (
     LinearGateway,
     Effect.gen(function* linearGatewayLayer() {
       const resolvedAuth = yield* Auth
-      const key = () =>
-        resolvedAuth.require.pipe(
-          Effect.map((resolved) => resolved.key),
-          Effect.mapError(
-            (error) => new LinearAuthError({ code: "auth", message: error.message, cause: error }),
-          ),
-        )
-      return LinearGateway.of(makeLinearGateway(makeClient(http, key)))
+      return LinearGateway.of(makeLinearGateway(makeClient(http, authKey(resolvedAuth))))
     }),
   ).pipe(Layer.provide(Layer.mergeAll(auth, Layer.succeed(HttpClient.HttpClient, http))))
   const client = LinearClient.layer.pipe(Layer.provide(gateway))

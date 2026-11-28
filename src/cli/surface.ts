@@ -1,6 +1,6 @@
 import type { Command as CliCommand } from "effect/cli"
 
-import { Context, Option, Predicate } from "effect"
+import { Context, Effect, Option, Predicate, Schema } from "effect"
 import { Param, Primitive } from "effect/cli"
 
 type SurfaceParam = {
@@ -38,6 +38,14 @@ const CommandMetadata = Context.Reference<CommandMetadata | null>(
   { defaultValue: () => null },
 )
 
+const CommandSurface = Context.Service<Surface, Surface>()("rata-cli/cli/surface/CommandSurface")
+
+class SurfaceError extends Schema.TaggedError<SurfaceError>()("SurfaceError", {
+  code: Schema.tag("internal"),
+  message: Schema.String,
+  cause: Schema.optional(Schema.Defect()),
+}) {}
+
 const collectParams = (config: CliCommand.Command.Config): readonly Param.Any[] => {
   const params: Param.Any[] = []
   const visit = (value: unknown): void => {
@@ -68,84 +76,118 @@ type ParamShape = {
   readonly singles: readonly Param.Single<Param.ParamKind, unknown>[]
 }
 
-const shapeOf = (param: Param.Any): ParamShape => {
+const shapeOf = (param: Param.Any): Effect.Effect<ParamShape, SurfaceError> => {
   if (Param.isSingle(param)) {
-    return { kind: param.kind, optional: false, variadic: false, singles: [param] }
+    return Effect.succeed({ kind: param.kind, optional: false, variadic: false, singles: [param] })
   }
   if (Predicate.hasProperty("param")(param) && Param.isParam(param.param)) {
-    const shape = shapeOf(param.param)
     const min = Predicate.hasProperty("min")(param) ? param.min : undefined
     const allowsZero = Option.isOption(min) && Option.isSome(min) && min.value === 0
-    return {
+    return Effect.map(shapeOf(param.param), (shape) => ({
       ...shape,
       optional: shape.optional || param._tag === "Optional" || allowsZero,
       variadic: shape.variadic || param._tag === "Variadic",
-    }
+    }))
   }
-  throw new TypeError(`The command surface cannot read the ${param._tag} parameter wrapper.`)
+  return Effect.fail(
+    new SurfaceError({
+      message: `The command surface cannot read the ${param._tag} parameter wrapper.`,
+    }),
+  )
 }
 
-const choiceKeysOf = (primitive: Primitive.Primitive<unknown>): readonly string[] => {
-  if (!Predicate.hasProperty("choiceKeys")(primitive)) {
-    return []
-  }
-  if (!Array.isArray(primitive.choiceKeys)) {
-    throw new TypeError("The command surface found a choice parameter without a key list.")
-  }
-  return primitive.choiceKeys.filter((key): key is string => typeof key === "string")
-}
-
-const paramDocsOf = (params: readonly Param.Any[]): readonly SurfaceParam[] =>
-  params.flatMap((param) => {
-    const shape = shapeOf(param)
-    return shape.singles
-      .filter((single) => !single.hidden)
-      .map((single) => {
-        const type = single.typeName ?? Primitive.getTypeName(single.primitiveType)
-        const choices = choiceKeysOf(single.primitiveType)
-        if (Predicate.hasProperty("choiceKeys")(single.primitiveType) && choices.length === 0) {
-          throw new TypeError(`The command surface cannot read the choices for --${single.name}.`)
-        }
-        return {
-          name: single.name,
-          kind: shape.kind,
-          type,
-          description: Option.getOrNull(single.description),
-          required: !shape.optional,
-          variadic: shape.variadic,
-          aliases: single.aliases,
-          choices,
-        }
-      })
+const choicesError = (name: string): SurfaceError =>
+  new SurfaceError({
+    message: `The command surface cannot read the choices for --${name}.`,
   })
 
-const paramDocs = (config: CliCommand.Command.Config): readonly SurfaceParam[] =>
-  paramDocsOf(collectParams(config))
-
-const nodeOf = (command: CliCommand.Command.Any, parent: readonly string[]): SurfaceNode => {
-  const path = [...parent, command.name]
-  const metadata = Option.getOrNull(Context.getOption(command.annotations, CommandMetadata))
-  const children = command.subcommands
-    .flatMap((group) => group.commands)
-    .filter((child) => !child.unlisted)
-    .map((child) => nodeOf(child, path))
-  return {
-    kind: metadata === null ? "group" : "command",
-    name: command.name,
-    path,
-    summary: command.description ?? "",
-    params: metadata === null ? [] : paramDocs(metadata.input),
-    examples: command.examples,
-    children,
+const choiceKeysOf = (
+  single: Param.Single<Param.ParamKind, unknown>,
+): Effect.Effect<readonly string[], SurfaceError> => {
+  const primitive = single.primitiveType
+  if (!Predicate.hasProperty("choiceKeys")(primitive)) {
+    return Effect.succeed([])
   }
+  if (!Array.isArray(primitive.choiceKeys)) {
+    return Effect.fail(choicesError(single.name))
+  }
+  const choices = primitive.choiceKeys.filter((key): key is string => typeof key === "string")
+  return choices.length === 0 ? Effect.fail(choicesError(single.name)) : Effect.succeed(choices)
 }
+
+const paramDocOf = (
+  shape: ParamShape,
+  single: Param.Single<Param.ParamKind, unknown>,
+): Effect.Effect<SurfaceParam, SurfaceError> =>
+  Effect.map(choiceKeysOf(single), (choices) => ({
+    name: single.name,
+    kind: shape.kind,
+    type: single.typeName ?? Primitive.getTypeName(single.primitiveType),
+    description: Option.getOrNull(single.description),
+    required: !shape.optional,
+    variadic: shape.variadic,
+    aliases: single.aliases,
+    choices,
+  }))
+
+const paramDocsOf = (
+  params: readonly Param.Any[],
+): Effect.Effect<readonly SurfaceParam[], SurfaceError> =>
+  Effect.forEach(params, (param) =>
+    Effect.flatMap(shapeOf(param), (shape) =>
+      Effect.forEach(
+        shape.singles.filter((single) => !single.hidden),
+        (single) => paramDocOf(shape, single),
+      ),
+    ),
+  ).pipe(Effect.map((groups) => groups.flat()))
+
+const paramDocs = (
+  config: CliCommand.Command.Config,
+): Effect.Effect<readonly SurfaceParam[], SurfaceError> => paramDocsOf(collectParams(config))
+
+const nodeOf = (
+  command: CliCommand.Command.Any,
+  parent: readonly string[],
+): Effect.Effect<SurfaceNode, SurfaceError> =>
+  Effect.gen(function* commandSurfaceNode() {
+    const path = [...parent, command.name]
+    const metadata = Option.getOrNull(Context.getOption(command.annotations, CommandMetadata))
+    const children = yield* Effect.forEach(
+      command.subcommands.flatMap((group) => group.commands).filter((child) => !child.unlisted),
+      (child) => nodeOf(child, path),
+    )
+    const params = metadata === null ? [] : yield* paramDocs(metadata.input)
+    return {
+      kind: metadata === null ? "group" : "command",
+      name: command.name,
+      path,
+      summary: command.description ?? "",
+      params,
+      examples: command.examples,
+      children,
+    }
+  })
 
 const surfaceOf = (
   commands: readonly CliCommand.Command.Any[],
   globalParams: readonly Param.Any[] = [],
-): Surface => ({
-  roots: commands.filter((command) => !command.unlisted).map((command) => nodeOf(command, [])),
-  globalParams: paramDocsOf(globalParams),
-})
+): Effect.Effect<Surface, SurfaceError> =>
+  Effect.gen(function* commandSurface() {
+    const roots = yield* Effect.forEach(
+      commands.filter((command) => !command.unlisted),
+      (command) => nodeOf(command, []),
+    )
+    const params = yield* paramDocsOf(globalParams)
+    return { roots, globalParams: params }
+  })
 
-export { CommandMetadata, type Surface, type SurfaceNode, type SurfaceParam, surfaceOf }
+export {
+  CommandMetadata,
+  CommandSurface,
+  type Surface,
+  SurfaceError,
+  type SurfaceNode,
+  type SurfaceParam,
+  surfaceOf,
+}

@@ -1,3 +1,4 @@
+import { commandRoot } from "@test/cli-root"
 import { recordingConsoleWithErrors } from "@test/recording-console"
 import { describe, expect, test } from "bun:test"
 import { Console, Effect, FileSystem, Layer, Option, Path, Stdio, Terminal } from "effect"
@@ -137,7 +138,8 @@ const run = (
   options: RunOptions = {},
   errors: string[] = output,
 ) =>
-  runCli("test", testGroup).pipe(
+  commandRoot(testGroup, [testGroup]).pipe(
+    Effect.flatMap((root) => runCli("test", root)),
     Effect.provide(testLayer(args, output, errors, options)),
     Effect.runPromise,
   )
@@ -148,7 +150,8 @@ const runRoot = (
   options: RunOptions = {},
   errors: string[] = output,
 ) =>
-  runCli("test", testGroup).pipe(
+  commandRoot(testGroup, [testGroup]).pipe(
+    Effect.flatMap((root) => runCli("test", root)),
     Effect.provide(testLayer(args, output, errors, options)),
     Effect.runPromise,
   )

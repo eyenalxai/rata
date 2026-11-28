@@ -142,6 +142,11 @@ they explore the codebase. Use these terms; do not drift to synonyms.
 ## rata
 
 - **rata**: this CLI. The binary name is `rata`; the package name is `rata-cli`.
+- **Root**: the command tree and its **command surface**, built together by
+  `createRoot`; `runCli` provides the surface to commands.
+- **Command surface**: the command names, parameters, examples and global
+  parameters derived from the root; status, doctor and the docs generator read
+  it.
 - **Repository config**: the team, project and workspace profile that rata
   applies to one repository. `rata admin link` writes it to the local database, and
   commands read it from any subdirectory.

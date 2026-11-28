@@ -1,7 +1,9 @@
 import { BunRuntime, BunServices } from "@effect/platform-bun"
 import { Console, Effect, FileSystem, Stdio } from "effect"
 
-import { surface } from "@/cli/registry"
+import { toTrackerError } from "@/cli/error-report"
+import { reportTrackerError } from "@/cli/output"
+import { commandGroups, createRoot } from "@/cli/registry"
 import {
   blockContent,
   buildReferenceBlock,
@@ -16,7 +18,8 @@ const program = Effect.gen(function* generateDocs() {
   const stdio = yield* Stdio.Stdio
   const args = yield* stdio.args
   const check = args.includes("--check")
-  const commandSurface = surface()
+  const root = yield* createRoot(commandGroups)
+  const commandSurface = root.surface
   const documents = [
     {
       file: "skills/rata/reference.md",
@@ -61,7 +64,11 @@ const program = Effect.gen(function* generateDocs() {
     }
   }
   return stale
-})
+}).pipe(
+  Effect.catchTag("SurfaceError", (error) =>
+    reportTrackerError(toTrackerError(error), false).pipe(Effect.as(true)),
+  ),
+)
 
 BunRuntime.runMain(
   program.pipe(
