@@ -16,13 +16,13 @@ type DraftNode = {
   readonly parentId: string | null
 }
 
-const toIssueRef = (value: string): IssueRef => {
-  const parsed = parseIssueRef(value)
-  if (Result.isFailure(parsed)) {
-    throw new Error(`The publish client UUID ${value} is not a valid issue reference.`)
-  }
-  return parsed.success
-}
+const toIssueRef = (value: string): Effect.Effect<IssueRef> =>
+  Effect.suspend(() => {
+    const parsed = parseIssueRef(value)
+    return Result.isFailure(parsed)
+      ? Effect.die(`The publish client UUID ${value} is not a valid issue reference.`)
+      : Effect.succeed(parsed.success)
+  })
 
 const uniqueNames = (names: readonly string[]): readonly string[] => {
   const seen = new Map<string, string>()

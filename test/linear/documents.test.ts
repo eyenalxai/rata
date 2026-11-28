@@ -74,7 +74,7 @@ describe("Linear documents select the read fields", () => {
 
 describe("Linear decoders", () => {
   test("maps the priority value to the domain union", () => {
-    const decoded = Option.getOrThrow(Schema.decodeUnknownOption(IssueSummaryNode)(summary))
+    const decoded = Option.getOrThrow(Schema.decodeOption(IssueSummaryNode)(summary))
 
     expect(decoded.priority).toBe("urgent")
   })
@@ -93,7 +93,7 @@ describe("Linear decoders", () => {
 
   test("decodes a team detail with its label scope and state position", () => {
     const detail = Option.getOrThrow(
-      Schema.decodeUnknownOption(TeamDetail)({
+      Schema.decodeOption(TeamDetail)({
         id: teamId("00000000-0000-0000-0000-000000000001"),
         key: "RAT",
         name: "Rata",
@@ -119,14 +119,14 @@ describe("Linear decoders", () => {
   test("decodes a page info cursor", () => {
     expect(
       Option.getOrThrow(
-        Schema.decodeUnknownOption(PageInfo)({ hasNextPage: true, endCursor: "cursor-1" }),
+        Schema.decodeOption(PageInfo)({ hasNextPage: true, endCursor: "cursor-1" }),
       ),
     ).toEqual({ hasNextPage: true, endCursor: "cursor-1" })
   })
 
   test("keeps attachment ids branded", () => {
     const decoded = Option.getOrThrow(
-      Schema.decodeUnknownOption(
+      Schema.decodeOption(
         Schema.Struct({
           attachments: Schema.Array(
             Schema.Struct({

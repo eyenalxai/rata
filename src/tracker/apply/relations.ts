@@ -2,11 +2,12 @@ import { Effect } from "effect"
 
 import type { ApplyDocument, ApplyRelations } from "@/domain/apply"
 import type { IssueId } from "@/domain/id"
+import type { WriteAction } from "@/domain/plan"
 import type { RelationKind } from "@/domain/relation"
 import type { LinearClientShape } from "@/linear/client"
 import type { ApplyPlanOptions } from "@/tracker/apply/model"
 import type { IssueWorkingSetFull } from "@/tracker/model"
-import type { ApplyPlanError, PlannedAction, PlanStep } from "@/tracker/plan"
+import type { ApplyPlanError, ApplyStep } from "@/tracker/plan"
 import type { makeIssueWriteResolvers } from "@/tracker/write/resolvers"
 
 import { TrackerError } from "@/domain/error"
@@ -71,7 +72,7 @@ const relationAction = (
   kind: RelationKind,
   target: string,
   status: "updated" | "skipped",
-): PlannedAction => ({
+): WriteAction => ({
   action: "relation-add",
   target: ref,
   status,
@@ -84,7 +85,7 @@ const relationStep = (
   target: string,
   status: "updated" | "skipped",
   execute: Effect.Effect<void, ApplyPlanError>,
-): PlanStep => ({
+): ApplyStep => ({
   action: "relation-add",
   target: ref,
   status,
@@ -112,125 +113,121 @@ const uniqueTargets = (
   })
 }
 
-const additionSteps = (
+const additionSteps = Effect.fn("IssueApply.planRelationAdditions")(function* planRelationAdditions(
   dependencies: RelationDependencies,
   ref: string,
   snapshot: IssueWorkingSetFull,
   relations: ApplyRelations | undefined,
-): Effect.Effect<readonly PlanStep[], ApplyPlanError> =>
-  Effect.gen(function* planRelationAdditions() {
-    const changes = relationGroups(relations)
-    if (relationTargets(changes).length === 0) {
-      return []
-    }
-    const resolved = yield* dependencies.resolvers.resolveRelations(ref, changes)
-    const targets = uniqueTargets(resolved.targets)
-    const blocks = new Set(
-      targets.filter((target) => target.kind === "blocks").map((target) => target.targetId),
+): Effect.fn.Return<readonly ApplyStep[], ApplyPlanError> {
+  const changes = relationGroups(relations)
+  if (relationTargets(changes).length === 0) {
+    return []
+  }
+  const resolved = yield* dependencies.resolvers.resolveRelations(ref, changes)
+  const targets = uniqueTargets(resolved.targets)
+  const blocks = new Set(
+    targets.filter((target) => target.kind === "blocks").map((target) => target.targetId),
+  )
+  const cycle = targets.find((target) => target.kind === "blockedBy" && blocks.has(target.targetId))
+  if (cycle !== undefined) {
+    return yield* validationError(
+      `The issue cannot block and be blocked by ${cycle.target} in one document.`,
+      "Remove one of the two relations.",
     )
-    const cycle = targets.find(
-      (target) => target.kind === "blockedBy" && blocks.has(target.targetId),
-    )
-    if (cycle !== undefined) {
-      return yield* validationError(
-        `The issue cannot block and be blocked by ${cycle.target} in one document.`,
-        "Remove one of the two relations.",
-      )
+  }
+  const steps: ApplyStep[] = []
+  for (const target of targets) {
+    if (target.targetId === snapshot.id) {
+      return yield* validationError("An issue cannot relate to itself.")
     }
-    const steps: PlanStep[] = []
-    for (const target of targets) {
-      if (target.targetId === snapshot.id) {
-        return yield* validationError("An issue cannot relate to itself.")
-      }
-      if (existsInSnapshot(snapshot, target.kind, target.targetId)) {
-        steps.push(relationStep(ref, target.kind, target.target, "skipped", Effect.void))
-        continue
-      }
-      const info = relationKindInfo[target.kind]
-      steps.push(
-        relationStep(
-          ref,
-          target.kind,
-          target.target,
-          "updated",
-          dependencies.client
-            .execute(
-              createRelationMutation,
-              {
-                input: {
-                  issueId: info.inverse ? target.targetId : snapshot.id,
-                  relatedIssueId: info.inverse ? snapshot.id : target.targetId,
-                  type: info.type,
-                },
+    if (existsInSnapshot(snapshot, target.kind, target.targetId)) {
+      steps.push(relationStep(ref, target.kind, target.target, "skipped", Effect.void))
+      continue
+    }
+    const info = relationKindInfo[target.kind]
+    steps.push(
+      relationStep(
+        ref,
+        target.kind,
+        target.target,
+        "updated",
+        dependencies.client
+          .execute(
+            createRelationMutation,
+            {
+              input: {
+                issueId: info.inverse ? target.targetId : snapshot.id,
+                relatedIssueId: info.inverse ? snapshot.id : target.targetId,
+                type: info.type,
               },
-              CreateRelationResponse,
-            )
-            .pipe(Effect.flatMap((data) => unwrapRelation(data.issueRelationCreate))),
-        ),
-      )
-    }
-    return steps
-  })
+            },
+            CreateRelationResponse,
+          )
+          .pipe(Effect.flatMap((data) => unwrapRelation(data.issueRelationCreate))),
+      ),
+    )
+  }
+  return steps
+})
 
-const removalSteps = (
+const removalSteps = Effect.fn("IssueApply.planRelationRemovals")(function* planRelationRemovals(
   dependencies: RelationDependencies,
   ref: string,
   snapshot: IssueWorkingSetFull,
   relations: ApplyRelations | undefined,
-): Effect.Effect<readonly PlanStep[], ApplyPlanError> =>
-  Effect.gen(function* planRelationRemovals() {
-    const changes = relationGroups(relations)
-    if (relationTargets(changes).length === 0) {
-      return []
+): Effect.fn.Return<readonly ApplyStep[], ApplyPlanError> {
+  const changes = relationGroups(relations)
+  if (relationTargets(changes).length === 0) {
+    return []
+  }
+  const resolved = yield* dependencies.resolvers.resolveRelations(ref, changes)
+  const targets = uniqueTargets(resolved.targets)
+  const current = yield* dependencies.resolvers.collectRelations(snapshot.id)
+  const plans = planRelationUnlinks(targets, current.outgoing, current.incoming)
+  const steps: ApplyStep[] = []
+  for (const plan of plans) {
+    if (plan.status === "skipped" || plan.relationIds.length === 0) {
+      steps.push({
+        action: "relation-remove",
+        target: ref,
+        status: "skipped",
+        changes: { relation: plan.kind, issue: plan.target },
+        changed: [],
+        actions: [
+          {
+            action: "relation-remove",
+            target: ref,
+            status: "skipped",
+            changes: { relation: plan.kind, issue: plan.target },
+          },
+        ],
+        execute: Effect.void,
+      })
+      continue
     }
-    const resolved = yield* dependencies.resolvers.resolveRelations(ref, changes)
-    const targets = uniqueTargets(resolved.targets)
-    const current = yield* dependencies.resolvers.collectRelations(snapshot.id)
-    const plans = planRelationUnlinks(targets, current.outgoing, current.incoming)
-    const steps: PlanStep[] = []
-    for (const plan of plans) {
-      if (plan.status === "skipped" || plan.relationIds.length === 0) {
-        steps.push({
-          action: "relation-remove",
-          target: ref,
-          status: "skipped",
-          changes: { relation: plan.kind, issue: plan.target },
-          changed: [],
-          actions: [
-            {
-              action: "relation-remove",
-              target: ref,
-              status: "skipped",
-              changes: { relation: plan.kind, issue: plan.target },
-            },
-          ],
-          execute: Effect.void,
-        })
-        continue
-      }
-      for (const relationId of plan.relationIds) {
-        steps.push({
-          action: "relation-remove",
-          target: ref,
-          status: "updated",
-          changes: { relation: plan.kind, issue: plan.target, relationId: String(relationId) },
-          changed: [`relation:${plan.kind}:${plan.target}`],
-          actions: [
-            {
-              action: "relation-remove",
-              target: ref,
-              status: "updated",
-              changes: { relation: plan.kind, issue: plan.target },
-            },
-          ],
-          execute: dependencies.client
-            .execute(deleteRelationMutation, { id: relationId }, DeleteRelationResponse)
-            .pipe(Effect.flatMap((data) => unwrapRelation(data.issueRelationDelete))),
-        })
-      }
+    for (const relationId of plan.relationIds) {
+      steps.push({
+        action: "relation-remove",
+        target: ref,
+        status: "updated",
+        changes: { relation: plan.kind, issue: plan.target, relationId: String(relationId) },
+        changed: [`relation:${plan.kind}:${plan.target}`],
+        actions: [
+          {
+            action: "relation-remove",
+            target: ref,
+            status: "updated",
+            changes: { relation: plan.kind, issue: plan.target },
+          },
+        ],
+        execute: dependencies.client
+          .execute(deleteRelationMutation, { id: relationId }, DeleteRelationResponse)
+          .pipe(Effect.flatMap((data) => unwrapRelation(data.issueRelationDelete))),
+      })
     }
-    return steps
-  })
+  }
+  return steps
+})
 
 const planRelationSteps = (
   dependencies: RelationDependencies,
@@ -238,7 +235,7 @@ const planRelationSteps = (
   snapshot: IssueWorkingSetFull,
   document: ApplyDocument,
   options: ApplyPlanOptions,
-): Effect.Effect<readonly PlanStep[], ApplyPlanError> =>
+): Effect.Effect<readonly ApplyStep[], ApplyPlanError> =>
   options.removeRelations === true
     ? removalSteps(dependencies, ref, snapshot, document.relations)
     : additionSteps(dependencies, ref, snapshot, document.relations)

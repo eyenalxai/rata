@@ -85,14 +85,6 @@ const makeIssueWriteResolvers = ({ client, contexts, gateway }: IssueWriteDepend
     return match.id
   })
 
-  const teamStateIdByName = Effect.fn("IssueWriter.teamStateIdByName")(function* teamStateIdByName(
-    context: ResolvedContext,
-    name: string,
-  ) {
-    const state = yield* resolveStateName(contexts, context, name)
-    return state.id
-  })
-
   const issueStateIdByName = Effect.fn("IssueWriter.issueStateIdByName")(
     function* issueStateIdByName(context: ResolvedContext, issueId: IssueId, name: string) {
       const target = yield* issueTeamContext(context, issueId)
@@ -131,7 +123,6 @@ const makeIssueWriteResolvers = ({ client, contexts, gateway }: IssueWriteDepend
     resolveIssueLabels,
     resolveLabels,
     resolveProjectId,
-    teamStateIdByName,
   }
 }
 

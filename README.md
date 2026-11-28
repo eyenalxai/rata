@@ -954,6 +954,10 @@ unset` clears only the named fields.
 { "defaults": { "assignee": "me", "labels": ["enhancement"], "priority": "medium" } }
 ```
 
+`admin config set --dry-run` and `admin config unset --dry-run` print
+`{ dryRun, actions }`. Each action carries `action`, `target`, `status` and
+`changes`.
+
 `issue create` resolves each field in this order: the explicit flag, the
 repository default, unset. An explicit `--priority low` wins, and `--label bug`
 adds `bug` to the default labels. `--assignee none` and `--priority none` clear

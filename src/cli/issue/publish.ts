@@ -35,10 +35,14 @@ const publishSpec = defineCommand("publish", {
   output: selectOutput(publishShape),
   run: (_input, control) =>
     Effect.gen(function* publishGraph() {
-      if (Option.isNone(control.body)) {
+      if (Option.isNone(control.bodyFile)) {
         return yield* emptyPublishDocument()
       }
-      const document = yield* decodePublishDocument(control.body.value)
+      const body = yield* control.readBody
+      if (Option.isNone(body)) {
+        return yield* emptyPublishDocument()
+      }
+      const document = yield* decodePublishDocument(body.value)
       const context = yield* resolveIssueContext({ viewer: true })
       const publisher = yield* IssuePublish
       const plan = yield* publisher.plan(context, document)

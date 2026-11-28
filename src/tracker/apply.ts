@@ -7,7 +7,6 @@ import type { IssueReadDocument, IssueWorkingSetFull } from "@/tracker/model"
 import type { ApplyCommand, ApplyPlan, ApplyPlanError } from "@/tracker/plan"
 
 import { ContextResolver } from "@/context/resolve"
-import { TrackerError } from "@/domain/error"
 import { LinearGateway } from "@/linear/gateway"
 import { planCommentStep } from "@/tracker/apply/comment"
 import { planFieldStep } from "@/tracker/apply/fields"
@@ -32,54 +31,49 @@ type IssueApplyShape = {
 const isFullWorkingSet = (document: IssueReadDocument): document is IssueWorkingSetFull =>
   "description" in document && "relations" in document
 
-const internalError = (message: string) =>
-  new TrackerError({ code: "internal", message, hint: null })
-
-const readApplySnapshot = (
+const readApplySnapshot = Effect.fn("IssueApply.readSnapshot")(function* readSnapshot(
   reader: IssueReader["Service"],
   ref: string,
-): Effect.Effect<IssueWorkingSetFull, ApplyPlanError> =>
-  Effect.gen(function* readSnapshot() {
-    const page = yield* reader.workingSet([ref], { comments: false, mode: "full" })
-    const document = page.items[0]
-    if (document === undefined || !isFullWorkingSet(document)) {
-      return yield* internalError(`The read of ${ref} did not return the full working set.`)
-    }
-    return document
-  })
+): Effect.fn.Return<IssueWorkingSetFull, ApplyPlanError> {
+  const page = yield* reader.workingSet([ref], { comments: false, mode: "full" })
+  const document = page.items[0]
+  if (document === undefined || !isFullWorkingSet(document)) {
+    return yield* Effect.die(`The full read of ${ref} returned no full working set.`)
+  }
+  return document
+})
 
-const makePlan = (
+const makePlan = Effect.fn("IssueApply.makePlan")(function* planIssueDocument(
   command: ApplyCommand,
   dependencies: ApplyDependencies,
   context: ResolvedContext,
   ref: string,
   document: ApplyDocument,
   options: ApplyPlanOptions,
-): Effect.Effect<ApplyPlan, ApplyPlanError> =>
-  Effect.gen(function* planIssueDocument() {
-    const snapshot = options.snapshot ?? (yield* readApplySnapshot(dependencies.reader, ref))
-    const pr =
-      options.pr === undefined ? [] : [yield* planPrStep(dependencies, ref, snapshot, options.pr)]
-    const fields = yield* planFieldStep(dependencies, context, ref, snapshot, document)
-    const labels = yield* planLabelSteps(dependencies, context, ref, snapshot, document)
-    const sections = yield* planSectionStep(dependencies, ref, snapshot, document)
-    const comment = yield* planCommentStep(dependencies, ref, snapshot, document)
-    const relations = yield* planRelationSteps(dependencies, ref, snapshot, document, options)
-    return {
-      action: command,
-      identifier: snapshot.identifier,
-      snapshot: snapshot.updatedAt,
-      issue: snapshot,
-      steps: [
-        ...pr,
-        ...(fields === null ? [] : [fields]),
-        ...labels,
-        ...(sections === null ? [] : [sections]),
-        ...(comment === null ? [] : [comment]),
-        ...relations,
-      ],
-    }
-  })
+): Effect.fn.Return<ApplyPlan, ApplyPlanError> {
+  const snapshot = options.snapshot ?? (yield* readApplySnapshot(dependencies.reader, ref))
+  const pr =
+    options.pr === undefined ? [] : [yield* planPrStep(dependencies, ref, snapshot, options.pr)]
+  const fields = yield* planFieldStep(dependencies, context, ref, snapshot, document)
+  const labels = yield* planLabelSteps(dependencies, context, ref, snapshot, document)
+  const sections = yield* planSectionStep(dependencies, ref, snapshot, document)
+  const comment = yield* planCommentStep(dependencies, ref, snapshot, document)
+  const relations = yield* planRelationSteps(dependencies, ref, snapshot, document, options)
+  return {
+    action: command,
+    identifier: snapshot.identifier,
+    snapshot: snapshot.updatedAt,
+    issue: snapshot,
+    steps: [
+      ...pr,
+      ...(fields === null ? [] : [fields]),
+      ...labels,
+      ...(sections === null ? [] : [sections]),
+      ...(comment === null ? [] : [comment]),
+      ...relations,
+    ],
+  }
+})
 
 class IssueApply extends Context.Service<IssueApply, IssueApplyShape>()(
   "rata-cli/tracker/apply/IssueApply",

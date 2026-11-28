@@ -34,7 +34,7 @@ const scratch = {
 }
 
 const authPath = "/home/test/.config/rata/auth.json"
-const viewer = Option.getOrThrow(Schema.decodeUnknownOption(Viewer)(defaultViewer))
+const viewer = Option.getOrThrow(Schema.decodeOption(Viewer)(defaultViewer))
 
 const makeLinkSeed = (overrides: Partial<MemorySeed> = {}): MemorySeed => ({
   viewer,

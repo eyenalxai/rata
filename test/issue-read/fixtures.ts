@@ -15,7 +15,7 @@ import {
 } from "@/domain/id"
 import { Viewer } from "@/linear/decode/viewer"
 
-const viewer = Option.getOrThrow(Schema.decodeUnknownOption(Viewer)(defaultViewer))
+const viewer = Option.getOrThrow(Schema.decodeOption(Viewer)(defaultViewer))
 const user = { id: userId("u1"), name: "Ada", displayName: "ada" }
 const label = { id: labelId("l1"), name: "ready-for-agent" }
 const team: MemoryTeam = {

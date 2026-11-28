@@ -22,7 +22,7 @@ import {
 } from "@/domain/id"
 import { Viewer } from "@/linear/decode/viewer"
 
-const viewer = Option.getOrThrow(Schema.decodeUnknownOption(Viewer)(defaultViewer))
+const viewer = Option.getOrThrow(Schema.decodeOption(Viewer)(defaultViewer))
 
 const readyLabel: MemoryLabel = {
   id: labelId("l-ready"),

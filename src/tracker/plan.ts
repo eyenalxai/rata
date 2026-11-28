@@ -1,6 +1,7 @@
 import { Effect, Result } from "effect"
 
 import type { TrackerError } from "@/domain/error"
+import type { PlanStatus, WriteAction, WriteActionName } from "@/domain/plan"
 import type { AssigneeInputError } from "@/tracker/error"
 import type { IssueWorkingSetFull } from "@/tracker/model"
 import type { IssueWriteApiError } from "@/tracker/write/model"
@@ -10,59 +11,26 @@ import { ConflictError } from "@/domain/conflict"
 const applyCommands = ["apply", "relate", "comment", "start", "handoff", "close"] as const
 type ApplyCommand = (typeof applyCommands)[number]
 
-const applyStepNames = [
-  "update-fields",
-  "add-label",
-  "remove-label",
-  "update-sections",
-  "comment-create",
-  "relation-add",
-  "relation-remove",
-  "pr-attach",
-] as const
-type ApplyStepName = (typeof applyStepNames)[number]
-
-const plannedActionNames = [
-  "update-fields",
-  "add-label",
-  "remove-label",
-  "section-replace",
-  "section-append",
-  "comment-create",
-  "relation-add",
-  "relation-remove",
-  "pr-attach",
-] as const
-type PlannedActionName = (typeof plannedActionNames)[number]
-
-type PlannedStatus = "updated" | "skipped"
-type ApplyStatus = PlannedStatus | "failed"
+type ApplyStatus = PlanStatus | "failed"
 
 type ApplyPlanError = AssigneeInputError | IssueWriteApiError | TrackerError
 
 type ApplyErrorClassifier = (error: ApplyPlanError) => TrackerError
 
-type PlannedAction = {
-  readonly action: PlannedActionName
-  readonly target: string
-  readonly status: PlannedStatus
-  readonly changes: Readonly<Record<string, unknown>>
-}
-
 type FailedAction = {
-  readonly action: ApplyStepName
+  readonly action: WriteActionName
   readonly target: string
   readonly status: "failed"
   readonly changes: Readonly<Record<string, unknown>>
 }
 
-type PlanStep = {
-  readonly action: ApplyStepName
+type ApplyStep = {
+  readonly action: WriteActionName
   readonly target: string
-  readonly status: PlannedStatus
+  readonly status: PlanStatus
   readonly changes: Readonly<Record<string, unknown>>
   readonly changed: readonly string[]
-  readonly actions: readonly PlannedAction[]
+  readonly actions: readonly WriteAction[]
   readonly execute: Effect.Effect<void, ApplyPlanError>
 }
 
@@ -71,7 +39,7 @@ type ApplyPlan = {
   readonly identifier: string
   readonly snapshot: string
   readonly issue: IssueWorkingSetFull
-  readonly steps: readonly PlanStep[]
+  readonly steps: readonly ApplyStep[]
 }
 
 type ApplyResult = {
@@ -80,7 +48,7 @@ type ApplyResult = {
   readonly changed: readonly string[]
   readonly dryRun: boolean
   readonly snapshot: string
-  readonly actions: readonly PlannedAction[]
+  readonly actions: readonly WriteAction[]
   readonly failed?: FailedAction | undefined
   readonly cause?: TrackerError | undefined
 }
@@ -90,15 +58,7 @@ type ApplyOptions = {
   readonly ifUnchanged?: string | undefined
 }
 
-const stepStatus = (actions: readonly PlannedAction[]): PlannedStatus =>
-  actions.some((action) => action.status === "updated") ? "updated" : "skipped"
-
-const changedOf = (
-  actions: readonly PlannedAction[],
-  changed: readonly string[],
-): readonly string[] => (actions.some((action) => action.status === "updated") ? changed : [])
-
-const planStatus = (steps: readonly PlanStep[]): PlannedStatus =>
+const planStatus = (steps: readonly ApplyStep[]): PlanStatus =>
   steps.some((step) => step.status === "updated") ? "updated" : "skipped"
 
 const checkSnapshot = (
@@ -124,49 +84,48 @@ const dryRunPlan = (plan: ApplyPlan): ApplyResult => ({
   actions: plan.steps.flatMap((step) => step.actions),
 })
 
-const applyPlan = (
+const applyPlan = Effect.fn("ApplyPlan.run")(function* applyIssuePlan(
   plan: ApplyPlan,
   options: ApplyOptions,
-): Effect.Effect<ApplyResult, ConflictError> =>
-  Effect.gen(function* applyIssuePlan() {
-    yield* checkSnapshot(plan, options.ifUnchanged)
-    const actions: PlannedAction[] = []
-    const changed: string[] = []
-    for (const step of plan.steps) {
-      if (step.status === "skipped") {
-        actions.push(...step.actions)
-        continue
-      }
-      const outcome = yield* Effect.result(step.execute)
-      if (Result.isFailure(outcome)) {
-        return {
-          action: plan.action,
-          status: "failed",
-          changed,
-          dryRun: false,
-          snapshot: plan.snapshot,
-          actions,
-          failed: {
-            action: step.action,
-            target: step.target,
-            status: "failed",
-            changes: step.changes,
-          },
-          cause: options.classifyError(outcome.failure),
-        }
-      }
+): Effect.fn.Return<ApplyResult, ConflictError> {
+  yield* checkSnapshot(plan, options.ifUnchanged)
+  const actions: WriteAction[] = []
+  const changed: string[] = []
+  for (const step of plan.steps) {
+    if (step.status === "skipped") {
       actions.push(...step.actions)
-      changed.push(...step.changed)
+      continue
     }
-    return {
-      action: plan.action,
-      status: actions.some((action) => action.status === "updated") ? "updated" : "skipped",
-      changed,
-      dryRun: false,
-      snapshot: plan.snapshot,
-      actions,
+    const outcome = yield* Effect.result(step.execute)
+    if (Result.isFailure(outcome)) {
+      return {
+        action: plan.action,
+        status: "failed",
+        changed,
+        dryRun: false,
+        snapshot: plan.snapshot,
+        actions,
+        failed: {
+          action: step.action,
+          target: step.target,
+          status: "failed",
+          changes: step.changes,
+        },
+        cause: options.classifyError(outcome.failure),
+      }
     }
-  })
+    actions.push(...step.actions)
+    changed.push(...step.changed)
+  }
+  return {
+    action: plan.action,
+    status: actions.some((action) => action.status === "updated") ? "updated" : "skipped",
+    changed,
+    dryRun: false,
+    snapshot: plan.snapshot,
+    actions,
+  }
+})
 
 export {
   type ApplyCommand,
@@ -178,17 +137,9 @@ export {
   type ApplyPlanError,
   type ApplyResult,
   type ApplyStatus,
-  type ApplyStepName,
-  applyStepNames,
-  changedOf,
+  type ApplyStep,
+  type FailedAction,
   checkSnapshot,
   dryRunPlan,
-  type FailedAction,
-  type PlannedAction,
-  type PlannedActionName,
-  plannedActionNames,
-  type PlannedStatus,
-  type PlanStep,
   planStatus,
-  stepStatus,
 }

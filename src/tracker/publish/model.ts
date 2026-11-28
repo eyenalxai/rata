@@ -4,7 +4,7 @@ import type { ResolvedContext } from "@/context/model"
 import type { ContextResolver } from "@/context/resolve"
 import type { TrackerError } from "@/domain/error"
 import type { TeamId } from "@/domain/id"
-import type { PlanStatus, PlanStep } from "@/domain/plan"
+import type { PlanStatus, WriteAction } from "@/domain/plan"
 import type { Priority } from "@/domain/priority"
 import type { PublishDocument, PublishKind } from "@/domain/publish"
 import type { LinearClientShape } from "@/linear/client"
@@ -61,7 +61,7 @@ type PublishPlan = {
   readonly edges: readonly PublishEdgePlan[]
   readonly batches: readonly (readonly PublishCreateNodePlan[])[]
   readonly changed: readonly string[]
-  readonly actions: readonly PlanStep[]
+  readonly actions: readonly WriteAction[]
 }
 
 type PublishNodeResultAction = "create" | "reuse" | "created" | "reused" | "failed"
@@ -106,7 +106,7 @@ type PublishResult = {
   readonly snapshot: string | null
   readonly order: readonly string[]
   readonly batches: readonly (readonly string[])[]
-  readonly actions: readonly PlanStep[]
+  readonly actions: readonly WriteAction[]
   readonly nodes: readonly PublishNodeResult[]
   readonly edges: readonly PublishEdgeResult[]
   readonly warning: string | null
@@ -137,7 +137,7 @@ type IssuePublishShape = {
   ) => Effect.Effect<PublishResult>
 }
 
-const nodeStep = (node: PublishNodePlan, status: PlanStatus): PlanStep => ({
+const nodeStep = (node: PublishNodePlan, status: PlanStatus): WriteAction => ({
   action: node.action === "reuse" ? "reuse" : "create",
   target: node.key,
   status,
@@ -154,7 +154,7 @@ const nodeStep = (node: PublishNodePlan, status: PlanStatus): PlanStep => ({
   },
 })
 
-const edgeStep = (edge: PublishEdgePlan, status: PlanStatus): PlanStep => ({
+const edgeStep = (edge: PublishEdgePlan, status: PlanStatus): WriteAction => ({
   action: "link",
   target: `${edge.to} <- ${edge.from}`,
   status,

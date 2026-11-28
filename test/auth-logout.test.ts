@@ -8,7 +8,7 @@ import { Option, Schema } from "effect"
 
 import { Viewer } from "@/linear/decode/viewer"
 
-const viewer = Option.getOrThrow(Schema.decodeUnknownOption(Viewer)(defaultViewer))
+const viewer = Option.getOrThrow(Schema.decodeOption(Viewer)(defaultViewer))
 const seed: MemorySeed = { viewer, teams: [], labels: [] }
 
 const profiles: readonly ProfileSeed[] = [

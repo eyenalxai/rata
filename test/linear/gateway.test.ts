@@ -18,8 +18,8 @@ import {
 import { IssueRef } from "@/domain/issue-ref"
 import { Viewer } from "@/linear/decode/viewer"
 
-const viewer = Option.getOrThrow(Schema.decodeUnknownOption(Viewer)(defaultViewer))
-const issueRef = (value: string) => Option.getOrThrow(Schema.decodeUnknownOption(IssueRef)(value))
+const viewer = Option.getOrThrow(Schema.decodeOption(Viewer)(defaultViewer))
+const issueRef = (value: string) => Option.getOrThrow(Schema.decodeOption(IssueRef)(value))
 
 const team = {
   id: teamId("00000000-0000-0000-0000-000000000001"),

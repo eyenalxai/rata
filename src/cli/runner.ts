@@ -1,6 +1,6 @@
 import type { Command as CliCommand } from "effect/cli"
 
-import { Console, Effect, Option as OptionValue, Ref, Stdio } from "effect"
+import { Console, Effect, FileSystem, Option as OptionValue, Ref, Stdio } from "effect"
 import { CliError, Command, Flag, GlobalFlag } from "effect/cli"
 
 import type {
@@ -13,7 +13,7 @@ import type {
   RunnerControlInput,
 } from "@/cli/spec"
 
-import { dropEmptyLine } from "@/cli/console"
+import { dropSuppressedHelp } from "@/cli/console"
 import { exitCodeOf, toTrackerError } from "@/cli/error-report"
 import { ExitRef, recordExit, successExit } from "@/cli/exit"
 import { OutputFields } from "@/cli/fields"
@@ -87,6 +87,7 @@ const runSpec = <Name extends string, Config extends CliCommand.Command.Config, 
 ) =>
   Effect.gen(function* runCommandSpec() {
     const stdio = yield* Stdio.Stdio
+    const fs = yield* FileSystem.FileSystem
     const stdoutIsTerminal = yield* stdio.stdoutIsTerminal
     const json = OptionValue.getOrElse(yield* Effect.serviceOption(JsonOutput), () => false)
     const fields = OptionValue.getOrElse(yield* Effect.serviceOption(OutputFields), () =>
@@ -114,13 +115,15 @@ const runSpec = <Name extends string, Config extends CliCommand.Command.Config, 
       }
       const select = yield* resolveSelect(activeOutput, fields, selectedFields, format)
       const runnerInput: RunnerControlInput = spec.control?.(input) ?? {}
-      const body = yield* readBodyInput(runnerInput.bodyFile ?? OptionValue.none())
+      const bodyFile = runnerInput.bodyFile ?? OptionValue.none()
+      const readBody = readBodyInput(stdio, fs, bodyFile)
       const control: CommandControl = {
         format,
         select,
         dryRun: runnerInput.dryRun ?? false,
         ifUnchanged: runnerInput.ifUnchanged ?? OptionValue.none(),
-        body,
+        bodyFile,
+        readBody,
       }
       const output: CommandOutput = yield* spec.run(input, control)
       return yield* renderOutput(output, activeOutput, { format, select })
@@ -192,7 +195,8 @@ const runCli = <Name extends string, Input, ContextInput, E, R>(
       )
     }
     const allowHelp = helpRequested(args) || isBareInvocation(root.command, args)
-    setSuppressHelp(format === "json" && !allowHelp)
+    const suppress = format === "json" && !allowHelp
+    setSuppressHelp(suppress)
     const console = yield* Console.Console
     const ref = yield* Ref.make<CliExit>(successExit)
     yield* Command.runWith(root.command, { version, renderErrors: false })(args).pipe(
@@ -209,7 +213,7 @@ const runCli = <Name extends string, Input, ContextInput, E, R>(
       ),
       Effect.provideService(CommandSurface, root.surface),
       Effect.provideService(ExitRef, ref),
-      Effect.provideService(Console.Console, dropEmptyLine(console)),
+      Effect.provideService(Console.Console, suppress ? dropSuppressedHelp(console) : console),
     )
     const recorded = yield* Ref.get(ref)
     return recorded

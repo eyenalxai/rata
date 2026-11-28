@@ -21,7 +21,7 @@ class IssueWriter extends Context.Service<IssueWriter, IssueWriterShape>()(
       const resolvers = makeIssueWriteResolvers({ client, contexts, gateway })
       const visibility = makeVisibilityChecks({ client })
 
-      return IssueWriter.of(makeCreateWrites({ client, resolvers, visibility }))
+      return IssueWriter.of(makeCreateWrites({ client, contexts, resolvers, visibility }))
     }),
   )
 }

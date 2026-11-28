@@ -47,14 +47,14 @@ const decodeResult = <A, E extends { readonly issue: Issue }>(
 
 const decodeApplyDocument = (text: string): Effect.Effect<ApplyDocument, TrackerError> =>
   decodeResult(
-    Schema.decodeUnknownResult(ApplyDocumentJson, { onExcessProperty: "error" })(text),
+    Schema.decodeResult(ApplyDocumentJson, { onExcessProperty: "error" })(text),
     "apply",
     applyHint,
   )
 
 const decodeHandoffDocument = (text: string): Effect.Effect<HandoffDocument, TrackerError> =>
   decodeResult(
-    Schema.decodeUnknownResult(HandoffDocumentJson, { onExcessProperty: "error" })(text),
+    Schema.decodeResult(HandoffDocumentJson, { onExcessProperty: "error" })(text),
     "handoff",
     handoffHint,
   )

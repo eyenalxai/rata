@@ -7,6 +7,7 @@ import { decodeApplyDocument, emptyApplyDocument, requireDedupeKey } from "@/cli
 import { issueWriteShape, postWriteRead, writeOutput } from "@/cli/issue/write-output"
 import { dryRunFlag } from "@/cli/output"
 import { defineCommand, selectOutput } from "@/cli/spec"
+import { parseRefOrFail } from "@/domain/issue-ref"
 import { IssueApply } from "@/tracker/apply"
 import { applyPlan, checkSnapshot, dryRunPlan } from "@/tracker/plan"
 
@@ -47,12 +48,17 @@ const applySpec = defineCommand("apply", {
   output: selectOutput(issueWriteShape),
   run: (input, control) =>
     Effect.gen(function* applyIssue() {
-      if (Option.isNone(control.body)) {
+      if (Option.isNone(control.bodyFile)) {
         return yield* emptyApplyDocument()
       }
-      const document = yield* decodeApplyDocument(control.body.value)
-      yield* requireDedupeKey(document)
+      yield* parseRefOrFail(input.ref)
       const context = yield* resolveIssueContext({ viewer: true })
+      const body = yield* control.readBody
+      if (Option.isNone(body)) {
+        return yield* emptyApplyDocument()
+      }
+      const document = yield* decodeApplyDocument(body.value)
+      yield* requireDedupeKey(document)
       const engine = yield* IssueApply
       const plan = yield* engine.plan(context, input.ref, document)
       const ifUnchanged = Option.getOrUndefined(control.ifUnchanged)

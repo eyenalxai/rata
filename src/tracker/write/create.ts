@@ -1,6 +1,7 @@
 import { Effect } from "effect"
 
 import type { ResolvedContext } from "@/context/model"
+import type { ContextResolver } from "@/context/resolve"
 import type { IssueId } from "@/domain/id"
 import type { IssueDefaults } from "@/domain/issue-defaults"
 import type { Priority } from "@/domain/priority"
@@ -12,12 +13,13 @@ import type { IssueCreateOptions } from "@/tracker/write/write-types"
 
 import { priorityValue } from "@/domain/priority"
 import { CreateIssueResponse } from "@/linear/decode/issue"
-import { requireTeamId } from "@/tracker/resolve"
+import { requireTeamId, resolveStateName } from "@/tracker/resolve"
 import { createIssueMutation } from "@/tracker/write/documents"
 import { isNoneValue, unwrapIssue } from "@/tracker/write/model"
 
 type CreateDependencies = {
   readonly client: LinearClientShape
+  readonly contexts: ContextResolver["Service"]
   readonly resolvers: ReturnType<typeof makeIssueWriteResolvers>
   readonly visibility: ReturnType<typeof makeVisibilityChecks>
 }
@@ -51,7 +53,7 @@ const dedupeLabels = (labels: readonly ResolvedLabel[]): readonly ResolvedLabel[
   return unique
 }
 
-const makeCreateWrites = ({ client, resolvers, visibility }: CreateDependencies) => {
+const makeCreateWrites = ({ client, contexts, resolvers, visibility }: CreateDependencies) => {
   const resolve = Effect.fn("IssueWriter.resolveCreate")(function* resolveCreate(
     context: ResolvedContext,
     options: IssueCreateOptions,
@@ -69,7 +71,8 @@ const makeCreateWrites = ({ client, resolvers, visibility }: CreateDependencies)
       input.labelIds = labels.map((label) => label.id)
     }
     if (options.state !== undefined) {
-      input.stateId = yield* resolvers.teamStateIdByName(context, options.state)
+      const state = yield* resolveStateName(contexts, context, options.state)
+      input.stateId = state.id
     }
     let parentId: IssueId | null = null
     if (options.parent !== undefined) {

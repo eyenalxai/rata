@@ -1,8 +1,9 @@
 import { Effect, Option } from "effect"
 import { Flag } from "effect/cli"
 
-import type { PlanAction } from "@/domain/plan"
+import type { WriteAction } from "@/domain/plan"
 
+import { writeActionShape } from "@/cli/action-shape"
 import { arrayField, objectField, scalarField } from "@/cli/field/shape"
 import { dryRunFlag } from "@/cli/output"
 import { resolvePriority } from "@/cli/priority"
@@ -23,13 +24,7 @@ const defaultsShape = objectField({
 
 const changeShape = objectField({
   dryRun: scalarField,
-  actions: arrayField(
-    objectField({
-      action: scalarField,
-      target: scalarField,
-      changes: scalarField,
-    }),
-  ),
+  actions: arrayField(writeActionShape),
   defaults: scalarField,
 })
 
@@ -48,9 +43,10 @@ const configAction = (
   action: "config-set" | "config-unset",
   target: string,
   document: ReturnType<typeof defaultsDocument>,
-): PlanAction => ({
+): WriteAction => ({
   action,
   target,
+  status: "updated",
   changes: document,
 })
 

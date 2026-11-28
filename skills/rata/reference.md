@@ -983,9 +983,12 @@ makes no Linear request; `--refresh` reads Linear and replaces the cache. `admin
 link [--team] [--project] [--workspace] [--create --name]` links the repo and
 stores the team UUID; without `--team` it prompts and sets the team timezone.
 `admin config show`, `admin config set` and `admin config unset` manage the issue
-defaults; `--label` replaces the list. `admin doctor` checks the generated
-command block in the tracker document; `--write` repairs it. `admin api --query`
-or a query on stdin runs one read-only GraphQL request and returns its `data`.
+defaults; `--label` replaces the list. `admin config set --dry-run` and
+`admin config unset --dry-run` print `{ dryRun, actions }`, and each action
+carries `action`, `target`, `status` and `changes`. `admin doctor` checks the
+generated command block in the tracker document; `--write` repairs it.
+`admin api --query` or a query on stdin runs one read-only GraphQL request and
+returns its `data`.
 
 The key resolves as `LINEAR_API_KEY`, the repository `workspace`, then
 `default`. A stored team resolves by UUID, key, then name. A stale UUID or key

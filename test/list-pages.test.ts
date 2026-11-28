@@ -8,7 +8,7 @@ import { Option, Schema } from "effect"
 import { issueId, labelId, projectId, teamId, userId } from "@/domain/id"
 import { Viewer } from "@/linear/decode/viewer"
 
-const viewer = Option.getOrThrow(Schema.decodeUnknownOption(Viewer)(defaultViewer))
+const viewer = Option.getOrThrow(Schema.decodeOption(Viewer)(defaultViewer))
 
 const team = {
   id: teamId("00000000-0000-0000-0000-000000000001"),

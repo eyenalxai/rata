@@ -44,9 +44,10 @@ const closeSpec = defineCommand("close", {
   run: (input, control) =>
     Effect.gen(function* closeIssue() {
       const context = yield* resolveIssueContext({ viewer: true })
+      const body = yield* control.readBody
       const workflow = yield* IssueWorkflow
       const plan = yield* workflow.close(context, input.ref, {
-        comment: Option.getOrUndefined(control.body),
+        comment: Option.getOrUndefined(body),
         force: input.force,
       })
       const result = control.dryRun

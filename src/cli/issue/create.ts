@@ -1,10 +1,12 @@
 import { Effect, Option } from "effect"
 import { Flag } from "effect/cli"
 
+import type { WriteAction } from "@/domain/plan"
 import type { IssueSummary } from "@/tracker/model"
 import type { IssueCreatePlan } from "@/tracker/write/model"
 import type { IssueCreateOptions, IssueCreateResult } from "@/tracker/write/write-types"
 
+import { writeActionShape } from "@/cli/action-shape"
 import { arrayField, objectField, scalarField } from "@/cli/field/shape"
 import { bodyFileFlag } from "@/cli/input"
 import { resolveIssueContext } from "@/cli/issue/context"
@@ -22,13 +24,6 @@ const labelFlag = Flag.atLeast(Flag.String("label"), 0).pipe(
   Flag.withDescription("Label name. Repeat for more labels"),
 )
 
-const writeActionShape = objectField({
-  action: scalarField,
-  target: scalarField,
-  status: scalarField,
-  changes: scalarField,
-})
-
 const createResultShape = objectField({
   action: scalarField,
   status: scalarField,
@@ -43,23 +38,16 @@ const createShape = objectField({
   result: createResultShape,
 })
 
-type CreateAction = {
-  readonly action: "create"
-  readonly target: "new"
-  readonly status: "updated"
-  readonly changes: Readonly<Record<string, unknown>>
-}
-
 type CreateResult = {
   readonly action: "create"
   readonly status: "updated"
   readonly changed: readonly string[]
   readonly dryRun: boolean
   readonly snapshot: null
-  readonly actions: readonly CreateAction[]
+  readonly actions: readonly WriteAction[]
 }
 
-const planAction = (plan: IssueCreatePlan): CreateAction => ({
+const planAction = (plan: IssueCreatePlan): WriteAction => ({
   action: "create",
   target: "new",
   status: "updated",
@@ -72,7 +60,7 @@ const planAction = (plan: IssueCreatePlan): CreateAction => ({
   },
 })
 
-const issueAction = (issue: IssueSummary): CreateAction => ({
+const issueAction = (issue: IssueSummary): WriteAction => ({
   action: "create",
   target: "new",
   status: "updated",
@@ -86,7 +74,7 @@ const issueAction = (issue: IssueSummary): CreateAction => ({
   },
 })
 
-const resultOf = (actions: readonly CreateAction[], dryRun: boolean): CreateResult => ({
+const resultOf = (actions: readonly WriteAction[], dryRun: boolean): CreateResult => ({
   action: "create",
   status: "updated",
   changed: ["issue"],
@@ -149,10 +137,11 @@ const createSpec = defineCommand("create", {
     Effect.gen(function* createIssue() {
       const team = Option.getOrUndefined(input.team)
       const context = yield* resolveIssueContext({ requireTeam: true, team, viewer: false })
+      const body = yield* control.readBody
       const writer = yield* IssueWriter
       const options: IssueCreateOptions = {
         title: input.title,
-        body: Option.getOrUndefined(control.body),
+        body: Option.getOrUndefined(body),
         team,
         labels: input.label.length === 0 ? undefined : input.label,
         parent: Option.getOrUndefined(input.parent),
