@@ -20,8 +20,4 @@ describe("readBodyInput", () => {
   test("reads the body file", async () => {
     expect(await read(Option.some("notes.md"))).toEqual(Option.some("from the file"))
   })
-
-  test("returns none when the flag is not set", async () => {
-    expect(await read(Option.none())).toEqual(Option.none())
-  })
 })

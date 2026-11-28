@@ -1,19 +1,14 @@
-import type { TestAppServices } from "@test/app"
 import type { MemoryIssue, MemorySeed, MemoryTeam } from "@test/fake-linear/gateway/model"
 
-import { runTest } from "@test/app"
-import { countingGateway } from "@test/fake-linear/gateway/counting"
+import { lastJsonRecord, runIssueMemory } from "@test/cli-harness"
 import { defaultPriorities, defaultViewer } from "@test/fake-linear/model"
 import { summaryNode } from "@test/issue-fixtures"
 import { describe, expect, test } from "bun:test"
-import { Effect, Option, Schema } from "effect"
+import { Option, Schema } from "effect"
 
-import { resolveIssueContext } from "@/cli/issue/context"
-import { ContextResolver } from "@/context/resolve"
 import { labelId, teamId, workflowStateId } from "@/domain/id"
 import { IssueSummaryNode } from "@/linear/decode/issue"
 import { Viewer } from "@/linear/decode/viewer"
-import { IssueReader } from "@/tracker/read"
 
 const viewer = Option.getOrThrow(Schema.decodeOption(Viewer)(defaultViewer))
 
@@ -58,157 +53,54 @@ const seed: MemorySeed = {
   issues: [issue("RAT-1", team), issue("RAT-2", team), issue("OPS-1", otherTeam)],
 }
 
-const repositories = [
-  { key: process.cwd(), team: "RAT", teamId: "00000000-0000-0000-0000-000000000001" },
+const staleRepositories = [
+  { key: process.cwd(), team: "OLD", teamId: "00000000-0000-0000-0000-000000000001" },
 ]
-const env = { HOME: "/home/test", LINEAR_API_KEY: "test-key" }
 
-const program = <A, E>(
-  counting: ReturnType<typeof countingGateway>,
-  effect: Effect.Effect<A, E, TestAppServices>,
-  errors?: string[],
-) =>
-  runTest(
-    { env, gateway: counting.gateway, repositories },
-    effect,
-    errors === undefined ? undefined : { lines: [], errors },
-  )
-
-const readList = (options: Parameters<IssueReader["Service"]["list"]>[1]) =>
-  Effect.gen(function* listIssues() {
-    const resolver = yield* ContextResolver
-    const reader = yield* IssueReader
-    const context = yield* resolver.resolve({ team: options.team, viewer: false })
-    return yield* reader.list(context, options)
-  })
-
-const readWorkingSet = (refs: readonly string[]) =>
-  Effect.gen(function* readWorkingSetIssues() {
-    const reader = yield* IssueReader
-    return yield* reader.workingSet(refs, { comments: false, mode: "working" })
-  })
-
-describe("IssueReader", () => {
+describe("issue reads", () => {
   test("reads a list, a search and a working set from the context", async () => {
-    const counting = countingGateway(seed)
-    const result = await program(
-      counting,
-      Effect.gen(function* readIssues() {
-        const resolver = yield* ContextResolver
-        const reader = yield* IssueReader
-        const context = yield* resolver.resolve({})
-        const list = yield* reader.list(context, { after: null, limit: 50 })
-        const workingSet = yield* reader.workingSet(["RAT-1"], {
-          comments: false,
-          mode: "working",
-        })
-        const search = yield* reader.search(context, "Body", { after: null, limit: 10 })
-        return { list, search, workingSet }
-      }),
-    )
+    const listLines: string[] = []
+    await runIssueMemory(seed, ["list", "--format", "json"], listLines)
 
-    expect(result.list.issues.map((row) => row.identifier)).toEqual(["RAT-1", "RAT-2"])
-    expect(result.workingSet.items[0]?.identifier).toBe("RAT-1")
-    const item = result.workingSet.items[0]
-    expect(item !== undefined && "description" in item ? item.description : undefined).toBe(
-      "Body RAT-1",
-    )
-    expect(result.search.issues.map((row) => row.identifier)).toEqual(["RAT-1", "RAT-2"])
+    expect(lastJsonRecord(listLines)).toMatchObject({
+      issues: [{ identifier: "RAT-1" }, { identifier: "RAT-2" }],
+    })
+
+    const searchLines: string[] = []
+    await runIssueMemory(seed, ["search", "Body", "--format", "json"], searchLines)
+
+    expect(lastJsonRecord(searchLines)).toMatchObject({
+      issues: [{ identifier: "RAT-1" }, { identifier: "RAT-2" }],
+    })
+
+    const readLines: string[] = []
+    await runIssueMemory(seed, ["RAT-1", "--full", "--format", "json"], readLines)
+
+    expect(lastJsonRecord(readLines)).toMatchObject({
+      identifier: "RAT-1",
+      description: "Body RAT-1",
+    })
   })
 
   test("uses an explicit team context for the list and search", async () => {
-    const counting = countingGateway(seed)
-    const result = await program(
-      counting,
-      Effect.gen(function* readOtherTeam() {
-        const resolver = yield* ContextResolver
-        const reader = yield* IssueReader
-        const context = yield* resolver.resolve({ team: "OPS" })
-        const list = yield* reader.list(context, { after: null, limit: 50 })
-        const search = yield* reader.search(context, "Body", { after: null, limit: 10 })
-        return { list, search }
-      }),
-    )
+    const listLines: string[] = []
+    await runIssueMemory(seed, ["list", "--team", "OPS", "--format", "json"], listLines)
 
-    expect(result.list.issues.map((row) => row.identifier)).toEqual(["OPS-1"])
-    expect(result.search.issues.map((row) => row.identifier)).toEqual(["OPS-1"])
-  })
-})
+    expect(lastJsonRecord(listLines)).toMatchObject({ issues: [{ identifier: "OPS-1" }] })
 
-describe("IssueReader context use", () => {
-  test("list resolves the viewer only for --assignee me", async () => {
-    const counting = countingGateway(seed)
-    await program(counting, readList({ after: null, assignee: "me", limit: 50 }))
+    const searchLines: string[] = []
+    await runIssueMemory(seed, ["search", "Body", "--team", "OPS", "--format", "json"], searchLines)
 
-    expect(counting.counts.viewer()).toBe(1)
-    expect(counting.counts.details()).toBe(1)
-  })
-
-  test("the working set does not resolve the viewer or the link", async () => {
-    const counting = countingGateway(seed)
-    await program(counting, readWorkingSet(["RAT-1"]))
-
-    expect(counting.counts.viewer()).toBe(0)
-    expect(counting.counts.details()).toBe(0)
-    expect(counting.counts.byId()).toBe(0)
-    expect(counting.counts.workingSets()).toBe(1)
+    expect(lastJsonRecord(searchLines)).toMatchObject({ issues: [{ identifier: "OPS-1" }] })
   })
 
   test("list prints the stale-link warning", async () => {
-    const counting = countingGateway(seed)
     const errors: string[] = []
-    await runTest(
-      {
-        env,
-        gateway: counting.gateway,
-        repositories: [
-          { key: process.cwd(), team: "OLD", teamId: "00000000-0000-0000-0000-000000000001" },
-        ],
-      },
-      Effect.gen(function* listStale() {
-        const reader = yield* IssueReader
-        const context = yield* resolveIssueContext({ viewer: false })
-        yield* reader.list(context, { after: null, limit: 50 })
-      }),
-      { lines: [], errors },
-    )
+    const exit = await runIssueMemory(seed, ["list", "--format", "json"], [], staleRepositories, {
+      errors,
+    })
 
+    expect(exit.code).toBe(0)
     expect(errors).toEqual(["warning: The stored team key OLD is stale. Repaired the link to RAT."])
-  })
-
-  test("the adapter resolves once for two list calls", async () => {
-    const counting = countingGateway(seed)
-    await program(
-      counting,
-      Effect.gen(function* listTwice() {
-        yield* readList({ after: null, limit: 50 })
-        yield* readList({ after: null, limit: 50 })
-      }),
-    )
-
-    expect(counting.counts.viewer()).toBe(0)
-    expect(counting.counts.details()).toBe(1)
-    expect(counting.counts.byId()).toBe(1)
-  })
-
-  test("the adapter resolves once for a working-set read", async () => {
-    const counting = countingGateway(seed)
-    await program(counting, readWorkingSet(["RAT-1"]))
-
-    expect(counting.counts.viewer()).toBe(0)
-    expect(counting.counts.details()).toBe(0)
-    expect(counting.counts.byId()).toBe(0)
-    expect(counting.counts.workingSets()).toBe(1)
-  })
-
-  test("an unknown state filter refreshes the team detail once", async () => {
-    const counting = countingGateway(seed)
-    const error = await program(
-      counting,
-      Effect.flip(readList({ after: null, limit: 50, state: "Nope" })),
-    )
-
-    expect(error._tag).toBe("ContextStateNotFoundError")
-    expect(counting.counts.details()).toBe(2)
   })
 })

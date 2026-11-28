@@ -108,6 +108,29 @@ describe("issue list priority behavior", () => {
     expect(lastJsonRecord(lines).pageInfo).toEqual({ hasNextPage: true, endCursor: "issue-RAT-3" })
   })
 
+  test("sorts every priority rank in order", async () => {
+    const lines: string[] = []
+    await runIssueMemory(
+      seed([
+        issue({ identifier: "RAT-1", priority: "none", createdAt: "2026-01-01T00:00:00.000Z" }),
+        issue({ identifier: "RAT-2", priority: "low", createdAt: "2026-01-02T00:00:00.000Z" }),
+        issue({ identifier: "RAT-3", priority: "medium", createdAt: "2026-01-03T00:00:00.000Z" }),
+        issue({ identifier: "RAT-4", priority: "high", createdAt: "2026-01-04T00:00:00.000Z" }),
+        issue({ identifier: "RAT-5", priority: "urgent", createdAt: "2026-01-05T00:00:00.000Z" }),
+      ]),
+      ["list", "--sort", "priority", "--format", "json"],
+      lines,
+    )
+
+    expect(rowsOf(lines).map((row) => row.identifier)).toEqual([
+      "RAT-5",
+      "RAT-4",
+      "RAT-3",
+      "RAT-2",
+      "RAT-1",
+    ])
+  })
+
   test("drains every page with --all and sorts the whole set", async () => {
     const lines: string[] = []
     await runIssueMemory(

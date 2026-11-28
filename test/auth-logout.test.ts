@@ -3,7 +3,7 @@ import type { ProfileSeed } from "@test/fixtures/database"
 
 import { lastJson, runRootMemory } from "@test/cli-harness"
 import { defaultViewer } from "@test/fake-linear/model"
-import { afterEach, describe, expect, test } from "bun:test"
+import { describe, expect, test } from "bun:test"
 import { Option, Schema } from "effect"
 
 import { Viewer } from "@/linear/decode/viewer"
@@ -21,10 +21,6 @@ const runLogout = async (args: readonly string[], stored: readonly ProfileSeed[]
   await runRootMemory(seed, ["admin", "auth", "logout", ...args], lines, [], { profiles: stored })
   return lines
 }
-
-afterEach(() => {
-  process.exitCode = 0
-})
 
 describe("auth logout output", () => {
   test("prints the removed profile and the promoted default", async () => {

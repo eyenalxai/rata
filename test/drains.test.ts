@@ -2,7 +2,7 @@ import { runIssue } from "@test/cli-harness"
 import { inputOf } from "@test/fake-linear/model"
 import { jsonResponse, pageInfo } from "@test/issue-fixtures"
 import { issueCreated, makeRecorder, requestOf, team } from "@test/issue-write/fixtures"
-import { afterEach, describe, expect, test } from "bun:test"
+import { describe, expect, test } from "bun:test"
 
 const createHandler = () =>
   makeRecorder((request) => {
@@ -84,10 +84,6 @@ const createHandler = () =>
     }
     return jsonResponse({ errors: [{ message: `Unexpected query: ${request.query}` }] }, 400)
   })
-
-afterEach(() => {
-  process.exitCode = 0
-})
 
 describe("create drains", () => {
   test("finds the state and the project on the next page", async () => {

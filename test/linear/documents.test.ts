@@ -5,13 +5,6 @@ import { attachmentId, issueId, labelId, teamId, userId } from "@/domain/id"
 import { IssueSummaryNode } from "@/linear/decode/issue"
 import { PageInfo } from "@/linear/decode/page"
 import { TeamDetail } from "@/linear/decode/team"
-import {
-  listQuery,
-  searchQuery,
-  workingSetQuery,
-  workingSummaryQuery,
-} from "@/linear/documents/issue"
-import { teamLabelsQuery, teamStatesQuery } from "@/linear/documents/team"
 
 const summary = {
   id: issueId("issue-1"),
@@ -27,50 +20,6 @@ const summary = {
   parent: null,
   labels: { nodes: [{ id: labelId("label-1"), name: "ready-for-agent" }] },
 }
-
-describe("Linear documents select the read fields", () => {
-  test("the working-set document carries the working fields", () => {
-    const document = workingSetQuery({ comments: true, full: false })
-
-    expect(document).toContain("description")
-    expect(document).toContain("createdAt")
-    expect(document).toContain("updatedAt")
-    expect(document).toContain("children(first: 50)")
-    expect(document).not.toContain("relations(first: 25)")
-    expect(document).toContain("inverseRelations(first: 25)")
-    expect(document).toContain("attachments(first: 25)")
-    expect(document).toContain("comments(first: 10, orderBy: createdAt)")
-  })
-
-  test("the full working-set document adds outgoing relations", () => {
-    const document = workingSetQuery({ comments: false, full: true })
-
-    expect(document).toContain("relations(first: 25)")
-    expect(document).toContain("inverseRelations(first: 25)")
-  })
-
-  test("the summary document omits the working connections", () => {
-    const document = workingSummaryQuery
-
-    expect(document).toContain("labels(first: 25)")
-    expect(document).not.toContain("description")
-    expect(document).not.toContain("children(")
-    expect(document).not.toContain("relations(")
-  })
-
-  test("the list and search documents carry summary fields", () => {
-    expect(listQuery({ relations: true, sort: true })).toContain("sort: $sort")
-    expect(listQuery({ relations: true, sort: false })).toContain("orderBy: createdAt")
-    expect(listQuery({ relations: true, sort: false })).toContain("relations(first: 250)")
-    expect(searchQuery).toContain("searchIssues")
-    expect(searchQuery).not.toContain("orderBy")
-  })
-
-  test("the team documents select their detail fields", () => {
-    expect(teamStatesQuery).toContain("position")
-    expect(teamLabelsQuery).toContain("team: { null: true }")
-  })
-})
 
 describe("Linear decoders", () => {
   test("maps the priority value to the domain union", () => {

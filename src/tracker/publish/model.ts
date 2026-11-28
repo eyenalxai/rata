@@ -10,7 +10,7 @@ import type { PublishDocument, PublishKind } from "@/domain/publish"
 import type { LinearClientShape } from "@/linear/client"
 import type { LinearGatewayShape } from "@/linear/gateway"
 import type { IssueSummary } from "@/tracker/model"
-import type { IssueWriteApiError } from "@/tracker/write/model"
+import type { IssueWriteFailure } from "@/tracker/write/model"
 import type { makeIssueWriteResolvers } from "@/tracker/write/resolvers"
 
 const publishBatchSize = 50
@@ -121,7 +121,7 @@ type PublishDependencies = {
   readonly resolvers: ReturnType<typeof makeIssueWriteResolvers>
 }
 
-type PublishPlanError = IssueWriteApiError | TrackerError
+type PublishPlanError = IssueWriteFailure | TrackerError
 
 type PublishErrorClassifier = (error: PublishPlanError) => TrackerError
 

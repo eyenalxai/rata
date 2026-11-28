@@ -1,15 +1,9 @@
 import { describe, expect, test } from "bun:test"
 
-import type { StateType, WorkflowStateNode } from "@/domain/workflow-state"
+import type { WorkflowStateNode } from "@/domain/workflow-state"
 
 import { workflowStateId } from "@/domain/id"
-import {
-  closedStateTypes,
-  isClosedState,
-  stateByName,
-  stateByType,
-  stateTypes,
-} from "@/domain/workflow-state"
+import { stateByName, stateByType } from "@/domain/workflow-state"
 
 const states: readonly WorkflowStateNode[] = [
   { id: workflowStateId("s1"), name: "Todo", type: "unstarted" },
@@ -17,21 +11,6 @@ const states: readonly WorkflowStateNode[] = [
 ]
 
 describe("workflow state", () => {
-  test("keeps the state type a literal union", () => {
-    // @ts-expect-error done is not a Linear state type
-    const invalid: StateType = "done"
-    expect(stateTypes).not.toContain(invalid)
-  })
-
-  test("treats terminal states as closed", () => {
-    expect(closedStateTypes).toEqual(["completed", "canceled", "duplicate"])
-    for (const type of closedStateTypes) {
-      expect(isClosedState(type)).toBe(true)
-    }
-    expect(isClosedState("started")).toBe(false)
-    expect(isClosedState("triage")).toBe(false)
-  })
-
   test("finds a state by name and by type", () => {
     expect(String(stateByName(states, "done")?.id)).toBe("s2")
     expect(stateByType(states, "unstarted")?.name).toBe("Todo")

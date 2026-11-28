@@ -51,7 +51,7 @@ type BulkWriteSuccess = {
 type BulkWriteFailure = {
   readonly identifier: string
   readonly status: "failed"
-  readonly error: IssueWriteApiError
+  readonly error: IssueWriteFailure
 }
 
 type BulkWriteResult = BulkWriteSuccess | BulkWriteFailure
@@ -69,7 +69,7 @@ type ResolvedRelationTarget = {
   readonly targetId: IssueId
 }
 
-type IssueWriteApiError =
+type IssueWriteFailure =
   | InvalidIssueRef
   | IssueRefNotFoundError
   | IssueWriteError
@@ -128,7 +128,7 @@ export {
   isNoneValue,
   type IssueCreatePlan,
   type IssueWriteDependencies,
-  type IssueWriteApiError,
+  type IssueWriteFailure,
   type IssueRelationChanges,
   type ResolvedLabel,
   type ResolvedRelationTarget,

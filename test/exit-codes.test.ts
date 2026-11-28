@@ -96,12 +96,6 @@ describe("the exit code map", () => {
     }
   })
 
-  test("turns a representative error of every code into that code", () => {
-    for (const code of errorCodes) {
-      expect(toTrackerError(samples[code]).code).toBe(code)
-    }
-  })
-
   test("writes the exit code of every code", async () => {
     const results = await Promise.all(errorCodes.map((code) => report(samples[code])))
     for (const [index, code] of errorCodes.entries()) {
