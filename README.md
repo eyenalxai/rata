@@ -10,12 +10,12 @@ machine-readable form, issue references accept identifiers, UUIDs and URLs, and
 the output is deterministic.
 
 The project is in early development. This repository is the first user: its own
-work is tracked in Linear and driven with `rata`. In 0.11.0 the CLI has five
-roots: `status`, `issue`, `triage`, `map` and `admin`. `admin` holds the setup
-commands and a read-only GraphQL escape hatch. The command registry
-generates the reference and the tracker command block; run `bun run
-docs:generate` after a command change. See **Changes in 0.11.0** for the five-root
-surface and the removed commands.
+work is tracked in Linear and driven with `rata`. The CLI has five roots:
+`status`, `issue`, `triage`, `map` and `admin`. `admin` holds the setup commands
+and a read-only GraphQL escape hatch. The command registry generates the
+reference and the tracker command block; run `bun run docs:generate` after a
+command change. See **Changes in 0.12.0** for the current contract changes and
+**Changes in 0.11.0** for the five-root surface and the removed commands.
 
 ## For agents
 
@@ -1227,6 +1227,18 @@ The lifecycle commands use the same plan/apply engine. The removed write forms (
 `issue section`, `issue assign`, `issue unassign`, `issue reopen`, `issue link`,
 `issue unlink`, the old `issue comment` subcommands and the old `issue close
 --comment` flag) exit 2 with a `usage` error.
+
+## Changes in 0.12.0
+
+- Every write command runs one post-write read. A failed read keeps the mutation result, returns `issue: null`, and adds a coded `warning`; `issue relate` no longer fails after a successful write.
+- Every public error carries its code. A duplicate team key exits 4, and a new tagged error cannot fall back to `internal` silently. The CLI keeps one hint and detail map.
+- The Linear envelope reads `errors` before optional `data`, keeps every 4xx body, and times out a stalled request. `RATA_LINEAR_TIMEOUT` sets the limit; the default is 30 seconds.
+- Mutations retry only 429, with a 30-second wait cap. A 5xx after a write is not retried; reads keep the existing policy.
+- One application layer serves production and tests. `createRoot` returns the command and its surface, status and doctor read that surface, and `--help` no longer builds the database.
+- The context resolver owns state and label name lookup, with one refresh per command by team UUID. `TeamContext` is gone.
+- One write-action vocabulary and lazy body reads. True defects use `Effect.die`; a bad comment input no longer reads stdin. `bun run lint` has zero warnings.
+- A contract suite runs recorded Linear responses through the production decoders. The test suite uses one composition root with `TestConsole` and a memory file system that preserves `NotFound`.
+- Output changes: JSON writes gain `warning` and may return `issue: null`; config dry-run actions include `status`; errors that were previously `internal` may now report a specific code.
 
 ## Changes in 0.11.0
 
