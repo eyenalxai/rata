@@ -6,14 +6,14 @@ import type { Connection, PageOptions } from "@/linear/connection"
 import type { Team, TeamDetail } from "@/linear/decode/team"
 import type { LinearApiError } from "@/linear/errors"
 import type { LinearGatewayShape } from "@/linear/gateway"
-import type { MutationRunner } from "@/tracker/write/mutation"
+import type { MutationRunner } from "@/linear/mutation"
 
 import { LinearClient } from "@/api/client"
 import { teamCreateMutation, teamDeleteMutation, teamUpdateMutation } from "@/api/team/queries"
 import { isUuid, teamId } from "@/domain/id"
 import { DeletePayload, TeamWritePayload } from "@/linear/decode/team"
 import { LinearGateway } from "@/linear/gateway"
-import { makeMutationRunner, mutationValue } from "@/tracker/write/mutation"
+import { makeMutationRunner, mutationValue } from "@/linear/mutation"
 
 class TeamNotFoundError extends Schema.TaggedError<TeamNotFoundError>()("TeamNotFoundError", {
   code: Schema.tag("not_found"),

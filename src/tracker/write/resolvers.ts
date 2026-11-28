@@ -13,10 +13,10 @@ import { isUuid, projectId as asProjectId, userId as asUserId } from "@/domain/i
 import { parseRefOrFail } from "@/domain/issue-ref"
 import { collectConnection, pageSize } from "@/linear/connection"
 import { AddLabelResponse, RemoveLabelResponse } from "@/linear/decode/issue"
+import { mutationValue } from "@/linear/mutation"
 import { toSummary } from "@/tracker/model"
 import { resolveLabels as resolveLabelNames, resolveStateName } from "@/tracker/resolve"
 import { addLabelMutation, removeLabelMutation } from "@/tracker/write/documents"
-import { mutationValue } from "@/tracker/write/mutation"
 import { makeRelationResolvers } from "@/tracker/write/relations"
 
 const makeIssueWriteResolvers = ({

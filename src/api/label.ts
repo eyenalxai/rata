@@ -8,7 +8,7 @@ import type { Label } from "@/domain/label"
 import type { Connection, PageOptions } from "@/linear/connection"
 import type { LinearApiError } from "@/linear/errors"
 import type { LinearGatewayShape } from "@/linear/gateway"
-import type { MutationRunner } from "@/tracker/write/mutation"
+import type { MutationRunner } from "@/linear/mutation"
 
 import { LinearClient } from "@/api/client"
 import { createLabelMutation, updateLabelMutation } from "@/api/label/queries"
@@ -18,7 +18,7 @@ import { findLabelByName } from "@/domain/label"
 import { collectConnection, pageSize } from "@/linear/connection"
 import { LabelPayload } from "@/linear/decode/label"
 import { LinearGateway } from "@/linear/gateway"
-import { makeMutationRunner, mutationValue } from "@/tracker/write/mutation"
+import { makeMutationRunner, mutationValue } from "@/linear/mutation"
 
 class LabelNotFoundError extends Schema.TaggedError<LabelNotFoundError>()("LabelNotFoundError", {
   code: Schema.tag("not_found"),
@@ -27,10 +27,22 @@ class LabelNotFoundError extends Schema.TaggedError<LabelNotFoundError>()("Label
   message: Schema.String,
 }) {}
 
+class LabelCreateError extends Schema.TaggedError<LabelCreateError>()("LabelCreateError", {
+  code: Schema.tag("conflict"),
+  name: Schema.String,
+  message: Schema.String,
+}) {}
+
 class LabelExistsError extends Schema.TaggedError<LabelExistsError>()("LabelExistsError", {
   code: Schema.tag("conflict"),
   name: Schema.String,
   existingName: Schema.String,
+  message: Schema.String,
+}) {}
+
+class LabelUpdateError extends Schema.TaggedError<LabelUpdateError>()("LabelUpdateError", {
+  code: Schema.tag("conflict"),
+  ref: Schema.String,
   message: Schema.String,
 }) {}
 
@@ -60,8 +72,10 @@ type LabelUpdateOptions = {
 }
 
 type LabelWriteError =
+  | LabelCreateError
   | LabelExistsError
   | LabelNotFoundError
+  | LabelUpdateError
   | LinearApiError
   | RepoConfigError
   | TeamNotFoundError
@@ -148,6 +162,7 @@ const makeLabelOperations = (
       select: (payload) =>
         mutationValue(payload.issueLabelCreate.success, payload.issueLabelCreate.issueLabel),
       message: `Linear did not create the label ${options.name}.`,
+      failure: (message) => new LabelCreateError({ name: options.name, message }),
     })
     return { label, created: true }
   })
@@ -180,6 +195,7 @@ const makeLabelOperations = (
       select: (payload) =>
         mutationValue(payload.issueLabelUpdate.success, payload.issueLabelUpdate.issueLabel),
       message: `Linear did not update the label ${ref}.`,
+      failure: (message) => new LabelUpdateError({ ref, message }),
     })
   })
 
@@ -208,6 +224,7 @@ class LabelService extends Context.Service<
 }
 
 export {
+  LabelCreateError,
   type LabelCreateOptions,
   type LabelCreateResult,
   LabelExistsError,
@@ -215,6 +232,7 @@ export {
   LabelNotFoundError,
   type LabelOperations,
   LabelService,
+  LabelUpdateError,
   type LabelUpdateOptions,
   type LabelWriteError,
 }

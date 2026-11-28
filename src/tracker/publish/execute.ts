@@ -106,13 +106,15 @@ const executePublish = Effect.fn("IssuePublish.execute")(function* runPublish(
       continue
     }
     const outcome = yield* Effect.result(
-      client.execute(
-        createRelationMutation,
-        { input: { issueId: edge.fromId, relatedIssueId: edge.toId, type: "blocks" } },
-        CreateRelationResponse,
-      ),
+      mutations.runUnit({
+        document: createRelationMutation,
+        variables: { input: { issueId: edge.fromId, relatedIssueId: edge.toId, type: "blocks" } },
+        response: CreateRelationResponse,
+        success: (data) => data.issueRelationCreate.success,
+        message: "Linear did not create the blocking edge.",
+      }),
     )
-    if (Result.isFailure(outcome) || !outcome.success.issueRelationCreate.success) {
+    if (Result.isFailure(outcome)) {
       edges[index] = { ...current, action: "failed" }
       return yield* failureResult(
         plan,
@@ -124,13 +126,7 @@ const executePublish = Effect.fn("IssuePublish.execute")(function* runPublish(
           status: "failed",
           changes: { from: edge.from, to: edge.to, type: "blocks" },
         },
-        Result.isFailure(outcome)
-          ? outcome.failure
-          : new TrackerError({
-              code: "internal",
-              message: "Linear did not create the blocking edge.",
-              hint: null,
-            }),
+        outcome.failure,
         classifyError,
       )
     }

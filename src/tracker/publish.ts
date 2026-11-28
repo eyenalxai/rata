@@ -4,10 +4,10 @@ import type { IssuePublishShape, PublishDependencies } from "@/tracker/publish/m
 
 import { ContextResolver } from "@/context/resolve"
 import { LinearGateway } from "@/linear/gateway"
+import { makeMutationRunner } from "@/linear/mutation"
 import { executePublish } from "@/tracker/publish/execute"
 import { dryRunPublish } from "@/tracker/publish/execute/results"
 import { makePublishPlan } from "@/tracker/publish/plan"
-import { makeMutationRunner } from "@/linear/mutation"
 import { makeIssueWriteResolvers } from "@/tracker/write/resolvers"
 
 class IssuePublish extends Context.Service<IssuePublish, IssuePublishShape>()(

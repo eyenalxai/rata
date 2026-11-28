@@ -41,6 +41,20 @@ const createHandler = (existing: readonly { id: string; name: string; color: str
     return jsonResponse({ errors: [{ message: `Unexpected query: ${request.query}` }] }, 400)
   })
 
+const createFailureHandler = () =>
+  makeRecorder((request) => {
+    if (request.query.includes("query TeamByKey")) {
+      return jsonResponse({ data: { teams: { nodes: [team], pageInfo } } })
+    }
+    if (request.query.includes("query AvailableLabels")) {
+      return jsonResponse({ data: { issueLabels: { nodes: [], pageInfo } } })
+    }
+    if (request.query.includes("mutation CreateLabel")) {
+      return jsonResponse({ data: { issueLabelCreate: { success: false, issueLabel: null } } })
+    }
+    return jsonResponse({ errors: [{ message: `Unexpected query: ${request.query}` }] }, 400)
+  })
+
 describe("rata admin label create", () => {
   test("creates a team label with a normalized color", async () => {
     const recorder = createHandler()
@@ -72,6 +86,24 @@ describe("rata admin label create", () => {
       "hint: Labels resolve case-insensitively; use `Bug`, or pass `--if-not-exists`.",
     )
     expect(requestOf(recorder, "mutation CreateLabel")).toBeUndefined()
+    expect(exit.code).toBe(4)
+  })
+
+  test("maps a failed payload to conflict and the label hint", async () => {
+    const recorder = createFailureHandler()
+    const lines: string[] = []
+    const exit = await runLabel(
+      recorder.handler,
+      ["create", "--team", "RAT", "--name", "bug", "--format", "json"],
+      lines,
+    )
+    expect(lastJson(lines)).toMatchObject({
+      error: {
+        code: "conflict",
+        message: "Linear did not create the label bug.",
+        hint: "Check the label name, or pass `--if-not-exists`.",
+      },
+    })
     expect(exit.code).toBe(4)
   })
 
@@ -152,6 +184,21 @@ const editHandler = () =>
     return jsonResponse({ errors: [{ message: `Unexpected query: ${request.query}` }] }, 400)
   })
 
+const editFailureHandler = () =>
+  makeRecorder((request) => {
+    if (request.query.includes("query TeamByKey")) {
+      const nodes = request.variables.key === team.key ? [team] : []
+      return jsonResponse({ data: { teams: { nodes, pageInfo } } })
+    }
+    if (request.query.includes("query AvailableLabels")) {
+      return jsonResponse({ data: { issueLabels: { nodes: [bug], pageInfo } } })
+    }
+    if (request.query.includes("mutation UpdateLabel")) {
+      return jsonResponse({ data: { issueLabelUpdate: { success: false, issueLabel: null } } })
+    }
+    return jsonResponse({ errors: [{ message: `Unexpected query: ${request.query}` }] }, 400)
+  })
+
 describe("rata admin label edit", () => {
   test("edits a label by name, ignoring case", async () => {
     const recorder = editHandler()
@@ -167,6 +214,24 @@ describe("rata admin label edit", () => {
     })
     expect(requestOf(recorder, "query AvailableLabels")?.query).toContain("team: { null: true }")
     expect(lastJson(lines)).toEqual({ label: { id: "label-2", name: "bug", color: "#00ff00" } })
+  })
+
+  test("maps a failed payload to conflict and the label hint", async () => {
+    const recorder = editFailureHandler()
+    const lines: string[] = []
+    const exit = await runLabel(
+      recorder.handler,
+      ["edit", "bug", "--color", "#00ff00", "--format", "json"],
+      lines,
+    )
+    expect(lastJson(lines)).toMatchObject({
+      error: {
+        code: "conflict",
+        message: "Linear did not update the label bug.",
+        hint: "Check the label name, or pass `--if-not-exists`.",
+      },
+    })
+    expect(exit.code).toBe(4)
   })
 
   test("edits a label by UUID without a name lookup", async () => {

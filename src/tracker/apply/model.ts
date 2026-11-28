@@ -1,11 +1,11 @@
 import type { ContextResolver } from "@/context/resolve"
 import type { ApplyDocument, ApplyRelations } from "@/domain/apply"
 import type { LinearGatewayShape } from "@/linear/gateway"
+import type { MutationRunner } from "@/linear/mutation"
 import type { IssueWorkingSetFull } from "@/tracker/model"
 import type { ApplyCommand } from "@/tracker/plan"
 import type { IssueReader } from "@/tracker/read"
 import type { makeCommentWrites } from "@/tracker/write/comments"
-import type { MutationRunner } from "@/tracker/write/mutation"
 import type { makeIssueWriteResolvers } from "@/tracker/write/resolvers"
 
 type ApplyDependencies = {

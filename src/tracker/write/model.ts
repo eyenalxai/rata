@@ -15,9 +15,9 @@ import type { RelationKind } from "@/domain/relation"
 import type { LinearClientShape } from "@/linear/client"
 import type { LinearApiError } from "@/linear/errors"
 import type { LinearGatewayShape } from "@/linear/gateway"
+import type { MutationRunner } from "@/linear/mutation"
 import type { IssueSummary } from "@/tracker/model"
 import type { IssueRefNotFoundError } from "@/tracker/read/batch"
-import type { MutationRunner } from "@/tracker/write/mutation"
 
 type IssueWriteDependencies = {
   readonly client: LinearClientShape

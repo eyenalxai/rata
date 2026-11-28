@@ -26,7 +26,7 @@ import { isUuid, projectId } from "@/domain/id"
 import { collectConnection, pageSize } from "@/linear/connection"
 import { ProjectArchivePayload, ProjectCreatePayload } from "@/linear/decode/project"
 import { LinearGateway } from "@/linear/gateway"
-import { makeMutationRunner, mutationValue } from "@/tracker/write/mutation"
+import { makeMutationRunner, mutationValue } from "@/linear/mutation"
 
 type ProjectServiceShape = {
   readonly list: (options: ProjectListOptions) => Effect.Effect<Connection<Project>, LinearApiError>
