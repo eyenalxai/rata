@@ -1,5 +1,5 @@
-import type { ProfileSeed } from "@test/database-harness"
 import type { FakeViewer } from "@test/fake-linear/model"
+import type { ProfileSeed } from "@test/fixtures/database"
 
 import { makeFakeLinear } from "@test/fake-linear"
 import { defaultViewer } from "@test/fake-linear/model"
@@ -13,7 +13,7 @@ import {
   options,
   rat,
   scratch,
-} from "@test/link-harness"
+} from "@test/fixtures/link"
 import { key } from "@test/terminal-harness"
 import { describe, expect, test } from "bun:test"
 import { Option, Schema } from "effect"

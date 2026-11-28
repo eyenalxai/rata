@@ -1,15 +1,9 @@
-import type { ProfileSeed, RepositorySeed } from "@test/database-harness"
-import type { MemoryTree } from "@test/memory-file-system"
-import type { FileSystem } from "effect"
+import type { ProfileSeed, RepositorySeed } from "@test/fixtures/database"
 
-import { databaseLayer } from "@test/database-harness"
-import { memoryFileSystem } from "@test/memory-file-system"
-import { recordingConsole } from "@test/recording-console"
-import { ConfigProvider, Console, Effect, Layer, Path } from "effect"
+import { runTest } from "@test/app"
+import { Effect } from "effect"
 
 import { Auth } from "@/config/auth"
-import { RepoConfigService } from "@/config/repo"
-import { RepositoryIdentity } from "@/config/repo-identity"
 import { Database } from "@/db/database"
 import { profiles } from "@/db/schema"
 
@@ -43,37 +37,20 @@ const makeAuthHarness = (overrides: Partial<AuthHarness> = {}): AuthHarness => (
   ...overrides,
 })
 
-const authLayerFor = (
-  database: Layer.Layer<Database>,
-  platform: Layer.Layer<FileSystem.FileSystem | Path.Path>,
-): Layer.Layer<Auth> => {
-  const identity = RepositoryIdentity.layer.pipe(Layer.provide(platform))
-  const repoConfig = RepoConfigService.layer.pipe(
-    Layer.provide(Layer.mergeAll(platform, database, identity)),
-  )
-  return Auth.layer.pipe(Layer.provide(Layer.mergeAll(repoConfig, platform, database)))
-}
-
 const runWithAuth = <A, E>(
   harness: AuthHarness,
   use: Effect.Effect<A, E, Auth | Database>,
-): Promise<A> => {
-  const tree: MemoryTree = { directories: [], files: harness.files }
-  const platform = Layer.mergeAll(memoryFileSystem(tree), Path.layer)
-  const database = databaseLayer(harness.repositories, harness.profiles)
-  const auth = authLayerFor(database, platform)
-  return use.pipe(
-    Effect.provide(
-      Layer.mergeAll(
-        auth,
-        database,
-        ConfigProvider.layer(ConfigProvider.fromEnvRecord(harness.env)),
-      ),
-    ),
-    Effect.provideService(Console.Console, recordingConsole(harness.lines)),
-    Effect.runPromise,
+): Promise<A> =>
+  runTest(
+    {
+      files: { directories: [], files: harness.files },
+      env: harness.env,
+      profiles: harness.profiles,
+      repositories: harness.repositories,
+    },
+    use,
+    { lines: harness.lines },
   )
-}
 
 const runResolve = (harness: AuthHarness) =>
   runWithAuth(
@@ -100,7 +77,6 @@ const storedProfiles = Effect.gen(function* readStoredProfiles() {
 })
 
 export {
-  authLayerFor,
   authPath,
   makeAuthHarness,
   profileFile,
@@ -108,5 +84,4 @@ export {
   runResolve,
   runWithAuth,
   storedProfiles,
-  type AuthHarness,
 }

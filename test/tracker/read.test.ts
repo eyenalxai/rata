@@ -1,12 +1,12 @@
+import type { TestAppServices } from "@test/app"
 import type { MemoryIssue, MemorySeed, MemoryTeam } from "@test/fake-linear/gateway/model"
 
+import { runTest } from "@test/app"
 import { countingGateway } from "@test/fake-linear/gateway/counting"
-import { memoryApiLayer } from "@test/fake-linear/memory-layer"
 import { defaultPriorities, defaultViewer } from "@test/fake-linear/model"
 import { summaryNode } from "@test/issue-fixtures"
-import { recordingConsoleWithErrors } from "@test/recording-console"
 import { describe, expect, test } from "bun:test"
-import { Console, Effect, Option, Schema } from "effect"
+import { Effect, Option, Schema } from "effect"
 
 import { resolveIssueContext } from "@/cli/issue/context"
 import { ContextResolver } from "@/context/resolve"
@@ -65,11 +65,13 @@ const env = { HOME: "/home/test", LINEAR_API_KEY: "test-key" }
 
 const program = <A, E>(
   counting: ReturnType<typeof countingGateway>,
-  effect: Effect.Effect<A, E, ContextResolver | IssueReader>,
+  effect: Effect.Effect<A, E, TestAppServices>,
+  errors?: string[],
 ) =>
-  effect.pipe(
-    Effect.provide(memoryApiLayer(seed, { env, gateway: counting.gateway, repositories })),
-    Effect.runPromise,
+  runTest(
+    { env, gateway: counting.gateway, repositories },
+    effect,
+    errors === undefined ? undefined : { lines: [], errors },
   )
 
 const readList = (options: Parameters<IssueReader["Service"]["list"]>[1]) =>
@@ -155,22 +157,20 @@ describe("IssueReader context use", () => {
   test("list prints the stale-link warning", async () => {
     const counting = countingGateway(seed)
     const errors: string[] = []
-    await Effect.gen(function* listStale() {
-      const reader = yield* IssueReader
-      const context = yield* resolveIssueContext({ viewer: false })
-      yield* reader.list(context, { after: null, limit: 50 })
-    }).pipe(
-      Effect.provide(
-        memoryApiLayer(seed, {
-          env,
-          gateway: counting.gateway,
-          repositories: [
-            { key: process.cwd(), team: "OLD", teamId: "00000000-0000-0000-0000-000000000001" },
-          ],
-        }),
-      ),
-      Effect.provideService(Console.Console, recordingConsoleWithErrors([], errors)),
-      Effect.runPromise,
+    await runTest(
+      {
+        env,
+        gateway: counting.gateway,
+        repositories: [
+          { key: process.cwd(), team: "OLD", teamId: "00000000-0000-0000-0000-000000000001" },
+        ],
+      },
+      Effect.gen(function* listStale() {
+        const reader = yield* IssueReader
+        const context = yield* resolveIssueContext({ viewer: false })
+        yield* reader.list(context, { after: null, limit: 50 })
+      }),
+      { lines: [], errors },
     )
 
     expect(errors).toEqual(["warning: The stored team key OLD is stale. Repaired the link to RAT."])

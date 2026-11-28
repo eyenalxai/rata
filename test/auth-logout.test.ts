@@ -1,5 +1,5 @@
-import type { ProfileSeed } from "@test/database-harness"
 import type { MemorySeed } from "@test/fake-linear/gateway/model"
+import type { ProfileSeed } from "@test/fixtures/database"
 
 import { lastJson, runRootMemory } from "@test/cli-harness"
 import { defaultViewer } from "@test/fake-linear/model"

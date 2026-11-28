@@ -1,21 +1,13 @@
-import type { RepositorySeed } from "@test/database-harness"
+import type { TestAppServices } from "@test/app"
+import type { Handler } from "@test/fake-linear/model"
+import type { RepositorySeed } from "@test/fixtures/database"
+import type { Effect } from "effect"
 import type { HttpClientRequest } from "effect/http"
 
-import { databaseLayer } from "@test/database-harness"
-import { ConfigProvider, Effect, FileSystem, Layer, Path, Result, Schema } from "effect"
-import { HttpClient, HttpClientResponse } from "effect/http"
+import { runTest } from "@test/app"
+import { Result, Schema } from "effect"
 
-import { LinearClient } from "@/api/client"
-import { TeamService } from "@/api/team"
-import { Auth } from "@/config/auth"
-import { RepoConfigService } from "@/config/repo"
-import { RepositoryIdentity } from "@/config/repo-identity"
-import { ContextResolver } from "@/context/resolve"
 import { attachmentId, issueId, labelId, projectId, userId } from "@/domain/id"
-import { makeClient } from "@/linear/client"
-import { authKey, LinearGateway, makeLinearGateway } from "@/linear/gateway"
-import { ContextCache } from "@/local/context-cache"
-import { IssueReader } from "@/tracker/read"
 
 const uuid = "5f0c1f2a-3b4c-4d5e-8f90-1234567890ab"
 
@@ -100,17 +92,12 @@ const readBody = (request: HttpClientRequest.HttpClientRequest): RequestBody => 
   return decoded.success
 }
 
-const configLayer = () =>
-  ConfigProvider.layer(
-    ConfigProvider.fromEnvRecord({ HOME: "/home/test", LINEAR_API_KEY: "test-key" }),
-  )
-
 const repositorySeed: readonly RepositorySeed[] = [
   { key: process.cwd(), team: "RAT", teamId: "00000000-0000-0000-0000-000000000001" },
 ]
 
 const withTeamLookup =
-  (handler: (request: HttpClientRequest.HttpClientRequest) => Response) =>
+  (handler: Handler) =>
   (request: HttpClientRequest.HttpClientRequest): Response => {
     const body = readBody(request)
     if (body.query.includes("query Viewer")) {
@@ -149,48 +136,11 @@ const withTeamLookup =
     return handler(request)
   }
 
-const issueLayer = (
-  handler: (request: HttpClientRequest.HttpClientRequest) => Response,
-  repositories: readonly RepositorySeed[],
-) => {
-  const http = HttpClient.make((request) =>
-    Effect.succeed(HttpClientResponse.fromWeb(request, handler(request))),
-  )
-  const platform = Layer.mergeAll(FileSystem.layerNoop({}), Path.layer)
-  const database = databaseLayer(repositories)
-  const identity = RepositoryIdentity.layer.pipe(Layer.provide(platform))
-  const repoConfig = RepoConfigService.layer.pipe(
-    Layer.provide(Layer.mergeAll(platform, database, identity)),
-  )
-  const auth = Auth.layer.pipe(Layer.provide(Layer.mergeAll(repoConfig, platform, database)))
-  const gateway = Layer.effect(
-    LinearGateway,
-    Effect.gen(function* linearGatewayLayer() {
-      const resolvedAuth = yield* Auth
-      return LinearGateway.of(makeLinearGateway(makeClient(http, authKey(resolvedAuth))))
-    }),
-  ).pipe(Layer.provide(Layer.mergeAll(auth, Layer.succeed(HttpClient.HttpClient, http))))
-  const client = LinearClient.layer.pipe(Layer.provide(gateway))
-  const teamLayer = TeamService.layer.pipe(Layer.provide(Layer.mergeAll(gateway, client)))
-  const contextCache = ContextCache.layer.pipe(Layer.provide(database))
-  const contextResolver = ContextResolver.layer.pipe(
-    Layer.provide(Layer.mergeAll(auth, gateway, teamLayer, repoConfig, identity, contextCache)),
-  )
-  const reader = IssueReader.layer.pipe(Layer.provide(Layer.mergeAll(gateway, contextResolver)))
-  return Layer.mergeAll(contextResolver, reader)
-}
-
 const run = <A, E>(
-  handler: (request: HttpClientRequest.HttpClientRequest) => Response,
-  effect: Effect.Effect<A, E, ContextResolver | IssueReader>,
+  handler: Handler,
+  effect: Effect.Effect<A, E, TestAppServices>,
   repositories: readonly RepositorySeed[] = repositorySeed,
-): Promise<A> =>
-  effect.pipe(
-    Effect.provide(
-      Layer.mergeAll(issueLayer(withTeamLookup(handler), repositories), configLayer()),
-    ),
-    Effect.runPromise,
-  )
+): Promise<A> => runTest({ http: withTeamLookup(handler), repositories }, effect)
 
 const summaryKeys = [
   "assignee",

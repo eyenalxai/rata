@@ -1,14 +1,12 @@
 import type { Handler } from "@test/fake-linear/model"
 
-import { cliLayer, lastJson, runRoot } from "@test/cli-harness"
-import { commandRoot } from "@test/cli-root"
+import { rootProgram, lastJson, runCommand, runRoot } from "@test/cli-harness"
 import { makeFakeLinear } from "@test/fake-linear"
 import { defaultViewer } from "@test/fake-linear/model"
 import { describe, expect, test } from "bun:test"
 import { Effect } from "effect"
 
 import { teamCommand } from "@/cli/registry"
-import { runCli } from "@/cli/runner"
 
 const team = {
   id: "00000000-0000-0000-0000-000000000001",
@@ -18,24 +16,23 @@ const team = {
 }
 
 const runTeam = (handler: Handler, args: readonly string[], lines: string[]) =>
-  commandRoot(teamCommand).pipe(
-    Effect.flatMap((root) => runCli("test", root)),
-    Effect.provide(cliLayer(handler, args, lines, [{ key: process.cwd(), team: "RAT" }])),
-    Effect.runPromise,
-  )
+  runCommand(rootProgram(teamCommand), args, lines, [{ key: process.cwd(), team: "RAT" }], {
+    http: handler,
+  })
 
 describe("global output flags", () => {
   test("defaults a migrated command to JSON off a terminal", async () => {
     const fake = makeFakeLinear({ teams: [team], labels: [] })
     const lines: string[] = []
-    await commandRoot(teamCommand).pipe(
-      Effect.flatMap((root) => runCli("test", root)),
-      Effect.provide(
-        cliLayer(fake.handler, ["list"], lines, [{ key: process.cwd(), team: "RAT" }], {
-          stdio: { stdoutIsTerminal: Effect.succeed(false) },
-        }),
-      ),
-      Effect.runPromise,
+    await runCommand(
+      rootProgram(teamCommand),
+      ["list"],
+      lines,
+      [{ key: process.cwd(), team: "RAT" }],
+      {
+        http: fake.handler,
+        stdio: { stdoutIsTerminal: Effect.succeed(false) },
+      },
     )
 
     expect(lastJson(lines)).toEqual({

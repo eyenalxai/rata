@@ -1,7 +1,6 @@
 import type { MemoryTree } from "@test/memory-file-system"
 
-import { recordingConsoleWithErrors } from "@test/recording-console"
-import { emptyDefaults, nonGitTree, repoTree, withRepoConfig } from "@test/repo-config/harness"
+import { emptyDefaults, nonGitTree, repoTree, withRepoConfig } from "@test/fixtures/repo"
 import { describe, expect, test } from "bun:test"
 import { Effect, Option } from "effect"
 
@@ -204,7 +203,7 @@ describe("RepoConfigService.read", () => {
         const config = yield* service.read("/repo")
         return { config }
       }),
-      recordingConsoleWithErrors(stdout, stderr),
+      stderr,
     )
 
     expect(result.config).toEqual(Option.some({ team: "RAT", project: "rata" }))
@@ -231,7 +230,7 @@ describe("RepoConfigService.read", () => {
         const service = yield* RepoConfigService
         return { config: yield* service.read("/repo") }
       }),
-      recordingConsoleWithErrors(stdout, stderr),
+      stderr,
     )
 
     expect(result.config).toEqual(Option.some({ team: "RAT" }))

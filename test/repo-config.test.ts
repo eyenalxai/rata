@@ -4,7 +4,7 @@ import {
   repoTree,
   withRepoConfig,
   worktreeTree,
-} from "@test/repo-config/harness"
+} from "@test/fixtures/repo"
 import { describe, expect, test } from "bun:test"
 import { Effect, Option } from "effect"
 

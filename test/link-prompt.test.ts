@@ -8,7 +8,7 @@ import {
   options,
   rat,
   scratch,
-} from "@test/link-harness"
+} from "@test/fixtures/link"
 import { key } from "@test/terminal-harness"
 import { describe, expect, test } from "bun:test"
 import { Option } from "effect"

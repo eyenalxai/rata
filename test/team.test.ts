@@ -1,10 +1,13 @@
+import type { TestAppServices } from "@test/app"
 import type { GraphQLRequest, Handler } from "@test/fake-linear/model"
+import type { Terminal } from "effect"
 
-import { apiLayer, makeFakeLinear } from "@test/fake-linear"
+import { runTest, testApp } from "@test/app"
+import { makeFakeLinear } from "@test/fake-linear"
 import { inputOf } from "@test/fake-linear/model"
 import { ctrlC, fakeTerminal, key, typed } from "@test/terminal-harness"
 import { describe, expect, test } from "bun:test"
-import { Effect, Exit, FileSystem, Layer, Path, Stdio, Terminal } from "effect"
+import { Effect, Exit } from "effect"
 
 import type { TeamCreateOptions } from "@/api/team"
 import type { TeamId } from "@/domain/id"
@@ -20,8 +23,8 @@ const team = {
   timezone: "America/Los_Angeles",
 }
 
-const run = <A, E>(handler: Handler, effect: Effect.Effect<A, E, TeamService>) =>
-  effect.pipe(Effect.provide(apiLayer(handler)), Effect.runPromise)
+const run = <A, E>(handler: Handler, effect: Effect.Effect<A, E, TestAppServices>) =>
+  runTest({ http: handler }, effect)
 
 const findTeam = (teamKey: string) =>
   Effect.gen(function* lookupTeam() {
@@ -52,20 +55,17 @@ const mutationOf = (requests: readonly GraphQLRequest[]): GraphQLRequest | undef
 const hasQuery = (requests: readonly GraphQLRequest[], fragment: string): boolean =>
   requests.some((request) => request.query.includes(fragment))
 
-const terminalLayer = (input: readonly Terminal.UserInput[], stdinIsTerminal = true) =>
-  Layer.mergeAll(
-    FileSystem.layerNoop({}),
-    Path.layer,
-    Stdio.layerTest({ stdinIsTerminal: Effect.succeed(stdinIsTerminal) }),
-    Layer.succeed(Terminal.Terminal, fakeTerminal(input)),
-  )
-
 const valueOf = <A, E>(exit: Exit.Exit<A, E>): A | undefined =>
   Exit.isSuccess(exit) ? exit.value : undefined
 
 const runConfirm = (yes: boolean, input: readonly Terminal.UserInput[], stdinIsTerminal = true) =>
   confirm("Delete team RAT (Rata)?", yes).pipe(
-    Effect.provide(terminalLayer(input, stdinIsTerminal)),
+    Effect.provide(
+      testApp({
+        stdio: { stdinIsTerminal: Effect.succeed(stdinIsTerminal) },
+        terminal: fakeTerminal(input),
+      }),
+    ),
     Effect.runPromiseExit,
   )
 
@@ -155,7 +155,9 @@ describe("Cli.Confirm.confirm", () => {
 
   test("fails with a prompt-required error when stdin is not a terminal", async () => {
     const failure = await confirm("Delete team RAT (Rata)?", false).pipe(
-      Effect.provide(terminalLayer([], false)),
+      Effect.provide(
+        testApp({ stdio: { stdinIsTerminal: Effect.succeed(false) }, terminal: fakeTerminal([]) }),
+      ),
       Effect.flip,
       Effect.runPromise,
     )

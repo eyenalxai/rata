@@ -1,7 +1,6 @@
 import type { MemorySeed } from "@test/fake-linear/gateway/model"
 
-import { lastJson, runRootMemory } from "@test/cli-harness"
-import { rootSurface } from "@test/cli-root"
+import { lastJson, rootSurface, runRootMemory } from "@test/cli-harness"
 import { defaultViewer } from "@test/fake-linear/model"
 import { describe, expect, test } from "bun:test"
 import { Option, Schema } from "effect"
@@ -25,7 +24,7 @@ const block = (content: string): string =>
 
 const runDoctor = (args: readonly string[], files: Map<string, string>, lines: string[]) =>
   runRootMemory(seed, ["admin", "doctor", ...args], lines, [], {
-    files,
+    files: { directories: [], files },
     env: { HOME: "/home/test" },
   })
 

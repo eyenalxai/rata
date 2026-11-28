@@ -1,6 +1,8 @@
+import type { TestAppServices } from "@test/app"
 import type { MemoryIssue, MemorySeed } from "@test/fake-linear/gateway/model"
 
-import { memoryApiLayer } from "@test/fake-linear/memory-layer"
+import { runTest } from "@test/app"
+import { makeMemoryGateway } from "@test/fake-linear/gateway/memory"
 import { defaultViewer } from "@test/fake-linear/model"
 import { describe, expect, test } from "bun:test"
 import { Effect, Option, Schema } from "effect"
@@ -87,15 +89,14 @@ const seed = (
 
 const run = <A, E>(
   memorySeed: MemorySeed,
-  effect: Effect.Effect<A, E, ContextResolver | IssueReader>,
+  effect: Effect.Effect<A, E, TestAppServices>,
 ): Promise<A> =>
-  effect.pipe(
-    Effect.provide(
-      memoryApiLayer(memorySeed, {
-        repositories: [{ key: process.cwd(), team: "RAT" }],
-      }),
-    ),
-    Effect.runPromise,
+  runTest(
+    {
+      gateway: makeMemoryGateway(memorySeed),
+      repositories: [{ key: process.cwd(), team: "RAT" }],
+    },
+    effect,
   )
 
 const list = (memorySeed: MemorySeed, options: IssueListOptions) =>

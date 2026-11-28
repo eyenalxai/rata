@@ -1,8 +1,9 @@
-import type { CacheSeed } from "@test/database-harness"
+import type { TestAppServices } from "@test/app"
 import type { MemorySeed, MemoryTeam } from "@test/fake-linear/gateway/model"
+import type { CacheSeed, RepositorySeed } from "@test/fixtures/database"
 
+import { runTest } from "@test/app"
 import { countingGateway } from "@test/fake-linear/gateway/counting"
-import { memoryApiLayer } from "@test/fake-linear/memory-layer"
 import { defaultPriorities, defaultViewer } from "@test/fake-linear/model"
 import { summaryNode } from "@test/issue-fixtures"
 import { describe, expect, test } from "bun:test"
@@ -82,11 +83,17 @@ const env = { HOME: "/home/test", LINEAR_API_KEY: "test-key" }
 
 const withLayer = <A, E>(
   counting: ReturnType<typeof countingGateway>,
-  effect: Effect.Effect<A, E, ContextResolver | LinearGateway>,
+  effect: Effect.Effect<A, E, TestAppServices>,
+  options: { readonly cache?: CacheSeed; readonly repositories?: readonly RepositorySeed[] } = {},
 ) =>
-  effect.pipe(
-    Effect.provide(memoryApiLayer(seed, { env, gateway: counting.gateway, repositories })),
-    Effect.runPromise,
+  runTest(
+    {
+      cache: options.cache,
+      env,
+      gateway: counting.gateway,
+      repositories: options.repositories ?? repositories,
+    },
+    effect,
   )
 
 describe("tracker ref resolution", () => {
@@ -129,19 +136,14 @@ describe("tracker ref resolution", () => {
 
   test("fails with not_found when the linked team is gone", async () => {
     const counting = countingGateway(seed)
-    const error = await Effect.gen(function* resolveMissingTeam() {
-      const resolver = yield* ContextResolver
-      const context = yield* resolver.resolve({})
-      return yield* Effect.flip(requireTeamId(context))
-    }).pipe(
-      Effect.provide(
-        memoryApiLayer(seed, {
-          env,
-          gateway: counting.gateway,
-          repositories: [{ key: process.cwd(), team: "GONE" }],
-        }),
-      ),
-      Effect.runPromise,
+    const error = await withLayer(
+      counting,
+      Effect.gen(function* resolveMissingTeam() {
+        const resolver = yield* ContextResolver
+        const context = yield* resolver.resolve({})
+        return yield* Effect.flip(requireTeamId(context))
+      }),
+      { repositories: [{ key: process.cwd(), team: "GONE" }] },
     )
 
     expect(error._tag).toBe("TeamNotFoundError")
@@ -230,14 +232,15 @@ describe("tracker ref resolution", () => {
       ],
       viewers: [{ profile: "env", keyHash, viewer, fetchedAt }],
     }
-    const result = await Effect.gen(function* resolveCachedState() {
-      const resolver = yield* ContextResolver
-      const context = yield* resolver.resolve({})
-      counting.counts.reset()
-      return yield* resolveStateName(resolver, context, "Todo")
-    }).pipe(
-      Effect.provide(memoryApiLayer(seed, { cache, env, gateway: counting.gateway, repositories })),
-      Effect.runPromise,
+    const result = await withLayer(
+      counting,
+      Effect.gen(function* resolveCachedState() {
+        const resolver = yield* ContextResolver
+        const context = yield* resolver.resolve({})
+        counting.counts.reset()
+        return yield* resolveStateName(resolver, context, "Todo")
+      }),
+      { cache },
     )
 
     expect(result.name).toBe("Todo")

@@ -1,29 +1,33 @@
 import type { MemoryTree } from "@test/memory-file-system"
 
-import { memoryFileSystem } from "@test/memory-file-system"
+import { runTest } from "@test/app"
 import { describe, expect, test } from "bun:test"
-import { Effect, Layer, Option, Path } from "effect"
+import { Effect, Option } from "effect"
 
 import type { RepositoryIdentityError, RepositoryLocation } from "@/config/repo-identity"
 
 import { firstStoredKey, RepositoryIdentity } from "@/config/repo-identity"
 
-const testLayer = (tree: MemoryTree): Layer.Layer<RepositoryIdentity> => {
-  const platform = Layer.mergeAll(memoryFileSystem(tree), Path.layer)
-  return RepositoryIdentity.layer.pipe(Layer.provide(platform))
-}
-
 const locateProgram = (tree: MemoryTree, directory: string) =>
-  Effect.gen(function* locateRepository() {
-    const identity = yield* RepositoryIdentity
-    return yield* identity.locate(directory)
-  }).pipe(Effect.provide(testLayer(tree)))
+  runTest(
+    { files: tree },
+    Effect.gen(function* locateRepository() {
+      const identity = yield* RepositoryIdentity
+      return yield* identity.locate(directory)
+    }),
+  )
 
 const locate = (tree: MemoryTree, directory: string): Promise<RepositoryLocation> =>
-  locateProgram(tree, directory).pipe(Effect.runPromise)
+  locateProgram(tree, directory)
 
 const locateError = (tree: MemoryTree, directory: string): Promise<RepositoryIdentityError> =>
-  locateProgram(tree, directory).pipe(Effect.flip, Effect.runPromise)
+  runTest(
+    { files: tree },
+    Effect.gen(function* locateRepositoryError() {
+      const identity = yield* RepositoryIdentity
+      return yield* Effect.flip(identity.locate(directory))
+    }),
+  )
 
 describe("RepositoryIdentity.locate", () => {
   test("locates a main checkout by its Git directory", async () => {

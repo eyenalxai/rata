@@ -1,35 +1,20 @@
-import type { RepositorySeed } from "@test/database-harness"
+import type { RepositorySeed } from "@test/fixtures/database"
 import type { MemoryTree } from "@test/memory-file-system"
+import type { Effect } from "effect"
 
-import { databaseLayer } from "@test/database-harness"
-import { memoryFileSystem } from "@test/memory-file-system"
-import { recordingConsole } from "@test/recording-console"
-import { Console, Effect, Layer, Path } from "effect"
+import { runTest } from "@test/app"
 
+import type { RepoConfigService } from "@/config/repo"
 import type { Database } from "@/db/database"
-
-import { RepoConfigService } from "@/config/repo"
-import { RepositoryIdentity } from "@/config/repo-identity"
 
 const withRepoConfig = <A, E>(
   tree: MemoryTree,
   lines: string[],
   use: Effect.Effect<A, E, RepoConfigService | Database>,
-  console: Console.Console = recordingConsole(lines),
+  errors?: string[],
   repositories: readonly RepositorySeed[] = [],
-): Promise<A> => {
-  const platform = Layer.mergeAll(memoryFileSystem(tree), Path.layer)
-  const identity = RepositoryIdentity.layer.pipe(Layer.provide(platform))
-  const database = databaseLayer(repositories)
-  const repoConfig = RepoConfigService.layer.pipe(
-    Layer.provide(Layer.mergeAll(platform, identity, database)),
-  )
-  return use.pipe(
-    Effect.provide(Layer.mergeAll(repoConfig, database)),
-    Effect.provideService(Console.Console, console),
-    Effect.runPromise,
-  )
-}
+): Promise<A> =>
+  runTest({ files: tree, repositories }, use, errors === undefined ? { lines } : { errors, lines })
 
 const emptyDefaults = {
   teamId: null,

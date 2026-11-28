@@ -8,7 +8,7 @@ import {
   runStatus,
   statusViewer,
   team,
-} from "@test/status/harness"
+} from "@test/fixtures/status"
 import { describe, expect, test } from "bun:test"
 import { Option, Schema } from "effect"
 

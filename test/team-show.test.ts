@@ -1,7 +1,8 @@
 import type { MemorySeed, MemoryTeam } from "@test/fake-linear/gateway/model"
 
+import { runTest } from "@test/app"
 import { lastJson, runRootMemory } from "@test/cli-harness"
-import { memoryApiLayer } from "@test/fake-linear/memory-layer"
+import { makeMemoryGateway } from "@test/fake-linear/gateway/memory"
 import { defaultEnv, defaultViewer } from "@test/fake-linear/model"
 import { describe, expect, test } from "bun:test"
 import { Effect, Option, Schema } from "effect"
@@ -79,10 +80,13 @@ const ErrorEnvelope = Schema.Struct({
 })
 
 const showTeam = () =>
-  Effect.gen(function* show() {
-    const teams = yield* TeamService
-    return yield* teams.details("RAT")
-  }).pipe(Effect.provide(memoryApiLayer(seed, { env: defaultEnv })), Effect.runPromise)
+  runTest(
+    { env: defaultEnv, gateway: makeMemoryGateway(seed) },
+    Effect.gen(function* show() {
+      const teams = yield* TeamService
+      return yield* teams.details("RAT")
+    }),
+  )
 
 describe("TeamService.details", () => {
   test("returns every state, label and member, with priorities sorted", async () => {

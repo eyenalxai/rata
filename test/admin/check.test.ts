@@ -1,4 +1,4 @@
-import { rootSurface } from "@test/cli-root"
+import { rootSurface } from "@test/cli-harness"
 import { describe, expect, test } from "bun:test"
 
 import { staleCommands } from "@/docs/check"

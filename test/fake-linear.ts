@@ -1,4 +1,3 @@
-import type { CacheSeed, ProfileSeed, RepositorySeed } from "@test/database-harness"
 import type {
   FakeLabel,
   FakePriority,
@@ -10,11 +9,8 @@ import type {
   Handler,
 } from "@test/fake-linear/model"
 import type { FakeState } from "@test/fake-linear/mutation"
-import type { Stdio, Terminal } from "effect"
 
-import { databaseLayer } from "@test/database-harness"
 import {
-  defaultEnv,
   defaultPriorities,
   defaultViewer,
   jsonResponse,
@@ -23,13 +19,6 @@ import {
 } from "@test/fake-linear/model"
 import { handleMutation } from "@test/fake-linear/mutation"
 import { handleProjectQuery } from "@test/fake-linear/project"
-import { configLayer, platformLayer } from "@test/platform-layer"
-import { Effect, Layer } from "effect"
-import { HttpClient, HttpClientResponse } from "effect/http"
-
-import type { Database } from "@/db/database"
-
-import { appLayer } from "@/app/layer"
 
 const handleQuery = (
   graphql: GraphQLRequest,
@@ -175,32 +164,4 @@ const makeFakeLinear = (seed: {
   return { handler, requests }
 }
 
-type ApiLayerOptions = {
-  readonly files?: Map<string, string>
-  readonly stdio?: Partial<Stdio.Stdio>
-  readonly env?: Readonly<Record<string, string>>
-  readonly repositories?: readonly RepositorySeed[]
-  readonly profiles?: readonly ProfileSeed[]
-  readonly cache?: CacheSeed
-  readonly database?: Layer.Layer<Database> | undefined
-  readonly terminal?: Terminal.Terminal | undefined
-}
-
-const apiLayer = (handler: Handler, options: ApiLayerOptions = {}) => {
-  const http = HttpClient.make((request) =>
-    Effect.succeed(HttpClientResponse.fromWeb(request, handler(request))),
-  )
-  return appLayer({
-    platform: platformLayer(
-      options.files ?? new Map<string, string>(),
-      options.stdio,
-      options.terminal,
-    ),
-    http: Layer.succeed(HttpClient.HttpClient, http),
-    database:
-      options.database ?? databaseLayer(options.repositories, options.profiles, options.cache),
-    config: configLayer(options.env ?? defaultEnv),
-  })
-}
-
-export { apiLayer, type ApiLayerOptions, makeFakeLinear }
+export { makeFakeLinear }

@@ -1,52 +1,18 @@
+import { runTest } from "@test/app"
 import { describe, expect, test } from "bun:test"
-import { ConfigProvider, Console, Effect } from "effect"
+import { Effect } from "effect"
 
 import { LabelCreateError } from "@/api/label"
 import { TeamResolutionError } from "@/api/team"
 import { JsonOutput, reportFailure } from "@/cli/output"
 import { LinearNetworkError, LinearRateLimitError } from "@/linear/errors"
 
-const ignore = (): void => undefined
-
-const recordingConsole = (lines: string[]): Console.Console => {
-  const record = (...args: readonly unknown[]): void => {
-    lines.push(args.map(String).join(" "))
-  }
-  return {
-    assert: ignore,
-    clear: ignore,
-    count: ignore,
-    countReset: ignore,
-    debug: ignore,
-    dir: ignore,
-    dirxml: ignore,
-    error: record,
-    group: ignore,
-    groupCollapsed: ignore,
-    groupEnd: ignore,
-    info: ignore,
-    log: record,
-    table: ignore,
-    time: ignore,
-    timeEnd: ignore,
-    timeLog: ignore,
-    trace: ignore,
-    warn: ignore,
-  }
-}
-
 const runReport = (
   error: LinearNetworkError | LinearRateLimitError | LabelCreateError | TeamResolutionError,
   env: Record<string, string>,
   lines: string[],
   json = false,
-) =>
-  reportFailure(error).pipe(
-    Effect.provideService(Console.Console, recordingConsole(lines)),
-    Effect.provideService(ConfigProvider.ConfigProvider, ConfigProvider.fromEnvRecord(env)),
-    Effect.provideService(JsonOutput, json),
-    Effect.runPromise,
-  )
+) => runTest({ env }, reportFailure(error).pipe(Effect.provideService(JsonOutput, json)), { lines })
 
 const networkError = () =>
   new LinearNetworkError({
