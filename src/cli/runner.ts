@@ -9,6 +9,7 @@ import type {
   CommandOutput,
   CommandSpec,
   OutputFormat,
+  Root,
   RunnerControlInput,
 } from "@/cli/spec"
 
@@ -32,7 +33,7 @@ import { detectInvalidForm, reportInvalidForm } from "@/cli/pre-parse"
 import { renderOutput } from "@/cli/render"
 import { resolveSelect, supportsSelect } from "@/cli/runner/select"
 import { outputFormats } from "@/cli/spec"
-import { CommandMetadata } from "@/cli/surface"
+import { CommandMetadata, CommandSurface } from "@/cli/surface"
 import { TrackerError } from "@/domain/error"
 
 // Canonical-form detection lives in pre-parse.ts because it needs raw flag values for the replacement hint; format.ts only classifies the command and output flags.
@@ -158,7 +159,7 @@ const buildGroup = <
 
 const runCli = <Name extends string, Input, ContextInput, E, R>(
   version: string,
-  root: CliCommand.Command<Name, Input, ContextInput, E, R>,
+  root: Root<Name, Input, ContextInput, E, R>,
 ) =>
   Effect.gen(function* runCommandTree() {
     const stdio = yield* Stdio.Stdio
@@ -190,11 +191,11 @@ const runCli = <Name extends string, Input, ContextInput, E, R>(
         "json",
       )
     }
-    const allowHelp = helpRequested(args) || isBareInvocation(root, args)
+    const allowHelp = helpRequested(args) || isBareInvocation(root.command, args)
     setSuppressHelp(format === "json" && !allowHelp)
     const console = yield* Console.Console
     const ref = yield* Ref.make<CliExit>(successExit)
-    yield* Command.runWith(root, { version, renderErrors: false })(args).pipe(
+    yield* Command.runWith(root.command, { version, renderErrors: false })(args).pipe(
       Effect.ensuring(
         Effect.sync(() => {
           setSuppressHelp(false)
@@ -206,6 +207,7 @@ const runCli = <Name extends string, Input, ContextInput, E, R>(
       Effect.catch((error) =>
         reportRunFailure(error, format).pipe(Effect.flatMap(recordExit), Effect.asVoid),
       ),
+      Effect.provideService(CommandSurface, root.surface),
       Effect.provideService(ExitRef, ref),
       Effect.provideService(Console.Console, dropEmptyLine(console)),
     )

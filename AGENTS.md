@@ -66,7 +66,8 @@ upstream version.
 
 | Path           | Responsibility                                                        |
 | -------------- | --------------------------------------------------------------------- |
-| `src/main.ts`  | The `rata` binary entry point and the root command.                   |
+| `src/main.ts`  | The `rata` binary entry point and production adapters.                |
+| `src/app/`     | The application layer: one service graph for production and tests.    |
 | `src/cli/`     | One module per command group. Parsing, output, exit codes.            |
 | `src/docs/`    | The docs generator for the reference and tracker blocks.              |
 | `src/api/`     | Legacy service adapters for the current command surface.              |

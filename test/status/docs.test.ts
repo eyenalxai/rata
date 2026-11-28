@@ -1,10 +1,10 @@
 import { makeFakeLinear } from "@test/fake-linear"
 import { docsDirectory, lastJson, profiles, runStatus, team } from "@test/status/harness"
 import { describe, expect, test } from "bun:test"
-import { Option, Schema } from "effect"
+import { Effect, Option, Schema } from "effect"
 import path from "node:path"
 
-import { surface } from "@/cli/registry"
+import { commandGroups, createRoot } from "@/cli/registry"
 import { buildTrackerBlock, trackerMarkers } from "@/docs/blocks"
 
 const triageDocument = [
@@ -21,7 +21,8 @@ const triageDocument = [
   "| `wontfix` | `wontfix` | Will not be addressed |",
 ].join("\n")
 
-const commandBlock = buildTrackerBlock(surface())
+const rootSurface = (await Effect.runPromise(createRoot(commandGroups))).surface
+const commandBlock = buildTrackerBlock(rootSurface)
 
 const trackerDocument = [
   "Load the `rata` skill before the first tracker command.",

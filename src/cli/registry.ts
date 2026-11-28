@@ -3,10 +3,8 @@ import type { Command as CliCommand } from "effect/cli"
 import { Effect } from "effect"
 import { Command } from "effect/cli"
 
-import type { Surface } from "@/cli/surface"
-
 import { apiSpec } from "@/cli/admin/api"
-import { makeDoctorSpec } from "@/cli/admin/doctor"
+import { doctorSpec } from "@/cli/admin/doctor"
 import { loginSpec, logoutSpec, statusSpec as authStatusSpec } from "@/cli/auth"
 import { configSetSpec, configShowSpec, configUnsetSpec } from "@/cli/config"
 import { withAgentNotes } from "@/cli/help"
@@ -29,25 +27,13 @@ import { TrackerError } from "@/domain/error"
 
 const globalOutputFlags = [Format, OutputSelect] as const
 
-// Status and doctor need the finished tree, which includes the admin group; publish it once after the tree is built.
-const surfaceState: { current: Surface | null } = { current: null }
-
-const surface = (): Surface => {
-  if (surfaceState.current === null) {
-    throw new Error("The command surface is not ready.")
-  }
-  return surfaceState.current
-}
-
 const authCommand = buildGroup("auth", "Manage Linear authentication", [
   buildCommand(loginSpec),
   buildCommand(authStatusSpec),
   buildCommand(logoutSpec),
 ]).pipe(Command.withGlobalFlags(globalOutputFlags))
 
-const statusCommand = buildCommand(statusSpec(surface)).pipe(
-  Command.withGlobalFlags(globalOutputFlags),
-)
+const statusCommand = buildCommand(statusSpec).pipe(Command.withGlobalFlags(globalOutputFlags))
 
 const configCommand = buildGroup(
   "config",
@@ -88,9 +74,7 @@ const labelCommand = buildGroup("label", "Create and inspect the labels of a tea
   buildCommand(labelEditSpec),
 ]).pipe(Command.withGlobalFlags(globalOutputFlags))
 
-const doctorCommand = buildCommand(makeDoctorSpec(surface)).pipe(
-  Command.withGlobalFlags(globalOutputFlags),
-)
+const doctorCommand = buildCommand(doctorSpec).pipe(Command.withGlobalFlags(globalOutputFlags))
 
 const apiCommand = buildCommand(apiSpec).pipe(Command.withGlobalFlags(globalOutputFlags))
 
@@ -137,15 +121,17 @@ const commandGroups = [
   adminCommand,
 ] as const
 
-surfaceState.current = surfaceOf(commandGroups, [Format.flag, OutputSelect.flag])
-
 const createRoot = <const Commands extends readonly CliCommand.Command.Any[]>(commands: Commands) =>
-  Command.make("rata").pipe(
-    Command.withDescription("Linear issue tracking for agent workflows."),
-    Command.withSubcommands(commands),
-    Command.withGlobalFlags(globalOutputFlags),
-    withAgentNotes,
-  )
+  Effect.gen(function* commandRoot() {
+    const surface = yield* surfaceOf(commands, [Format.flag, OutputSelect.flag])
+    const command = Command.make("rata").pipe(
+      Command.withDescription("Linear issue tracking for agent workflows."),
+      Command.withSubcommands(commands),
+      Command.withGlobalFlags(globalOutputFlags),
+      withAgentNotes,
+    )
+    return { command, surface }
+  })
 
 export {
   adminCommand,
@@ -156,7 +142,6 @@ export {
   mapCommand,
   projectCommand,
   statusCommand,
-  surface,
   teamCommand,
   triageCommand,
 }

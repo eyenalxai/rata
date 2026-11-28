@@ -1,23 +1,15 @@
 import type { ApiLayerOptions } from "@test/fake-linear"
 import type { Handler } from "@test/fake-linear/model"
 
+import { commandRoot } from "@test/cli-root"
 import { apiLayer } from "@test/fake-linear"
 import { defaultViewer } from "@test/fake-linear/model"
 import { recordingConsoleWithErrors } from "@test/recording-console"
-import { Clock, Console, Effect, FileSystem, Layer, Path, Stdio, Terminal } from "effect"
-import { ChildProcessSpawner } from "effect/process"
+import { Clock, Console, Effect, Layer } from "effect"
 import path from "node:path"
 
 import { statusCommand } from "@/cli/registry"
 import { runCli } from "@/cli/runner"
-
-const terminal = Terminal.make({
-  columns: Effect.succeed(80),
-  rows: Effect.succeed(24),
-  readInput: Effect.die("unused"),
-  readLine: Effect.die("unused"),
-  display: () => Effect.void,
-})
 
 const statusLayer = (
   handler: Handler,
@@ -27,18 +19,10 @@ const statusLayer = (
   errors: string[] = lines,
 ) =>
   Layer.mergeAll(
-    apiLayer(handler, { ...options, stdio: { args: Effect.succeed(args) } }),
-    FileSystem.layerNoop({
-      exists: (file) => Effect.succeed((options.files ?? new Map()).has(file)),
-      readFileString: (file) => Effect.succeed((options.files ?? new Map()).get(file) ?? ""),
+    apiLayer(handler, {
+      ...options,
+      stdio: { args: Effect.succeed(args), stdoutIsTerminal: Effect.succeed(true) },
     }),
-    Path.layer,
-    Stdio.layerTest({ args: Effect.succeed(args), stdoutIsTerminal: Effect.succeed(true) }),
-    Layer.succeed(Terminal.Terminal, terminal),
-    Layer.succeed(
-      ChildProcessSpawner.ChildProcessSpawner,
-      ChildProcessSpawner.make(() => Effect.die("unused")),
-    ),
     Layer.succeed(Console.Console, recordingConsoleWithErrors(lines, errors)),
   )
 
@@ -49,7 +33,8 @@ const runStatus = (
   options: ApiLayerOptions = {},
   errors: string[] = lines,
 ) =>
-  runCli("test", statusCommand).pipe(
+  commandRoot(statusCommand).pipe(
+    Effect.flatMap((root) => runCli("test", root)),
     Effect.provide(statusLayer(handler, args, lines, options, errors)),
     Effect.runPromise,
   )

@@ -10,6 +10,7 @@ import type {
   Handler,
 } from "@test/fake-linear/model"
 import type { FakeState } from "@test/fake-linear/mutation"
+import type { Stdio, Terminal } from "effect"
 
 import { databaseLayer } from "@test/database-harness"
 import {
@@ -22,30 +23,13 @@ import {
 } from "@test/fake-linear/model"
 import { handleMutation } from "@test/fake-linear/mutation"
 import { handleProjectQuery } from "@test/fake-linear/project"
-import { ConfigProvider, Effect, FileSystem, Layer, Path, Stdio } from "effect"
+import { configLayer, platformLayer } from "@test/platform-layer"
+import { Effect, Layer } from "effect"
 import { HttpClient, HttpClientResponse } from "effect/http"
 
-import { LinearClient } from "@/api/client"
-import { LabelService } from "@/api/label"
-import { ProjectService } from "@/api/project"
-import { RepoTeam } from "@/api/repo-team"
-import { TeamService } from "@/api/team"
-import { Auth } from "@/config/auth"
-import { IssueDefaultsService } from "@/config/defaults"
-import { LinkService } from "@/config/link"
-import { RepoConfigService } from "@/config/repo"
-import { RepositoryIdentity } from "@/config/repo-identity"
-import { ContextResolver } from "@/context/resolve"
-import { TeamContext } from "@/context/team"
-import { makeClient } from "@/linear/client"
-import { LinearAuthError } from "@/linear/errors"
-import { LinearGateway, makeLinearGateway } from "@/linear/gateway"
-import { ContextCache } from "@/local/context-cache"
-import { IssueApply } from "@/tracker/apply"
-import { IssuePublish } from "@/tracker/publish"
-import { IssueReader } from "@/tracker/read"
-import { IssueWorkflow } from "@/tracker/workflow"
-import { IssueWriter } from "@/tracker/write"
+import type { Database } from "@/db/database"
+
+import { appLayer } from "@/app/layer"
 
 const handleQuery = (
   graphql: GraphQLRequest,
@@ -191,9 +175,6 @@ const makeFakeLinear = (seed: {
   return { handler, requests }
 }
 
-const configLayer = (env: Readonly<Record<string, string>>) =>
-  ConfigProvider.layer(ConfigProvider.fromEnvRecord(env))
-
 type ApiLayerOptions = {
   readonly files?: Map<string, string>
   readonly stdio?: Partial<Stdio.Stdio>
@@ -201,92 +182,25 @@ type ApiLayerOptions = {
   readonly repositories?: readonly RepositorySeed[]
   readonly profiles?: readonly ProfileSeed[]
   readonly cache?: CacheSeed
+  readonly database?: Layer.Layer<Database> | undefined
+  readonly terminal?: Terminal.Terminal | undefined
 }
 
 const apiLayer = (handler: Handler, options: ApiLayerOptions = {}) => {
   const http = HttpClient.make((request) =>
     Effect.succeed(HttpClientResponse.fromWeb(request, handler(request))),
   )
-  const files = options.files ?? new Map<string, string>()
-  const fs = FileSystem.layerNoop({
-    exists: (file) => Effect.succeed(files.has(file)),
-    readFileString: (file) => Effect.succeed(files.get(file) ?? ""),
-    writeFileString: (file, data) => {
-      files.set(file, data)
-      return Effect.void
-    },
-    makeDirectory: () => Effect.void,
-  })
-  const platform = Layer.mergeAll(fs, Path.layer, Stdio.layerTest(options.stdio ?? {}))
-  const database = databaseLayer(options.repositories, options.profiles, options.cache)
-  const identity = RepositoryIdentity.layer.pipe(Layer.provide(platform))
-  const repoConfig = RepoConfigService.layer.pipe(
-    Layer.provide(Layer.mergeAll(platform, database, identity)),
-  )
-  const auth = Auth.layer.pipe(Layer.provide(Layer.mergeAll(repoConfig, platform, database)))
-  const gateway = Layer.effect(
-    LinearGateway,
-    Effect.gen(function* linearGatewayLayer() {
-      const resolvedAuth = yield* Auth
-      const key = () =>
-        resolvedAuth.require.pipe(
-          Effect.map((resolved) => resolved.key),
-          Effect.mapError(
-            (error) => new LinearAuthError({ code: "auth", message: error.message, cause: error }),
-          ),
-        )
-      return LinearGateway.of(makeLinearGateway(makeClient(http, key)))
-    }),
-  ).pipe(Layer.provide(Layer.mergeAll(auth, Layer.succeed(HttpClient.HttpClient, http))))
-  const client = LinearClient.layer.pipe(Layer.provide(gateway))
-  const teams = TeamService.layer.pipe(Layer.provide(Layer.mergeAll(gateway, client)))
-  const contextCacheLayer = ContextCache.layer.pipe(Layer.provide(database))
-  const contextResolver = ContextResolver.layer.pipe(
-    Layer.provide(Layer.mergeAll(auth, gateway, teams, repoConfig, identity, contextCacheLayer)),
-  )
-  const repoTeam = RepoTeam.layer.pipe(Layer.provide(Layer.mergeAll(teams, repoConfig)))
-  const teamContext = TeamContext.layer.pipe(Layer.provide(contextResolver))
-  const labels = LabelService.layer.pipe(Layer.provide(Layer.mergeAll(gateway, client, repoTeam)))
-  const projects = ProjectService.layer.pipe(
-    Layer.provide(Layer.mergeAll(gateway, client, repoTeam)),
-  )
-  const reader = IssueReader.layer.pipe(Layer.provide(Layer.mergeAll(gateway, contextResolver)))
-  const apply = IssueApply.layer.pipe(
-    Layer.provide(Layer.mergeAll(gateway, contextResolver, reader)),
-  )
-  const workflow = IssueWorkflow.layer.pipe(Layer.provide(Layer.mergeAll(reader, apply)))
-  const publish = IssuePublish.layer.pipe(Layer.provide(Layer.mergeAll(gateway, contextResolver)))
-  const writer = IssueWriter.layer.pipe(Layer.provide(Layer.mergeAll(gateway, contextResolver)))
-  const defaults = IssueDefaultsService.layer.pipe(
-    Layer.provide(Layer.mergeAll(labels, repoConfig, repoTeam)),
-  )
-  const link = LinkService.layer.pipe(
-    Layer.provide(
-      Layer.mergeAll(teams, labels, repoConfig, platform, auth, gateway, contextCacheLayer),
+  return appLayer({
+    platform: platformLayer(
+      options.files ?? new Map<string, string>(),
+      options.stdio,
+      options.terminal,
     ),
-  )
-  return Layer.mergeAll(
-    configLayer(options.env ?? defaultEnv),
-    auth,
-    gateway,
-    client,
-    teams,
-    repoTeam,
-    contextCacheLayer,
-    contextResolver,
-    teamContext,
-    reader,
-    apply,
-    workflow,
-    publish,
-    writer,
-    labels,
-    projects,
-    repoConfig,
-    identity,
-    defaults,
-    link,
-  )
+    http: Layer.succeed(HttpClient.HttpClient, http),
+    database:
+      options.database ?? databaseLayer(options.repositories, options.profiles, options.cache),
+    config: configLayer(options.env ?? defaultEnv),
+  })
 }
 
 export { apiLayer, type ApiLayerOptions, makeFakeLinear }

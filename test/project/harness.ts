@@ -1,10 +1,11 @@
 import type { Handler } from "@test/fake-linear/model"
+import type { Terminal } from "effect"
 
+import { commandRoot } from "@test/cli-root"
 import { apiLayer } from "@test/fake-linear"
 import { recordingConsole } from "@test/recording-console"
 import { fakeTerminal } from "@test/terminal-harness"
-import { Console, Effect, FileSystem, Layer, Path, Stdio, Terminal } from "effect"
-import { ChildProcessSpawner } from "effect/process"
+import { Console, Effect, Layer } from "effect"
 
 import { projectCommand } from "@/cli/registry"
 import { runCli } from "@/cli/runner"
@@ -25,19 +26,14 @@ const cliLayer = (
   stdinIsTerminal = true,
 ) =>
   Layer.mergeAll(
-    apiLayer(handler, { stdio: { args: Effect.succeed(args) } }),
-    FileSystem.layerNoop({}),
-    Path.layer,
-    Stdio.layerTest({
-      args: Effect.succeed(args),
-      stdinIsTerminal: Effect.succeed(stdinIsTerminal),
-      stdoutIsTerminal: Effect.succeed(true),
+    apiLayer(handler, {
+      stdio: {
+        args: Effect.succeed(args),
+        stdinIsTerminal: Effect.succeed(stdinIsTerminal),
+        stdoutIsTerminal: Effect.succeed(true),
+      },
+      terminal: fakeTerminal(input),
     }),
-    Layer.succeed(Terminal.Terminal, fakeTerminal(input)),
-    Layer.succeed(
-      ChildProcessSpawner.ChildProcessSpawner,
-      ChildProcessSpawner.make(() => Effect.die("unused")),
-    ),
     Layer.succeed(Console.Console, recordingConsole(lines)),
   )
 
@@ -48,7 +44,8 @@ const runProject = (
   input: readonly Terminal.UserInput[] = [],
   stdinIsTerminal = true,
 ) =>
-  runCli("test", projectCommand).pipe(
+  commandRoot(projectCommand).pipe(
+    Effect.flatMap((root) => runCli("test", root)),
     Effect.provide(cliLayer(handler, args, lines, input, stdinIsTerminal)),
     Effect.runPromise,
   )

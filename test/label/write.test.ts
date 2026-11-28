@@ -1,6 +1,7 @@
 import type { Handler } from "@test/fake-linear/model"
 
 import { cliLayer, lastJson } from "@test/cli-harness"
+import { commandRoot } from "@test/cli-root"
 import { inputOf } from "@test/fake-linear/model"
 import { jsonResponse, pageInfo } from "@test/issue-fixtures"
 import { makeRecorder, requestOf, team } from "@test/issue-write/fixtures"
@@ -16,7 +17,8 @@ const runLabel = (
   lines: string[],
   repositories: { key: string; team?: string }[] = [{ key: process.cwd(), team: "RAT" }],
 ) =>
-  runCli("test", labelCommand).pipe(
+  commandRoot(labelCommand).pipe(
+    Effect.flatMap((root) => runCli("test", root)),
     Effect.provide(cliLayer(handler, args, lines, repositories)),
     Effect.runPromise,
   )

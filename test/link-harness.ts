@@ -1,13 +1,13 @@
 import type { ProfileSeed } from "@test/database-harness"
 import type { MemorySeed } from "@test/fake-linear/gateway/model"
 import type { Handler } from "@test/fake-linear/model"
-import type { Stdio } from "effect"
+import type { FileSystem, Path, Stdio, Terminal } from "effect"
 
 import { hybridApiLayer } from "@test/fake-linear/hybrid-layer"
 import { defaultEnv, defaultViewer } from "@test/fake-linear/model"
 import { recordingConsole } from "@test/recording-console"
 import { fakeTerminal } from "@test/terminal-harness"
-import { Console, Effect, FileSystem, Layer, Option, Path, Schema, Terminal } from "effect"
+import { Console, Effect, Option, Schema } from "effect"
 
 import type { LinkOptions } from "@/config/link"
 import type { RepoConfig } from "@/config/repo/model"
@@ -93,31 +93,27 @@ const provide = <A, E>(
 ): Promise<A> =>
   effect.pipe(
     Effect.provide(
-      Layer.mergeAll(
-        hybridApiLayer(handler, harness.seed, {
-          files: harness.files,
-          profiles: harness.profiles,
-          repositories:
-            harness.config === undefined
-              ? []
-              : [
-                  {
-                    key: process.cwd(),
-                    ...harness.config,
-                    defaultPriority:
-                      harness.config.defaultPriority === undefined
-                        ? undefined
-                        : (storedPriority(harness.config.defaultPriority) ?? undefined),
-                  },
-                ],
-          stdio: harness.stdio,
-          env: harness.env,
-        }),
-        FileSystem.layerNoop({}),
-        Path.layer,
-      ),
+      hybridApiLayer(handler, harness.seed, {
+        files: harness.files,
+        profiles: harness.profiles,
+        repositories:
+          harness.config === undefined
+            ? []
+            : [
+                {
+                  key: process.cwd(),
+                  ...harness.config,
+                  defaultPriority:
+                    harness.config.defaultPriority === undefined
+                      ? undefined
+                      : (storedPriority(harness.config.defaultPriority) ?? undefined),
+                },
+              ],
+        stdio: harness.stdio,
+        env: harness.env,
+        terminal: fakeTerminal(harness.input, harness.output),
+      }),
     ),
-    Effect.provideService(Terminal.Terminal, fakeTerminal(harness.input, harness.output)),
     Effect.provideService(Console.Console, recordingConsole(harness.lines)),
     Effect.runPromise,
   )

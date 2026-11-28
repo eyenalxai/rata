@@ -1,12 +1,13 @@
 import type { ApiLayerOptions } from "@test/fake-linear"
 import type { MemorySeed } from "@test/fake-linear/gateway/model"
 import type { Handler } from "@test/fake-linear/model"
+import type { Stdio } from "effect"
 
+import { commandRoot } from "@test/cli-root"
 import { apiLayer } from "@test/fake-linear"
 import { memoryApiLayer } from "@test/fake-linear/memory-layer"
 import { recordingConsoleWithErrors } from "@test/recording-console"
-import { Console, Effect, FileSystem, Layer, Option, Path, Schema, Stdio, Terminal } from "effect"
-import { ChildProcessSpawner } from "effect/process"
+import { Console, Effect, Layer, Option, Schema } from "effect"
 
 import type { LinearGatewayShape } from "@/linear/gateway"
 
@@ -14,16 +15,6 @@ import { helpLayer } from "@/cli/help"
 import { issueCommand } from "@/cli/issue"
 import { commandGroups, createRoot } from "@/cli/registry"
 import { runCli } from "@/cli/runner"
-
-const root = createRoot(commandGroups)
-
-const terminal = Terminal.make({
-  columns: Effect.succeed(80),
-  rows: Effect.succeed(24),
-  readInput: Effect.die("unused"),
-  readLine: Effect.die("unused"),
-  display: () => Effect.void,
-})
 
 type CliOptions = Omit<ApiLayerOptions, "repositories" | "stdio"> & {
   readonly stdio?: Partial<Stdio.Stdio> | undefined
@@ -53,14 +44,6 @@ const cliLayer = (
       stdio: stdioOptions,
       ...(repositories === undefined ? {} : { repositories }),
     }),
-    FileSystem.layerNoop({}),
-    Path.layer,
-    Stdio.layerTest(stdioOptions),
-    Layer.succeed(Terminal.Terminal, terminal),
-    Layer.succeed(
-      ChildProcessSpawner.ChildProcessSpawner,
-      ChildProcessSpawner.make(() => Effect.die("unused")),
-    ),
     Layer.succeed(Console.Console, recordingConsoleWithErrors(lines, errors ?? lines)),
     helpLayer,
   )
@@ -81,30 +64,12 @@ const memoryCliLayer = (
     ...stdio,
     args: Effect.succeed(args),
   }
-  const files = rest.files ?? new Map<string, string>()
   return Layer.mergeAll(
     memoryApiLayer(seed, {
       ...rest,
-      files,
       stdio: stdioOptions,
       ...(repositories === undefined ? {} : { repositories }),
     }),
-    FileSystem.layerNoop({
-      exists: (file) => Effect.succeed(files.has(file)),
-      readFileString: (file) => Effect.succeed(files.get(file) ?? ""),
-      writeFileString: (file, data) => {
-        files.set(file, data)
-        return Effect.void
-      },
-      makeDirectory: () => Effect.void,
-    }),
-    Path.layer,
-    Stdio.layerTest(stdioOptions),
-    Layer.succeed(Terminal.Terminal, terminal),
-    Layer.succeed(
-      ChildProcessSpawner.ChildProcessSpawner,
-      ChildProcessSpawner.make(() => Effect.die("unused")),
-    ),
     Layer.succeed(Console.Console, recordingConsoleWithErrors(lines, errors ?? lines)),
     helpLayer,
   )
@@ -117,7 +82,8 @@ const runIssueMemory = (
   repositories: ApiLayerOptions["repositories"] = defaultRepositories,
   options: MemoryCliOptions = {},
 ) =>
-  runCli("test", issueCommand).pipe(
+  commandRoot(issueCommand).pipe(
+    Effect.flatMap((root) => runCli("test", root)),
     Effect.provide(memoryCliLayer(seed, args, lines, repositories, options)),
     Effect.runPromise,
   )
@@ -129,7 +95,8 @@ const runRootMemory = (
   repositories: ApiLayerOptions["repositories"] = defaultRepositories,
   options: MemoryCliOptions = {},
 ) =>
-  runCli("test", root).pipe(
+  createRoot(commandGroups).pipe(
+    Effect.flatMap((root) => runCli("test", root)),
     Effect.provide(memoryCliLayer(seed, args, lines, repositories, options)),
     Effect.runPromise,
   )
@@ -148,7 +115,8 @@ const runIssue = (
   repositories: ApiLayerOptions["repositories"] = defaultRepositories,
   options: CliOptions = {},
 ) =>
-  runCli("test", issueCommand).pipe(
+  commandRoot(issueCommand).pipe(
+    Effect.flatMap((root) => runCli("test", root)),
     Effect.provide(cliLayer(handler, args, lines, repositories, options)),
     Effect.runPromise,
   )
@@ -160,7 +128,8 @@ const runRoot = (
   repositories: ApiLayerOptions["repositories"] = defaultRepositories,
   options: CliOptions = {},
 ) =>
-  runCli("test", root).pipe(
+  createRoot(commandGroups).pipe(
+    Effect.flatMap((root) => runCli("test", root)),
     Effect.provide(cliLayer(handler, args, lines, repositories, options)),
     Effect.runPromise,
   )

@@ -3,10 +3,10 @@ import type { MemorySeed } from "@test/fake-linear/gateway/model"
 import { lastJson, runRootMemory } from "@test/cli-harness"
 import { defaultViewer } from "@test/fake-linear/model"
 import { describe, expect, test } from "bun:test"
-import { Option, Schema } from "effect"
+import { Effect, Option, Schema } from "effect"
 import path from "node:path"
 
-import { surface } from "@/cli/registry"
+import { commandGroups, createRoot } from "@/cli/registry"
 import { buildTrackerBlock, trackerMarkers } from "@/docs/blocks"
 import { Viewer } from "@/linear/decode/viewer"
 
@@ -14,7 +14,8 @@ const viewer = Option.getOrThrow(Schema.decodeOption(Viewer)(defaultViewer))
 const seed: MemorySeed = { viewer, teams: [], labels: [] }
 
 const trackerFile = path.join(process.cwd(), "docs", "agents", "issue-tracker.md")
-const commandBlock = buildTrackerBlock(surface())
+const rootSurface = (await Effect.runPromise(createRoot(commandGroups))).surface
+const commandBlock = buildTrackerBlock(rootSurface)
 
 const withBlock = (body: string): string =>
   ["Load the `rata` skill before the first tracker command.", "", body].join("\n")

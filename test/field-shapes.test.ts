@@ -1,6 +1,7 @@
 import type { Handler } from "@test/fake-linear/model"
 
 import { cliLayer, lastJson } from "@test/cli-harness"
+import { commandRoot } from "@test/cli-root"
 import { makeFakeLinear } from "@test/fake-linear"
 import { describe, expect, test } from "bun:test"
 import { Effect, Result } from "effect"
@@ -24,7 +25,8 @@ const team = {
 const repositories = [{ key: process.cwd(), team: "RAT" }]
 
 const runTeam = (handler: Handler, args: readonly string[], lines: string[]) =>
-  runCli("test", teamCommand).pipe(
+  commandRoot(teamCommand).pipe(
+    Effect.flatMap((root) => runCli("test", root)),
     Effect.provide(cliLayer(handler, args, lines, repositories)),
     Effect.runPromise,
   )

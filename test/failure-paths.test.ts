@@ -72,6 +72,16 @@ describe("failure paths", () => {
     expect(errorCode(result.output)).toBe("internal")
   })
 
+  test("reports a database failure during gateway auth as internal", async () => {
+    const result = await run(["admin", "team", "list", "--format", "json"], {
+      HOME: "/proc",
+      XDG_DATA_HOME: "/proc/data",
+    })
+
+    expect(result.exitCode).toBe(1)
+    expect(errorCode(result.output)).toBe("internal")
+  })
+
   test("reports a database-open failure as internal for a summary read", async () => {
     const result = await run(["issue", "RAT-1", "--summary", "--format", "json"], {
       HOME: "/proc",

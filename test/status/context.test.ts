@@ -1,3 +1,4 @@
+import { commandRoot } from "@test/cli-root"
 import { makeFakeLinear } from "@test/fake-linear"
 import { defaultViewer } from "@test/fake-linear/model"
 import { lastJson, now, profiles, runStatus, statusLayer, team } from "@test/status/harness"
@@ -30,9 +31,9 @@ describe("status context", () => {
     const fake = makeFakeLinear({ teams: [team], labels: [] })
     const lines: string[] = []
     const requests = await Effect.gen(function* runTwice() {
-      yield* runCli("test", statusCommand)
+      yield* commandRoot(statusCommand).pipe(Effect.flatMap((root) => runCli("test", root)))
       const afterFirst = fake.requests.length
-      yield* runCli("test", statusCommand)
+      yield* commandRoot(statusCommand).pipe(Effect.flatMap((root) => runCli("test", root)))
       return { afterFirst, afterSecond: fake.requests.length }
     }).pipe(
       Effect.provide(

@@ -1,11 +1,12 @@
 import type { HttpClientRequest } from "effect/http"
 
 import { describe, expect, test } from "bun:test"
-import { Clock, ConfigProvider, Effect, Fiber, Layer, Redacted } from "effect"
+import { Clock, ConfigProvider, Effect, Fiber, Layer, Option, Redacted } from "effect"
 import { HttpClient, HttpClientError, HttpClientResponse } from "effect/http"
 import { TestClock } from "effect/testing"
 
 import { LinearClient } from "@/api/client"
+import { Auth } from "@/config/auth"
 import { userId } from "@/domain/id"
 import { LinearGateway } from "@/linear/gateway"
 
@@ -19,9 +20,28 @@ const jsonResponse = (
     headers: { "content-type": "application/json", ...headers },
   })
 
+const authLayer = Layer.succeed(
+  Auth,
+  Auth.of({
+    resolve: Effect.succeedNone,
+    require: Effect.succeed({
+      key: Redacted.make("test-key"),
+      source: "env",
+      keySource: "env",
+      profile: Option.none(),
+    }),
+    envKey: Effect.succeedSome(Redacted.make("test-key")),
+    login: () => Effect.void,
+    logout: () => Effect.die("unused"),
+    profiles: Effect.succeed([]),
+    storePath: Effect.succeed("/home/test/.config/rata/auth.json"),
+    use: () => Effect.void,
+  }),
+)
+
 const httpClientLayer = (http: HttpClient.HttpClient) => {
-  const gateway = LinearGateway.layer(() => Effect.succeed(Redacted.make("test-key"))).pipe(
-    Layer.provide(Layer.succeed(HttpClient.HttpClient, http)),
+  const gateway = LinearGateway.layer.pipe(
+    Layer.provide(Layer.mergeAll(authLayer, Layer.succeed(HttpClient.HttpClient, http))),
   )
   const client = LinearClient.layer.pipe(Layer.provide(gateway))
   return Layer.merge(gateway, client)

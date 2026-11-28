@@ -2,7 +2,6 @@ import { DateTime, Effect, Option } from "effect"
 import { Flag } from "effect/cli"
 import { EOL } from "node:os"
 
-import type { Surface } from "@/cli/surface"
 import type { KeySource, ResolvedAuth } from "@/config/auth"
 import type { DefaultsDocument } from "@/config/defaults"
 import type { RepoConfig } from "@/config/repo/model"
@@ -13,6 +12,7 @@ import type { TeamLabel, TeamMember, TeamPriority, TeamState } from "@/linear/de
 import { warningLine } from "@/cli/output"
 import { defineCommand, selectOutput } from "@/cli/spec"
 import { statusFullShape, statusShape } from "@/cli/status/shape"
+import { CommandSurface } from "@/cli/surface"
 import { Auth } from "@/config/auth"
 import { defaultsDocument, formatDefaults } from "@/config/defaults"
 import { currentDirectory, RepoConfigService } from "@/config/repo"
@@ -217,62 +217,62 @@ const statusText = (document: StatusDocument, storedTeam: string | undefined): s
         ]),
   ].join(EOL)
 
-const statusSpec = (surface: () => Surface) =>
-  defineCommand("status", {
-    summary: "Show the repository, workspace, team context and tracker document health",
-    examples: [
-      {
-        command: "rata status",
-        description: "Show the cached context in one call",
-      },
-      {
-        command: "rata status --format json",
-        description: "Print the context for an agent",
-      },
-      {
-        command: "rata status --refresh",
-        description: "Read the team context from Linear and update the cache",
-      },
-      {
-        command: "rata status --full",
-        description: "Add the team timezone, members and priorities",
-      },
-    ],
-    input: { refresh: refreshFlag, full: fullFlag },
-    selectable: true,
-    outputFor: (input) => selectOutput(input.full ? statusFullShape : statusShape),
-    run: (input, control) =>
-      Effect.gen(function* status() {
-        const auth = yield* Auth
-        const repoConfig = yield* RepoConfigService
-        const identity = yield* RepositoryIdentity
-        const teamContext = yield* TeamContext
+const statusSpec = defineCommand("status", {
+  summary: "Show the repository, workspace, team context and tracker document health",
+  examples: [
+    {
+      command: "rata status",
+      description: "Show the cached context in one call",
+    },
+    {
+      command: "rata status --format json",
+      description: "Print the context for an agent",
+    },
+    {
+      command: "rata status --refresh",
+      description: "Read the team context from Linear and update the cache",
+    },
+    {
+      command: "rata status --full",
+      description: "Add the team timezone, members and priorities",
+    },
+  ],
+  input: { refresh: refreshFlag, full: fullFlag },
+  selectable: true,
+  outputFor: (input) => selectOutput(input.full ? statusFullShape : statusShape),
+  run: (input, control) =>
+    Effect.gen(function* status() {
+      const auth = yield* Auth
+      const repoConfig = yield* RepoConfigService
+      const identity = yield* RepositoryIdentity
+      const teamContext = yield* TeamContext
+      const surface = yield* CommandSurface
 
-        const directory = yield* currentDirectory
-        const location = yield* identity.locate(directory)
-        const resolved = yield* auth.require
-        const context = yield* teamContext.resolve({ refresh: input.refresh })
-        const repo = Option.getOrUndefined(yield* repoConfig.read(directory))
-        const docs = yield* readContextDocs(location.root, (content, file) =>
-          trackerCommandWarning(content, surface(), file),
-        )
-        const document = statusDocument({
-          root: location.root,
-          repo,
-          resolved,
-          context,
-          docs,
-          full: input.full,
-        })
-        if (control.format === "text" && document.warning !== null) {
-          yield* warningLine(document.warning)
-        }
-        return {
-          kind: "resource",
-          value: document,
-          text: [statusText(document, repo?.team ?? repo?.teamId)],
-        }
-      }),
-  })
+      const directory = yield* currentDirectory
+      const location = yield* identity.locate(directory)
+      const resolved = yield* auth.require
+      const context = yield* teamContext.resolve({ refresh: input.refresh })
+      const repo = Option.getOrUndefined(yield* repoConfig.read(directory))
+      const docs = yield* readContextDocs(location.root, (content, file) =>
+        trackerCommandWarning(content, surface, file),
+      )
+      const document = statusDocument({
+        root: location.root,
+        repo,
+        resolved,
+        context,
+        docs,
+        full: input.full,
+      })
+      if (control.format === "text" && document.warning !== null) {
+        yield* warningLine(document.warning)
+      }
+      return {
+        kind: "resource",
+        value: document,
+        text: [statusText(document, repo?.team ?? repo?.teamId)],
+      }
+    }),
+})
 
 export { statusSpec }

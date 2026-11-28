@@ -4,6 +4,7 @@ import type { Command as CliCommand } from "effect/cli"
 import { Effect } from "effect"
 
 import type { FieldPath, FieldShape } from "@/cli/field/shape"
+import type { Surface } from "@/cli/surface"
 import type { CodedError, TrackerError } from "@/domain/error"
 import type { PageInfo } from "@/linear/decode/page"
 
@@ -18,6 +19,17 @@ type CommandOutputBase = {
 
 type CliExit = {
   readonly code: number
+}
+
+type Root<
+  Name extends string = string,
+  Input = unknown,
+  ContextInput = unknown,
+  E = never,
+  R = never,
+> = {
+  readonly command: CliCommand.Command<Name, Input, ContextInput, E, R>
+  readonly surface: Surface
 }
 
 type CommandOutput =
@@ -146,6 +158,7 @@ export {
   type OutputSpec,
   type OutputSpecs,
   resourceOutput,
+  type Root,
   type RunnerControlInput,
   selectOutput,
   textOutput,

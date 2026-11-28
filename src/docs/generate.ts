@@ -1,7 +1,7 @@
 import { BunRuntime, BunServices } from "@effect/platform-bun"
 import { Console, Effect, FileSystem, Stdio } from "effect"
 
-import { surface } from "@/cli/registry"
+import { commandGroups, createRoot } from "@/cli/registry"
 import {
   blockContent,
   buildReferenceBlock,
@@ -16,7 +16,8 @@ const program = Effect.gen(function* generateDocs() {
   const stdio = yield* Stdio.Stdio
   const args = yield* stdio.args
   const check = args.includes("--check")
-  const commandSurface = surface()
+  const root = yield* createRoot(commandGroups)
+  const commandSurface = root.surface
   const documents = [
     {
       file: "skills/rata/reference.md",
