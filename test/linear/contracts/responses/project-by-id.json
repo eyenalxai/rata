@@ -1,0 +1,17 @@
+{
+  "data": {
+    "projects": {
+      "nodes": [
+        {
+          "id": "6f8a1d9c-0b7e-4f2a-9d3c-1e5b7a9c0d21",
+          "name": "Agent workflow",
+          "progress": 0.35,
+          "status": {
+            "name": "In Progress"
+          },
+          "trashed": false
+        }
+      ]
+    }
+  }
+}

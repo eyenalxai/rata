@@ -1,0 +1,22 @@
+{
+  "data": {
+    "issueLabels": {
+      "nodes": [
+        {
+          "id": "7b8c9d0e-1f2a-4b3c-9d4e-5f6a7b8c9d0e",
+          "name": "ready-for-agent",
+          "color": "#5E6AD2"
+        },
+        {
+          "id": "8c9d0e1f-2a3b-4c4d-8e5f-6a7b8c9d0e1f",
+          "name": "bug",
+          "color": "#EB5757"
+        }
+      ],
+      "pageInfo": {
+        "hasNextPage": false,
+        "endCursor": null
+      }
+    }
+  }
+}
