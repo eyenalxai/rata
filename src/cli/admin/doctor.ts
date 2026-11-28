@@ -16,10 +16,10 @@ const writeFlag = Flag.Boolean("write").pipe(
   Flag.withDefault(false),
 )
 
-const readError = (file: string) => (cause: unknown) =>
+const accessError = (file: string) => (cause: unknown) =>
   new TrackerError({
     code: "internal",
-    message: `Could not read ${file}.`,
+    message: `Could not access ${file}.`,
     hint: null,
     cause,
   })
@@ -71,7 +71,7 @@ const makeDoctorSpec = (surface: () => Surface) =>
         const directory = yield* currentDirectory
         const location = yield* identity.locate(directory)
         const file = path.join(location.root, "docs", "agents", "issue-tracker.md")
-        const exists = yield* fs.exists(file)
+        const exists = yield* fs.exists(file).pipe(Effect.mapError(accessError(file)))
         if (!exists) {
           return yield* new TrackerError({
             code: "not_found",
@@ -79,7 +79,7 @@ const makeDoctorSpec = (surface: () => Surface) =>
             hint: "Create docs/agents/issue-tracker.md first.",
           })
         }
-        let content = yield* fs.readFileString(file).pipe(Effect.mapError(readError(file)))
+        let content = yield* fs.readFileString(file).pipe(Effect.mapError(accessError(file)))
         let written = false
         if (input.write) {
           const repaired = replaceGeneratedBlock(

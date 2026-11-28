@@ -276,6 +276,7 @@ describe("editSections", () => {
 
     expect(error).toBeInstanceOf(SectionBatchError)
     expect(error).toMatchObject({
+      code: "ambiguous",
       reason: "overlap",
       heading: "Child",
       message: 'The edits to "Parent" and "Child" overlap.',
@@ -289,6 +290,7 @@ describe("editSections", () => {
 
     expect(error).toBeInstanceOf(SectionBatchError)
     expect(error).toMatchObject({
+      code: "not_found",
       reason: "missing",
       heading: "C",
       available: ["A", "B"],
@@ -303,7 +305,7 @@ describe("editSections", () => {
       ]),
     )
 
-    expect(error).toMatchObject({ reason: "duplicate", heading: "A" })
+    expect(error).toMatchObject({ code: "ambiguous", reason: "duplicate", heading: "A" })
   })
 
   test("fails on a duplicate heading in the body", () => {
@@ -311,7 +313,7 @@ describe("editSections", () => {
       editSections("## A\n\nx\n\n## A\n\ny\n", [{ heading: "A", mode: "replace", content: "z" }]),
     )
 
-    expect(error).toMatchObject({ reason: "duplicate", heading: "A" })
+    expect(error).toMatchObject({ code: "ambiguous", reason: "duplicate", heading: "A" })
   })
 
   test("fails on an empty heading", () => {
@@ -319,6 +321,6 @@ describe("editSections", () => {
       editSections("## A\n\nx\n", [{ heading: "  ", mode: "replace", content: "z" }]),
     )
 
-    expect(error).toMatchObject({ reason: "empty" })
+    expect(error).toMatchObject({ code: "validation", reason: "empty" })
   })
 })
