@@ -60,12 +60,7 @@ type RunnerControlInput = {
   readonly ifUnchanged?: Option.Option<string> | undefined
 }
 
-type CommandSpec<
-  Name extends string,
-  Config extends CliCommand.Command.Config,
-  R,
-  E extends CodedError = TrackerError,
-> = {
+type CommandSpec<Name extends string, Config extends CliCommand.Command.Config, R> = {
   readonly name: Name
   readonly summary: string
   readonly examples?: readonly CliCommand.Command.Example[] | undefined
@@ -79,7 +74,7 @@ type CommandSpec<
   readonly run: (
     input: CliCommand.Command.Config.Infer<Config>,
     control: CommandControl,
-  ) => Effect.Effect<CommandOutput, E, R>
+  ) => Effect.Effect<CommandOutput, TrackerError, R>
 }
 
 const selectOutput = (shape: FieldShape, at: readonly string[] = []): OutputSpec => ({

@@ -217,6 +217,8 @@ they explore the codebase. Use these terms; do not drift to synonyms.
   `{ <plural>, pageInfo }`. Many refs are `{ items, pageInfo }`. A context
   document, such as `status`, keeps its named sections. `--select` starts at the
   resource for a read, at each row for a list, and at each item for many refs.
+- **CodedError**: a tagged error that carries its **error code**, so the CLI
+  never re-derives the code from a tag or a message.
 - **Error code**: the class of a failure, carried by the `code` field of the JSON
   error object: `usage`, `validation`, `not_linked`, `not_found`, `ambiguous`,
   `auth`, `forbidden`, `conflict`, `rate_limited`, `network` or `internal`.

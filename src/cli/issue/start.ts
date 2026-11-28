@@ -1,7 +1,7 @@
 import { Effect, Option } from "effect"
 import { Argument, Flag } from "effect/cli"
 
-import { toTrackerError } from "@/cli/error-report"
+import { classifyApplyError } from "@/cli/error-report"
 import { resolveIssueContext } from "@/cli/issue/context"
 import { issueWriteShape, postWriteRead, writeOutput } from "@/cli/issue/write-output"
 import { dryRunFlag } from "@/cli/output"
@@ -51,7 +51,7 @@ const startSpec = defineCommand("start", {
       })
       const result = control.dryRun
         ? dryRunPlan(plan)
-        : yield* applyPlan(plan, { classifyError: toTrackerError })
+        : yield* applyPlan(plan, { classifyError: classifyApplyError })
       const outcome = yield* postWriteRead(input.ref, result)
       return writeOutput(outcome)
     }),

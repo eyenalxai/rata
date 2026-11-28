@@ -115,12 +115,18 @@ describe("the exit code map", () => {
     }
   })
 
-  test("keeps a TrackerError unchanged", () => {
-    const passthrough = new TrackerError({ code: "internal", message: "kept", hint: null })
-    expect(toTrackerError(passthrough)).toBe(passthrough)
-  })
+  test("keeps the report fields of a TrackerError and of a coded error", () => {
+    const passthrough = new TrackerError({
+      code: "internal",
+      message: "kept",
+      hint: "The kept hint.",
+      details: { kept: true },
+    })
+    const identity = toTrackerError(passthrough)
+    expect(identity).toBe(passthrough)
+    expect(identity.hint).toBe("The kept hint.")
+    expect(identity.details).toEqual({ kept: true })
 
-  test("keeps the hint and the details of a coded error", () => {
     const classified = toTrackerError(
       new FieldSelectionError({
         message: "Unknown field.",
@@ -215,7 +221,11 @@ describe("the process exit code", () => {
 
     expect(exit.code).toBe(4)
     expect(JSON.parse(lines.at(-1) ?? "")).toMatchObject({
-      error: { code: "conflict", message: "Duplicate team key: RAT" },
+      error: {
+        code: "conflict",
+        message: "Duplicate team key: RAT",
+        hint: "Use the existing object, or choose another name.",
+      },
     })
   })
 

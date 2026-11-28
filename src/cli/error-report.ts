@@ -1,6 +1,8 @@
 import { Predicate, Schema } from "effect"
 
 import type { CodedError, ErrorCode } from "@/domain/error"
+import type { ApplyPlanError } from "@/tracker/plan"
+import type { PublishPlanError } from "@/tracker/publish/model"
 
 import { CodedError as CodedErrorSchema, TrackerError } from "@/domain/error"
 
@@ -29,30 +31,6 @@ const numberArrayField = (error: unknown, key: string): readonly number[] | null
   const value = fieldOf(error, key)
   return Array.isArray(value) && value.every((item) => Predicate.isNumber(item)) ? value : null
 }
-
-const tagHints: Readonly<Record<string, string>> = {
-  AssigneeInputError:
-    "Use `me` or a user UUID. Run `rata admin team show --format json` to see the members.",
-  AssigneeNotFoundError: "Run `rata admin team show --format json` to see the members.",
-  AuthStoreError: authHint,
-  ContextCacheError: debugHint,
-  DatabaseError: debugHint,
-  IssueRefNotFoundError: "Check the reference and retry.",
-  IssueWriteError: debugHint,
-  LabelCreateError: "Check the label name, or pass `--if-not-exists`.",
-  LabelUpdateError: "Check the label name, or pass `--if-not-exists`.",
-  LinearInternalError: debugHint,
-  LinearNetworkError: "Check the connection and retry.",
-  LinearRateLimitError: "Retry later.",
-  PromptRequiredError: "Pass --yes to skip the prompt.",
-  RepoConfigError: debugHint,
-  SectionAmbiguousError: "Rename one heading, or quote a heading that appears once.",
-  TeamNotFoundError:
-    "A team key and an issue identifier prefix can differ after a rename. Run `rata admin team list` to see the team keys, then run `rata admin link --team <key>` to repair the link.",
-}
-
-const hintOfTag = (tag: string): string | null =>
-  Object.hasOwn(tagHints, tag) ? (tagHints[tag] ?? null) : null
 
 const availableHeadingsHint = (error: unknown): string => {
   const headings = stringArrayField(error, "available") ?? []
@@ -105,41 +83,52 @@ const linearAuthHint = (error: CodedError): string =>
 
 const linearGraphQLHint = (error: CodedError): string =>
   error.code === "conflict"
-    ? "Use the existing object, or pass `--if-not-exists`."
+    ? "Use the existing object, or choose another name."
     : error.code === "not_found"
       ? "Check the reference and retry."
       : debugHint
 
+type HintBuilder = (error: CodedError) => string | null
+
+const staticHint =
+  (value: string): HintBuilder =>
+  () =>
+    value
+
+const hintBuilders: Readonly<Record<string, HintBuilder>> = {
+  AssigneeInputError: staticHint(
+    "Use `me` or a user UUID. Run `rata admin team show --format json` to see the members.",
+  ),
+  AssigneeNotFoundError: staticHint("Run `rata admin team show --format json` to see the members."),
+  AuthStoreError: staticHint(authHint),
+  ConflictError: conflictHint,
+  ContextCacheError: staticHint(debugHint),
+  DatabaseError: staticHint(debugHint),
+  FieldSelectionError: (error) => stringField(error, "hint"),
+  FilterNameNotFoundError: filterNameHint,
+  IssueRefNotFoundError: staticHint("Check the reference and retry."),
+  IssueWriteError: staticHint(debugHint),
+  LabelCreateError: staticHint("Check the label name, or pass `--if-not-exists`."),
+  LabelExistsError: labelExistsHint,
+  LabelUpdateError: staticHint("Check the label name, or pass `--if-not-exists`."),
+  LinearAuthError: linearAuthHint,
+  LinearGraphQLError: linearGraphQLHint,
+  LinearInternalError: staticHint(debugHint),
+  LinearNetworkError: staticHint("Check the connection and retry."),
+  LinearRateLimitError: staticHint("Retry later."),
+  PromptRequiredError: staticHint("Pass --yes to skip the prompt."),
+  RepoConfigError: staticHint(debugHint),
+  SectionAmbiguousError: staticHint("Rename one heading, or quote a heading that appears once."),
+  SectionBatchError: sectionBatchHint,
+  SectionNotFoundError: availableHeadingsHint,
+  TeamNotFoundError: staticHint(
+    "A team key and an issue identifier prefix can differ after a rename. Run `rata admin team list` to see the team keys, then run `rata admin link --team <key>` to repair the link.",
+  ),
+}
+
 const hintOf = (error: CodedError): string | null => {
-  switch (error._tag) {
-    case "ConflictError": {
-      return conflictHint(error)
-    }
-    case "FieldSelectionError": {
-      return stringField(error, "hint")
-    }
-    case "FilterNameNotFoundError": {
-      return filterNameHint(error)
-    }
-    case "LabelExistsError": {
-      return labelExistsHint(error)
-    }
-    case "LinearAuthError": {
-      return linearAuthHint(error)
-    }
-    case "LinearGraphQLError": {
-      return linearGraphQLHint(error)
-    }
-    case "SectionBatchError": {
-      return sectionBatchHint(error)
-    }
-    case "SectionNotFoundError": {
-      return availableHeadingsHint(error)
-    }
-    default: {
-      return hintOfTag(error._tag)
-    }
-  }
+  const build = Object.hasOwn(hintBuilders, error._tag) ? hintBuilders[error._tag] : undefined
+  return build === undefined ? null : build(error)
 }
 
 const detailsOf = (error: CodedError): Readonly<Record<string, unknown>> | undefined => {
@@ -190,6 +179,16 @@ const toTrackerError = (error: unknown): TrackerError => {
   return untrustedReport(error)
 }
 
+const classifyApplyError = (error: ApplyPlanError): TrackerError => {
+  const coded: CodedError = error
+  return toTrackerError(coded)
+}
+
+const classifyPublishError = (error: PublishPlanError): TrackerError => {
+  const coded: CodedError = error
+  return toTrackerError(coded)
+}
+
 const exitCodes: Record<ErrorCode, number> = {
   usage: 2,
   validation: 2,
@@ -206,4 +205,4 @@ const exitCodes: Record<ErrorCode, number> = {
 
 const exitCodeOf = (code: ErrorCode): number => exitCodes[code]
 
-export { exitCodeOf, toTrackerError }
+export { classifyApplyError, classifyPublishError, exitCodeOf, toTrackerError }

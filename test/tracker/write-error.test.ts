@@ -6,7 +6,7 @@ import { defaultEnv } from "@test/fake-linear/model"
 import { describe, expect, test } from "bun:test"
 import { Effect } from "effect"
 
-import { toTrackerError } from "@/cli/error-report"
+import { classifyApplyError, classifyPublishError } from "@/cli/error-report"
 import { ContextResolver } from "@/context/resolve"
 import { TrackerError } from "@/domain/error"
 import { IssueApply } from "@/tracker/apply"
@@ -41,7 +41,7 @@ describe("the write plan error channel", () => {
           title: "Changed title",
           comment: { body: "Cannot post.", dedupeKey: "fail-1" },
         })
-        return yield* applyPlan(plan, { classifyError: toTrackerError })
+        return yield* applyPlan(plan, { classifyError: classifyApplyError })
       }),
     )
 
@@ -66,7 +66,7 @@ describe("the write plan error channel", () => {
             { key: "client", kind: "ticket", title: "The client", blockedBy: ["spec"] },
           ],
         })
-        return yield* publish.execute(plan, toTrackerError)
+        return yield* publish.execute(plan, classifyPublishError)
       }),
     )
 
