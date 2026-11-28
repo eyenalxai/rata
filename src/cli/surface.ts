@@ -96,6 +96,11 @@ const shapeOf = (param: Param.Any): Effect.Effect<ParamShape, SurfaceError> => {
   )
 }
 
+const choicesError = (name: string): SurfaceError =>
+  new SurfaceError({
+    message: `The command surface cannot read the choices for --${name}.`,
+  })
+
 const choiceKeysOf = (
   single: Param.Single<Param.ParamKind, unknown>,
 ): Effect.Effect<readonly string[], SurfaceError> => {
@@ -104,20 +109,10 @@ const choiceKeysOf = (
     return Effect.succeed([])
   }
   if (!Array.isArray(primitive.choiceKeys)) {
-    return Effect.fail(
-      new SurfaceError({
-        message: `The command surface cannot read the choices for --${single.name}.`,
-      }),
-    )
+    return Effect.fail(choicesError(single.name))
   }
   const choices = primitive.choiceKeys.filter((key): key is string => typeof key === "string")
-  return choices.length === 0
-    ? Effect.fail(
-        new SurfaceError({
-          message: `The command surface cannot read the choices for --${single.name}.`,
-        }),
-      )
-    : Effect.succeed(choices)
+  return choices.length === 0 ? Effect.fail(choicesError(single.name)) : Effect.succeed(choices)
 }
 
 const paramDocOf = (

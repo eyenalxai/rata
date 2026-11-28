@@ -1,10 +1,10 @@
+import { rootSurface } from "@test/cli-root"
 import { makeFakeLinear } from "@test/fake-linear"
 import { docsDirectory, lastJson, profiles, runStatus, team } from "@test/status/harness"
 import { describe, expect, test } from "bun:test"
-import { Effect, Option, Schema } from "effect"
+import { Option, Schema } from "effect"
 import path from "node:path"
 
-import { commandGroups, createRoot } from "@/cli/registry"
 import { buildTrackerBlock, trackerMarkers } from "@/docs/blocks"
 
 const triageDocument = [
@@ -21,16 +21,16 @@ const triageDocument = [
   "| `wontfix` | `wontfix` | Will not be addressed |",
 ].join("\n")
 
-const rootSurface = (await Effect.runPromise(createRoot(commandGroups))).surface
-const commandBlock = buildTrackerBlock(rootSurface)
+const commandBlock = async (): Promise<string> => buildTrackerBlock(await rootSurface())
 
-const trackerDocument = [
-  "Load the `rata` skill before the first tracker command.",
-  "",
-  trackerMarkers.begin,
-  commandBlock,
-  trackerMarkers.end,
-].join("\n")
+const trackerDocument = async (): Promise<string> =>
+  [
+    "Load the `rata` skill before the first tracker command.",
+    "",
+    trackerMarkers.begin,
+    await commandBlock(),
+    trackerMarkers.end,
+  ].join("\n")
 
 describe("status documents", () => {
   test("reports an unhealthy triage document without a canonical label header", async () => {
@@ -44,7 +44,7 @@ describe("status documents", () => {
         { key: process.cwd(), team: "RAT", teamId: "00000000-0000-0000-0000-000000000001" },
       ],
       files: new Map([
-        [tracker, trackerDocument],
+        [tracker, await trackerDocument()],
         [triage, "# Triage labels\n\nNo table."],
       ]),
     })
@@ -82,7 +82,7 @@ describe("status documents", () => {
       profiles,
       repositories: [{ key: process.cwd(), teamId: "00000000-0000-0000-0000-000000000001" }],
       files: new Map([
-        [tracker, trackerDocument],
+        [tracker, await trackerDocument()],
         [triage, triageDocument],
       ]),
     })
@@ -130,7 +130,7 @@ describe("status documents", () => {
       profiles,
       repositories: [{ key: process.cwd(), teamId: "00000000-0000-0000-0000-000000000001" }],
       files: new Map([
-        [tracker, trackerDocument],
+        [tracker, await trackerDocument()],
         [triage, reordered],
       ]),
     })
@@ -162,7 +162,7 @@ describe("status documents", () => {
       profiles,
       repositories: [{ key: process.cwd(), teamId: "00000000-0000-0000-0000-000000000001" }],
       files: new Map([
-        [tracker, trackerDocument],
+        [tracker, await trackerDocument()],
         [
           triage,
           ["| Canonical label | Label in our tracker |", "| --- | --- |", "| `bug` | `bug` |"].join(
@@ -195,7 +195,7 @@ describe("status documents", () => {
     const fake = makeFakeLinear({ teams: [team], labels: [] })
     const lines: string[] = []
     const document = path.join(docsDirectory, "issue-tracker.md")
-    const withoutSkill = [trackerMarkers.begin, commandBlock, trackerMarkers.end].join("\n")
+    const withoutSkill = [trackerMarkers.begin, await commandBlock(), trackerMarkers.end].join("\n")
     const exit = await runStatus(fake.handler, ["--format", "json"], lines, {
       profiles,
       repositories: [
@@ -218,7 +218,7 @@ describe("status documents", () => {
       "Load the `rata` skill before the first tracker command.",
       "",
       trackerMarkers.begin,
-      commandBlock,
+      await commandBlock(),
       trackerMarkers.end,
       "",
       "Run `rata team list` to see the teams.",

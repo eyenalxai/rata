@@ -3,7 +3,7 @@ import type { Command as CliCommand } from "effect/cli"
 import { Effect } from "effect"
 
 import type { Root } from "@/cli/spec"
-import type { SurfaceError } from "@/cli/surface"
+import type { Surface, SurfaceError } from "@/cli/surface"
 
 import { commandGroups, createRoot } from "@/cli/registry"
 
@@ -13,4 +13,7 @@ const commandRoot = <Name extends string, Input, ContextInput, E, R>(
 ): Effect.Effect<Root<Name, Input, ContextInput, E, R>, SurfaceError> =>
   Effect.map(createRoot(commands), ({ surface }) => ({ command, surface }))
 
-export { commandRoot }
+const rootSurface = (): Promise<Surface> =>
+  Effect.runPromise(Effect.map(createRoot(commandGroups), ({ surface }) => surface))
+
+export { commandRoot, rootSurface }

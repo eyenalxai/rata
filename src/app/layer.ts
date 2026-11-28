@@ -4,7 +4,7 @@ import type { ChildProcessSpawner } from "effect/process"
 
 import { Layer } from "effect"
 
-import type { Database, DatabaseError } from "@/db/database"
+import type { Database } from "@/db/database"
 
 import { LinearClient } from "@/api/client"
 import { LabelService } from "@/api/label"
@@ -38,7 +38,7 @@ type DatabaseServices = FileSystem.FileSystem | Path.Path
 type AppAdapters = {
   readonly platform: Layer.Layer<PlatformServices>
   readonly http: Layer.Layer<HttpClient.HttpClient>
-  readonly database: Layer.Layer<Database, DatabaseError, DatabaseServices>
+  readonly database: Layer.Layer<Database, never, DatabaseServices>
   readonly config: Layer.Layer<never>
   readonly gateway?: Layer.Layer<LinearGateway> | undefined
   readonly client?: Layer.Layer<LinearClient, never, Auth | HttpClient.HttpClient> | undefined

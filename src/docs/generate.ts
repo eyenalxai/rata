@@ -1,6 +1,8 @@
 import { BunRuntime, BunServices } from "@effect/platform-bun"
 import { Console, Effect, FileSystem, Stdio } from "effect"
 
+import { toTrackerError } from "@/cli/error-report"
+import { reportTrackerError } from "@/cli/output"
 import { commandGroups, createRoot } from "@/cli/registry"
 import {
   blockContent,
@@ -62,7 +64,11 @@ const program = Effect.gen(function* generateDocs() {
     }
   }
   return stale
-})
+}).pipe(
+  Effect.catchTag("SurfaceError", (error) =>
+    reportTrackerError(toTrackerError(error), false).pipe(Effect.as(true)),
+  ),
+)
 
 BunRuntime.runMain(
   program.pipe(
