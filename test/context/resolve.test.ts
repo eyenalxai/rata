@@ -8,6 +8,8 @@ import { defaultPriorities, defaultViewer } from "@test/fake-linear/model"
 import { describe, expect, test } from "bun:test"
 import { Clock, Effect, Option, Schema } from "effect"
 
+import type { TeamLabel, TeamState } from "@/linear/decode/team"
+
 import { hashApiKey } from "@/context/key-hash"
 import { ContextResolver } from "@/context/resolve"
 import { labelId, teamId, workflowStateId } from "@/domain/id"
@@ -16,19 +18,38 @@ import { Viewer } from "@/linear/decode/viewer"
 
 const viewer = Option.getOrThrow(Schema.decodeOption(Viewer)(defaultViewer))
 
+const todoState: TeamState = {
+  id: workflowStateId("s-todo"),
+  name: "Todo",
+  type: "unstarted",
+  position: 1,
+}
+const doneState: TeamState = {
+  id: workflowStateId("s-done"),
+  name: "Done",
+  type: "completed",
+  position: 2,
+}
+const agentLabel: TeamLabel = {
+  id: labelId("l1"),
+  name: "ready-for-agent",
+  color: "#111111",
+  scope: "team",
+}
+const bugLabel: TeamLabel = {
+  id: labelId("l2"),
+  name: "bug",
+  color: "#EB5757",
+  scope: "workspace",
+}
+
 const team: MemoryTeam = {
   id: teamId("00000000-0000-0000-0000-000000000001"),
   key: "RAT",
   name: "Rata",
   timezone: "America/Los_Angeles",
-  states: [
-    { id: workflowStateId("s-todo"), name: "Todo", type: "unstarted", position: 1 },
-    { id: workflowStateId("s-done"), name: "Done", type: "completed", position: 2 },
-  ],
-  labels: [
-    { id: labelId("l1"), name: "ready-for-agent", color: "#111111", scope: "team" },
-    { id: labelId("l2"), name: "bug", color: "#EB5757", scope: "workspace" },
-  ],
+  states: [todoState, doneState],
+  labels: [agentLabel, bugLabel],
   members: [
     {
       id: viewer.id,
@@ -86,6 +107,32 @@ const runContext = <A, E>(
     },
     effect,
   )
+
+const cachedTeam = (options: {
+  readonly key?: string
+  readonly states?: readonly TeamState[]
+  readonly labels?: readonly TeamLabel[]
+}): TeamDetail =>
+  Option.getOrThrow(
+    Schema.decodeOption(TeamDetail)({
+      id: team.id,
+      key: options.key ?? team.key,
+      name: team.name,
+      timezone: team.timezone,
+      states: options.states ?? [],
+      labels: options.labels ?? [],
+      members: [],
+      priorities: [...defaultPriorities],
+    }),
+  )
+
+const warmCache = (detail: TeamDetail, fetchedAt: number): CacheSeed => {
+  const keyHash = hashApiKey("test-key")
+  return {
+    teams: [{ profile: "env", teamId: team.id, keyHash, detail, fetchedAt }],
+    viewers: [{ profile: "env", keyHash, viewer, fetchedAt }],
+  }
+}
 
 describe("ResolvedContext", () => {
   test("resolves the root, profile, viewer, team, states, labels and defaults", async () => {
@@ -239,5 +286,82 @@ describe("ResolvedContext", () => {
     expect(String(context.team?.identity.id)).toBe("00000000-0000-0000-0000-000000000001")
     expect(counting.counts.viewer()).toBe(0)
     expect(counting.counts.details()).toBe(0)
+  })
+
+  test("refreshes once for two unknown names in one command", async () => {
+    const counting = countingGateway(seed)
+    const fetchedAt = await Effect.runPromise(Clock.currentTimeMillis)
+    const cache = warmCache(cachedTeam({ states: [todoState], labels: [agentLabel] }), fetchedAt)
+    const result = await runContext(
+      counting,
+      Effect.gen(function* resolveUnknownNames() {
+        const resolver = yield* ContextResolver
+        const context = yield* resolver.resolve({})
+        counting.counts.reset()
+        const states = yield* resolver.resolveNames(context, { states: ["Done"] })
+        const labels = yield* resolver.resolveNames(context, { labels: ["bug"] })
+        return { label: labels.labels.get("bug"), state: states.states.get("done") }
+      }),
+      { cache },
+    )
+
+    expect(result.state?.name).toBe("Done")
+    expect(result.label?.name).toBe("bug")
+    expect(counting.counts.viewer()).toBe(0)
+    expect(counting.counts.byId()).toBe(1)
+    expect(counting.counts.details()).toBe(1)
+  })
+
+  test("keeps one refresh when two unknown names stay missing", async () => {
+    const counting = countingGateway(seed)
+    const fetchedAt = await Effect.runPromise(Clock.currentTimeMillis)
+    const cache = warmCache(cachedTeam({ states: [todoState], labels: [agentLabel] }), fetchedAt)
+    const result = await runContext(
+      counting,
+      Effect.gen(function* resolveMissingNames() {
+        const resolver = yield* ContextResolver
+        const context = yield* resolver.resolve({})
+        counting.counts.reset()
+        const state = yield* Effect.flip(resolver.resolveNames(context, { states: ["Nope"] }))
+        const label = yield* Effect.flip(resolver.resolveNames(context, { labels: ["nope"] }))
+        return { label, state }
+      }),
+      { cache },
+    )
+
+    expect(result.state._tag).toBe("ContextStateNotFoundError")
+    expect(result.label._tag).toBe("ContextLabelNotFoundError")
+    expect(counting.counts.byId()).toBe(1)
+    expect(counting.counts.details()).toBe(1)
+  })
+
+  test("refreshes by team id when the cached team key is stale", async () => {
+    const counting = countingGateway(seed)
+    const fetchedAt = await Effect.runPromise(Clock.currentTimeMillis)
+    const cache = warmCache(
+      cachedTeam({ key: "OLD", states: [todoState], labels: [agentLabel] }),
+      fetchedAt,
+    )
+    const result = await runContext(
+      counting,
+      Effect.gen(function* resolveRenamedTeam() {
+        const resolver = yield* ContextResolver
+        const context = yield* resolver.resolve({})
+        counting.counts.reset()
+        const names = yield* resolver.resolveNames(context, {
+          states: ["Done"],
+          labels: ["bug"],
+        })
+        return { key: context.team?.identity.key, names }
+      }),
+      { cache },
+    )
+
+    expect(result.key).toBe("OLD")
+    expect(result.names.states.get("done")?.name).toBe("Done")
+    expect(result.names.labels.get("bug")?.name).toBe("bug")
+    expect(counting.counts.byKey()).toBe(0)
+    expect(counting.counts.byId()).toBe(1)
+    expect(counting.counts.details()).toBe(1)
   })
 })

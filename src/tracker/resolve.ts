@@ -1,6 +1,10 @@
 import { Effect } from "effect"
 
-import type { ResolvedContext, ResolvedTeam } from "@/context/model"
+import type {
+  ContextLabelNotFoundError,
+  ContextStateNotFoundError,
+  ResolvedContext,
+} from "@/context/model"
 import type { ContextResolver } from "@/context/resolve"
 import type { ContextResolveError } from "@/context/resolve/model"
 import type { IssueId, TeamId, UserId } from "@/domain/id"
@@ -9,14 +13,7 @@ import type { TeamLabel, TeamState } from "@/linear/decode/team"
 import type { LinearApiError } from "@/linear/errors"
 import type { LinearGatewayShape } from "@/linear/gateway"
 
-import {
-  ContextLabelNotFoundError,
-  ContextStateNotFoundError,
-  findLabelByName,
-  findStateByName,
-  validNameText,
-} from "@/context/model"
-import { requireTeamError } from "@/context/team-error"
+import { requireTeam } from "@/context/team-error"
 import { isUuid, issueId, userId } from "@/domain/id"
 import { parseRefOrFail } from "@/domain/issue-ref"
 import { AssigneeInputError, AssigneeNotFoundError } from "@/tracker/error"
@@ -25,11 +22,6 @@ type ResolvedIssueRef = {
   readonly ref: IssueRef
   readonly id: IssueId
 }
-
-const requireTeam = (context: ResolvedContext): Effect.Effect<ResolvedTeam, ContextResolveError> =>
-  context.team === null
-    ? requireTeamError(context.teamMissing, context.storedTeam)
-    : Effect.succeed(context.team)
 
 const requireTeamId = (context: ResolvedContext): Effect.Effect<TeamId, ContextResolveError> =>
   requireTeam(context).pipe(Effect.map((team) => team.identity.id))
@@ -77,90 +69,47 @@ const resolveAssigneeId = (
   )
 }
 
-const refreshContext = (
-  resolver: ContextResolver["Service"],
-  context: ResolvedContext,
-): Effect.Effect<ResolvedContext, ContextResolveError> =>
-  resolver.resolve({
-    refresh: true,
-    viewer: false,
-    ...(context.team === null ? {} : { team: context.team.identity.key }),
-  })
-
-const missingState = (
-  name: string,
-  team: ResolvedTeam,
-  states: readonly TeamState[],
-): ContextStateNotFoundError => {
-  const valid = states.map((state) => state.name)
-  return new ContextStateNotFoundError({
-    value: name,
-    teamId: team.identity.id,
-    valid,
-    message: `No workflow state named ${name} in team ${team.identity.key}. ${validNameText("states", valid)}`,
-  })
+const resolvedName = <A>(values: ReadonlyMap<string, A>, name: string): Effect.Effect<A> => {
+  const found = values.get(name.toLowerCase())
+  return found === undefined
+    ? Effect.die(`The context resolver returned no name for ${name}.`)
+    : Effect.succeed(found)
 }
 
-const missingLabel = (
-  name: string,
-  team: ResolvedTeam,
-  labels: readonly TeamLabel[],
-): ContextLabelNotFoundError => {
-  const valid = labels.map((label) => label.name)
-  return new ContextLabelNotFoundError({
-    value: name,
-    teamId: team.identity.id,
-    valid,
-    message: `No label named ${name} in team ${team.identity.key}. ${validNameText("labels", valid)}`,
-  })
-}
+type NameResolutionError =
+  | ContextLabelNotFoundError
+  | ContextResolveError
+  | ContextStateNotFoundError
 
-const resolveStateName = (
+const resolveStateName = Effect.fn("Tracker.resolveStateName")(function* resolveTrackerStateName(
   resolver: ContextResolver["Service"],
   context: ResolvedContext,
   name: string,
-): Effect.Effect<TeamState, ContextResolveError | ContextStateNotFoundError> =>
-  Effect.gen(function* resolveState() {
-    yield* requireTeam(context)
-    const found = findStateByName(context.states, name)
-    if (found !== undefined) {
-      return found
-    }
-    const refreshed = yield* refreshContext(resolver, context)
-    const freshTeam = yield* requireTeam(refreshed)
-    const afterRefresh = findStateByName(refreshed.states, name)
-    if (afterRefresh !== undefined) {
-      return afterRefresh
-    }
-    return yield* missingState(name, freshTeam, refreshed.states)
-  })
+): Effect.fn.Return<TeamState, NameResolutionError> {
+  const names = yield* resolver.resolveNames(context, { states: [name] })
+  return yield* resolvedName(names.states, name)
+})
 
-const resolveLabelName = (
+const resolveLabelName = Effect.fn("Tracker.resolveLabelName")(function* resolveTrackerLabelName(
   resolver: ContextResolver["Service"],
   context: ResolvedContext,
   name: string,
-): Effect.Effect<TeamLabel, ContextResolveError | ContextLabelNotFoundError> =>
-  Effect.gen(function* resolveLabel() {
-    yield* requireTeam(context)
-    const found = findLabelByName(context.labels, name)
-    if (found !== undefined) {
-      return found
-    }
-    const refreshed = yield* refreshContext(resolver, context)
-    const freshTeam = yield* requireTeam(refreshed)
-    const afterRefresh = findLabelByName(refreshed.labels, name)
-    if (afterRefresh !== undefined) {
-      return afterRefresh
-    }
-    return yield* missingLabel(name, freshTeam, refreshed.labels)
-  })
+): Effect.fn.Return<TeamLabel, NameResolutionError> {
+  const names = yield* resolver.resolveNames(context, { labels: [name] })
+  return yield* resolvedName(names.labels, name)
+})
 
-const resolveLabels = (
+const resolveLabels = Effect.fn("Tracker.resolveLabels")(function* resolveTrackerLabels(
   resolver: ContextResolver["Service"],
   context: ResolvedContext,
   names: readonly string[],
-): Effect.Effect<readonly TeamLabel[], ContextResolveError | ContextLabelNotFoundError> =>
-  Effect.forEach(names, (name) => resolveLabelName(resolver, context, name))
+): Effect.fn.Return<readonly TeamLabel[], NameResolutionError> {
+  if (names.length === 0) {
+    return []
+  }
+  const resolved = yield* resolver.resolveNames(context, { labels: names })
+  return yield* Effect.forEach(names, (name) => resolvedName(resolved.labels, name))
+})
 
 export {
   requireTeamId,

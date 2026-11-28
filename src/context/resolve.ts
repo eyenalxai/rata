@@ -19,6 +19,7 @@ import { RepositoryIdentity } from "@/config/repo-identity"
 import { hashApiKey } from "@/context/key-hash"
 import { profileKey, resolveKey } from "@/context/memo-key"
 import { teamAge } from "@/context/model"
+import { makeNameResolution } from "@/context/resolve/names"
 import { makeContextSources } from "@/context/resolve/sources"
 import { requireTeamError } from "@/context/team-error"
 import { isUuid } from "@/domain/id"
@@ -289,7 +290,9 @@ class ContextResolver extends Context.Service<ContextResolver, ContextResolverSh
         return context
       })
 
-      return ContextResolver.of({ resolve, viewer })
+      const { resolveNames } = yield* makeNameResolution({ resolve })
+
+      return ContextResolver.of({ resolve, resolveNames, viewer })
     }),
   )
 }
