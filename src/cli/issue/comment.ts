@@ -60,6 +60,9 @@ const commentSpec = defineCommand("comment", {
           hint: "Pass a stable key so a retry returns skipped instead of posting again.",
         })
       }
+      if (Option.isNone(control.bodyFile)) {
+        return yield* emptyBody()
+      }
       yield* parseRefOrFail(input.ref)
       const context = yield* resolveIssueContext({ viewer: true })
       const body = yield* control.readBody

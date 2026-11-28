@@ -35,6 +35,9 @@ const publishSpec = defineCommand("publish", {
   output: selectOutput(publishShape),
   run: (_input, control) =>
     Effect.gen(function* publishGraph() {
+      if (Option.isNone(control.bodyFile)) {
+        return yield* emptyPublishDocument()
+      }
       const body = yield* control.readBody
       if (Option.isNone(body)) {
         return yield* emptyPublishDocument()

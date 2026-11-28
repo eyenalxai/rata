@@ -84,49 +84,48 @@ const dryRunPlan = (plan: ApplyPlan): ApplyResult => ({
   actions: plan.steps.flatMap((step) => step.actions),
 })
 
-const applyPlan = (
+const applyPlan = Effect.fn("ApplyPlan.run")(function* applyIssuePlan(
   plan: ApplyPlan,
   options: ApplyOptions,
-): Effect.Effect<ApplyResult, ConflictError> =>
-  Effect.gen(function* applyIssuePlan() {
-    yield* checkSnapshot(plan, options.ifUnchanged)
-    const actions: WriteAction[] = []
-    const changed: string[] = []
-    for (const step of plan.steps) {
-      if (step.status === "skipped") {
-        actions.push(...step.actions)
-        continue
-      }
-      const outcome = yield* Effect.result(step.execute)
-      if (Result.isFailure(outcome)) {
-        return {
-          action: plan.action,
-          status: "failed",
-          changed,
-          dryRun: false,
-          snapshot: plan.snapshot,
-          actions,
-          failed: {
-            action: step.action,
-            target: step.target,
-            status: "failed",
-            changes: step.changes,
-          },
-          cause: options.classifyError(outcome.failure),
-        }
-      }
+): Effect.fn.Return<ApplyResult, ConflictError> {
+  yield* checkSnapshot(plan, options.ifUnchanged)
+  const actions: WriteAction[] = []
+  const changed: string[] = []
+  for (const step of plan.steps) {
+    if (step.status === "skipped") {
       actions.push(...step.actions)
-      changed.push(...step.changed)
+      continue
     }
-    return {
-      action: plan.action,
-      status: actions.some((action) => action.status === "updated") ? "updated" : "skipped",
-      changed,
-      dryRun: false,
-      snapshot: plan.snapshot,
-      actions,
+    const outcome = yield* Effect.result(step.execute)
+    if (Result.isFailure(outcome)) {
+      return {
+        action: plan.action,
+        status: "failed",
+        changed,
+        dryRun: false,
+        snapshot: plan.snapshot,
+        actions,
+        failed: {
+          action: step.action,
+          target: step.target,
+          status: "failed",
+          changes: step.changes,
+        },
+        cause: options.classifyError(outcome.failure),
+      }
     }
-  })
+    actions.push(...step.actions)
+    changed.push(...step.changed)
+  }
+  return {
+    action: plan.action,
+    status: actions.some((action) => action.status === "updated") ? "updated" : "skipped",
+    changed,
+    dryRun: false,
+    snapshot: plan.snapshot,
+    actions,
+  }
+})
 
 export {
   type ApplyCommand,

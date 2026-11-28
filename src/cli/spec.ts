@@ -63,6 +63,7 @@ type CommandControl = {
   readonly select: Option.Option<readonly FieldPath[]>
   readonly dryRun: boolean
   readonly ifUnchanged: Option.Option<string>
+  readonly bodyFile: Option.Option<string>
   readonly readBody: Effect.Effect<Option.Option<string>, TrackerError>
 }
 

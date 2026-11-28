@@ -48,6 +48,9 @@ const applySpec = defineCommand("apply", {
   output: selectOutput(issueWriteShape),
   run: (input, control) =>
     Effect.gen(function* applyIssue() {
+      if (Option.isNone(control.bodyFile)) {
+        return yield* emptyApplyDocument()
+      }
       yield* parseRefOrFail(input.ref)
       const context = yield* resolveIssueContext({ viewer: true })
       const body = yield* control.readBody

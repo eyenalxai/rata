@@ -36,6 +36,9 @@ const handoffSpec = defineCommand("handoff", {
   output: selectOutput(issueWriteShape),
   run: (input, control) =>
     Effect.gen(function* handoffIssue() {
+      if (Option.isNone(control.bodyFile)) {
+        return yield* emptyHandoffDocument()
+      }
       yield* parseRefOrFail(input.ref)
       const context = yield* resolveIssueContext({ viewer: true })
       const body = yield* control.readBody

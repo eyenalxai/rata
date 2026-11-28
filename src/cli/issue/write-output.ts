@@ -5,19 +5,13 @@ import type { IssueReadDocument } from "@/tracker/model"
 import type { ApplyResult } from "@/tracker/plan"
 import type { IssueWorkingSetError } from "@/tracker/read"
 
+import { writeActionShape } from "@/cli/action-shape"
 import { exitCodeOf, toTrackerError } from "@/cli/error-report"
 import { arrayField, objectField, scalarField } from "@/cli/field/shape"
 import { formatReadDocument } from "@/cli/issue/format"
 import { issueWorkingSetShape } from "@/cli/issue/shape"
 import { TrackerError } from "@/domain/error"
 import { IssueReader } from "@/tracker/read"
-
-const writeActionShape = objectField({
-  action: scalarField,
-  target: scalarField,
-  status: scalarField,
-  changes: scalarField,
-})
 
 const failedActionShape = writeActionShape
 
@@ -151,4 +145,4 @@ const postWriteRead = Effect.fn("IssueWrite.postWriteRead")(function* postWriteR
   )
 })
 
-export { applyResultShape, issueWriteShape, postWriteRead, writeActionShape, writeOutput }
+export { applyResultShape, issueWriteShape, postWriteRead, writeOutput }

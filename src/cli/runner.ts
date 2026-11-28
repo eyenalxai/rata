@@ -115,14 +115,14 @@ const runSpec = <Name extends string, Config extends CliCommand.Command.Config, 
       }
       const select = yield* resolveSelect(activeOutput, fields, selectedFields, format)
       const runnerInput: RunnerControlInput = spec.control?.(input) ?? {}
-      const readBody = Effect.suspend(() =>
-        readBodyInput(stdio, fs, runnerInput.bodyFile ?? OptionValue.none()),
-      )
+      const bodyFile = runnerInput.bodyFile ?? OptionValue.none()
+      const readBody = readBodyInput(stdio, fs, bodyFile)
       const control: CommandControl = {
         format,
         select,
         dryRun: runnerInput.dryRun ?? false,
         ifUnchanged: runnerInput.ifUnchanged ?? OptionValue.none(),
+        bodyFile,
         readBody,
       }
       const output: CommandOutput = yield* spec.run(input, control)
