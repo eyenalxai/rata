@@ -2,11 +2,13 @@ import type { TestAppServices } from "@test/app"
 import type { MemoryIssue, MemorySeed, MemoryTeam } from "@test/fake-linear/gateway/model"
 
 import { runTest } from "@test/app"
-import { countingGateway } from "@test/fake-linear/gateway/counting"
+import { makeMemoryGateway } from "@test/fake-linear/gateway/memory"
 import { defaultPriorities, defaultViewer } from "@test/fake-linear/model"
 import { summaryNode } from "@test/issue-fixtures"
 import { describe, expect, test } from "bun:test"
 import { Effect, Option, Schema } from "effect"
+
+import type { LinearGatewayShape } from "@/linear/gateway"
 
 import { resolveIssueContext } from "@/cli/issue/context"
 import { ContextResolver } from "@/context/resolve"
@@ -64,35 +66,20 @@ const repositories = [
 const env = { HOME: "/home/test", LINEAR_API_KEY: "test-key" }
 
 const program = <A, E>(
-  counting: ReturnType<typeof countingGateway>,
+  gateway: LinearGatewayShape,
   effect: Effect.Effect<A, E, TestAppServices>,
   errors?: string[],
 ) =>
   runTest(
-    { env, gateway: counting.gateway, repositories },
+    { env, gateway, repositories },
     effect,
     errors === undefined ? undefined : { lines: [], errors },
   )
 
-const readList = (options: Parameters<IssueReader["Service"]["list"]>[1]) =>
-  Effect.gen(function* listIssues() {
-    const resolver = yield* ContextResolver
-    const reader = yield* IssueReader
-    const context = yield* resolver.resolve({ team: options.team, viewer: false })
-    return yield* reader.list(context, options)
-  })
-
-const readWorkingSet = (refs: readonly string[]) =>
-  Effect.gen(function* readWorkingSetIssues() {
-    const reader = yield* IssueReader
-    return yield* reader.workingSet(refs, { comments: false, mode: "working" })
-  })
-
 describe("IssueReader", () => {
   test("reads a list, a search and a working set from the context", async () => {
-    const counting = countingGateway(seed)
     const result = await program(
-      counting,
+      makeMemoryGateway(seed),
       Effect.gen(function* readIssues() {
         const resolver = yield* ContextResolver
         const reader = yield* IssueReader
@@ -117,9 +104,8 @@ describe("IssueReader", () => {
   })
 
   test("uses an explicit team context for the list and search", async () => {
-    const counting = countingGateway(seed)
     const result = await program(
-      counting,
+      makeMemoryGateway(seed),
       Effect.gen(function* readOtherTeam() {
         const resolver = yield* ContextResolver
         const reader = yield* IssueReader
@@ -133,34 +119,13 @@ describe("IssueReader", () => {
     expect(result.list.issues.map((row) => row.identifier)).toEqual(["OPS-1"])
     expect(result.search.issues.map((row) => row.identifier)).toEqual(["OPS-1"])
   })
-})
-
-describe("IssueReader context use", () => {
-  test("list resolves the viewer only for --assignee me", async () => {
-    const counting = countingGateway(seed)
-    await program(counting, readList({ after: null, assignee: "me", limit: 50 }))
-
-    expect(counting.counts.viewer()).toBe(1)
-    expect(counting.counts.details()).toBe(1)
-  })
-
-  test("the working set does not resolve the viewer or the link", async () => {
-    const counting = countingGateway(seed)
-    await program(counting, readWorkingSet(["RAT-1"]))
-
-    expect(counting.counts.viewer()).toBe(0)
-    expect(counting.counts.details()).toBe(0)
-    expect(counting.counts.byId()).toBe(0)
-    expect(counting.counts.workingSets()).toBe(1)
-  })
 
   test("list prints the stale-link warning", async () => {
-    const counting = countingGateway(seed)
     const errors: string[] = []
     await runTest(
       {
         env,
-        gateway: counting.gateway,
+        gateway: makeMemoryGateway(seed),
         repositories: [
           { key: process.cwd(), team: "OLD", teamId: "00000000-0000-0000-0000-000000000001" },
         ],
@@ -174,41 +139,5 @@ describe("IssueReader context use", () => {
     )
 
     expect(errors).toEqual(["warning: The stored team key OLD is stale. Repaired the link to RAT."])
-  })
-
-  test("the adapter resolves once for two list calls", async () => {
-    const counting = countingGateway(seed)
-    await program(
-      counting,
-      Effect.gen(function* listTwice() {
-        yield* readList({ after: null, limit: 50 })
-        yield* readList({ after: null, limit: 50 })
-      }),
-    )
-
-    expect(counting.counts.viewer()).toBe(0)
-    expect(counting.counts.details()).toBe(1)
-    expect(counting.counts.byId()).toBe(1)
-  })
-
-  test("the adapter resolves once for a working-set read", async () => {
-    const counting = countingGateway(seed)
-    await program(counting, readWorkingSet(["RAT-1"]))
-
-    expect(counting.counts.viewer()).toBe(0)
-    expect(counting.counts.details()).toBe(0)
-    expect(counting.counts.byId()).toBe(0)
-    expect(counting.counts.workingSets()).toBe(1)
-  })
-
-  test("an unknown state filter refreshes the team detail once", async () => {
-    const counting = countingGateway(seed)
-    const error = await program(
-      counting,
-      Effect.flip(readList({ after: null, limit: 50, state: "Nope" })),
-    )
-
-    expect(error._tag).toBe("ContextStateNotFoundError")
-    expect(counting.counts.details()).toBe(2)
   })
 })

@@ -3,7 +3,7 @@ import { Effect, Option, Result } from "effect"
 import type { CommentId, IssueId } from "@/domain/id"
 import type { LinearClientShape } from "@/linear/client"
 import type { IssueComment } from "@/linear/decode/issue"
-import type { IssueWriteApiError } from "@/tracker/write/model"
+import type { IssueWriteFailure } from "@/tracker/write/model"
 import type { makeIssueWriteResolvers } from "@/tracker/write/resolvers"
 import type { makeVisibilityChecks } from "@/tracker/write/visibility"
 import type { CommentCreateOptions, CommentCreateResult } from "@/tracker/write/write-types"
@@ -22,7 +22,7 @@ type CommentDependencies = {
 const makeCommentWrites = ({ client, resolvers, visibility }: CommentDependencies) => {
   const findComment = Effect.fn("IssueWriter.findComment")(function* findComment(
     commentId: CommentId,
-  ): Effect.fn.Return<Option.Option<IssueComment>, IssueWriteApiError> {
+  ): Effect.fn.Return<Option.Option<IssueComment>, IssueWriteFailure> {
     const data = yield* client.execute(
       commentByIdQuery,
       { filter: { id: { eq: commentId } }, first: 1 },
@@ -54,7 +54,7 @@ const makeCommentWrites = ({ client, resolvers, visibility }: CommentDependencie
     ref: string,
     body: string,
     options: CommentCreateOptions = {},
-  ): Effect.fn.Return<CommentCreateResult, IssueWriteApiError> {
+  ): Effect.fn.Return<CommentCreateResult, IssueWriteFailure> {
     const resolved = yield* resolveCreate(ref, options)
     if (Option.isSome(resolved.existing)) {
       return { status: "skipped", comment: resolved.existing.value, visible: null }

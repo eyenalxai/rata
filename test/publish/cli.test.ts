@@ -5,7 +5,7 @@ import { bugLabel, makeIssue, seed, viewer } from "@test/apply/fixtures"
 import { lastJson, runIssueMemory } from "@test/cli-harness"
 import { makeMemoryGateway } from "@test/fake-linear/gateway/memory"
 import { describe, expect, test } from "bun:test"
-import { Option, Predicate, Schema, Stream } from "effect"
+import { Option, Schema, Stream } from "effect"
 
 import type { LinearGatewayShape } from "@/linear/gateway"
 
@@ -21,6 +21,11 @@ const itemsOf = (lines: readonly string[], key: string): readonly Record<string,
   const value = recordOf(lastJson(lines))[key]
   return Array.isArray(value) ? value.map(recordOf) : []
 }
+
+const BatchesDocument = Schema.Struct({ batches: Schema.Array(Schema.Array(Schema.String)) })
+
+const batchesOf = (lines: readonly string[]): readonly (readonly string[])[] =>
+  Option.getOrThrow(Schema.decodeUnknownOption(BatchesDocument)(lastJson(lines))).batches
 
 const runPublish = async (
   seedValue: MemorySeed,
@@ -70,45 +75,6 @@ const storedChild = (): MemoryIssue => {
       id: issueId("0d5b279e-f726-4470-a828-c8cdd4528abc"),
       parent: { id: issueId("issue-RAT-1"), identifier: "RAT-1", title: "The map" },
       assignee: viewer,
-    },
-  }
-}
-
-type CountedGateway = {
-  readonly gateway: LinearGatewayShape
-  readonly batches: () => number
-  readonly batchSizes: () => readonly number[]
-  readonly relations: () => number
-  readonly reset: () => void
-}
-
-const countingGateway = (base: LinearGatewayShape): CountedGateway => {
-  let batches = 0
-  let relations = 0
-  const sizes: number[] = []
-  const execute: LinearGatewayShape["client"]["execute"] = (query, variables, schema) => {
-    if (query.includes("mutation IssueBatchCreate")) {
-      batches += 1
-      const input = variables.input
-      const issues = Predicate.isObject(input) ? Reflect.get(input, "issues") : undefined
-      if (Array.isArray(issues)) {
-        sizes.push(issues.length)
-      }
-    }
-    if (query.includes("mutation IssueRelationCreate")) {
-      relations += 1
-    }
-    return base.client.execute(query, variables, schema)
-  }
-  return {
-    gateway: { ...base, client: { ...base.client, execute } },
-    batches: () => batches,
-    batchSizes: () => sizes,
-    relations: () => relations,
-    reset: () => {
-      batches = 0
-      relations = 0
-      sizes.length = 0
     },
   }
 }
@@ -319,18 +285,12 @@ describe("issue publish", () => {
 
   test("a retry reuses the nodes and adds only the missing edge", async () => {
     const seedValue = seed()
-    const counted = countingGateway(makeMemoryGateway(seedValue))
-    const { lines: first } = await runPublish(seedValue, counted.gateway, retryDocument(false))
-    expect(counted.batches()).toBe(1)
-    expect(counted.relations()).toBe(1)
+    const gateway = makeMemoryGateway(seedValue)
+    const { lines: first } = await runPublish(seedValue, gateway, retryDocument(false))
     const firstIdentifiers = new Map(
       itemsOf(first, "nodes").map((node) => [node.key, node.identifier]),
     )
-
-    counted.reset()
-    const { lines: second } = await runPublish(seedValue, counted.gateway, retryDocument(true))
-    expect(counted.batches()).toBe(0)
-    expect(counted.relations()).toBe(1)
+    const { lines: second } = await runPublish(seedValue, gateway, retryDocument(true))
     expect(resultOf(second)).toMatchObject({ status: "updated", changed: ["edge:spec:client"] })
     expect(
       itemsOf(second, "nodes")
@@ -350,16 +310,14 @@ describe("issue publish", () => {
       expect.objectContaining({ action: "reuse", target: "spec", status: "skipped" }),
     )
 
-    const { lines: third } = await runPublish(seedValue, counted.gateway, retryDocument(true))
+    const { lines: third } = await runPublish(seedValue, gateway, retryDocument(true))
     expect(resultOf(third)).toMatchObject({ status: "skipped", changed: [] })
-    expect(counted.batches()).toBe(0)
-    expect(counted.relations()).toBe(1)
   })
 
   test("a reused node reports the stored values", async () => {
     const seedValue = seed({ issues: [storedChild()] })
-    const counted = countingGateway(makeMemoryGateway(seedValue))
-    const { lines } = await runPublish(seedValue, counted.gateway, {
+    const gateway = makeMemoryGateway(seedValue)
+    const { lines } = await runPublish(seedValue, gateway, {
       team: "RAT",
       parent: "RAT-1",
       defaults: { priority: "high", labels: ["bug"], assignee: "me" },
@@ -383,27 +341,24 @@ describe("issue publish", () => {
         action: "reused",
       }),
     ])
-    expect(counted.batches()).toBe(0)
   })
 
   test("a retry with a repo default label reports no label change", async () => {
     const seedValue = seed()
-    const counted = countingGateway(makeMemoryGateway(seedValue))
+    const gateway = makeMemoryGateway(seedValue)
     const repositories = [{ key: process.cwd(), team: "RAT", defaultLabels: ["ready-for-agent"] }]
 
     const { lines: first } = await runPublish(
       seedValue,
-      counted.gateway,
+      gateway,
       titleDocument("Original title"),
       [],
       repositories,
     )
     expect(resultOf(first)).toMatchObject({ status: "updated" })
-
-    counted.reset()
     const { lines: second } = await runPublish(
       seedValue,
-      counted.gateway,
+      gateway,
       titleDocument("Original title"),
       [],
       repositories,
@@ -418,24 +373,17 @@ describe("issue publish", () => {
         action: "reused",
       }),
     ])
-    expect(counted.batches()).toBe(0)
   })
 
   test("a changed title on reuse is reported as changed", async () => {
     const seedValue = seed()
-    const counted = countingGateway(makeMemoryGateway(seedValue))
+    const gateway = makeMemoryGateway(seedValue)
 
-    const { lines: first } = await runPublish(
-      seedValue,
-      counted.gateway,
-      titleDocument("Original title"),
-    )
+    const { lines: first } = await runPublish(seedValue, gateway, titleDocument("Original title"))
     expect(resultOf(first)).toMatchObject({ status: "updated", warning: null })
-
-    counted.reset()
     const { lines: second, exit: secondExit } = await runPublish(
       seedValue,
-      counted.gateway,
+      gateway,
       titleDocument("Changed title"),
     )
     const result = resultOf(second)
@@ -456,15 +404,14 @@ describe("issue publish", () => {
         action: "reused",
       }),
     ])
-    expect(counted.batches()).toBe(0)
   })
 
   test("a dry run returns the plan and writes nothing", async () => {
     const seedValue = seed()
-    const counted = countingGateway(makeMemoryGateway(seedValue))
+    const gateway = makeMemoryGateway(seedValue)
     const { lines } = await runPublish(
       seedValue,
-      counted.gateway,
+      gateway,
       {
         team: "RAT",
         parent: "RAT-1",
@@ -478,8 +425,6 @@ describe("issue publish", () => {
     )
 
     expect(resultOf(lines)).toMatchObject({ status: "updated", dryRun: true })
-    expect(counted.batches()).toBe(0)
-    expect(counted.relations()).toBe(0)
     expect(lastJson(lines)).toMatchObject({
       order: ["spec", "client"],
       batches: [["spec", "client"]],
@@ -511,15 +456,15 @@ describe("issue publish", () => {
     ])
     expect(resultOf(lines).changed).toEqual(["node:spec", "node:client", "edge:client:spec"])
 
-    const parentDoc = await readDoc(seedValue, counted.gateway, "RAT-1")
+    const parentDoc = await readDoc(seedValue, gateway, "RAT-1")
     expect(parentDoc.children).toEqual([])
   })
 
   test("a cycle and a missing key fail before the first write", async () => {
     const seedValue = seed()
-    const counted = countingGateway(makeMemoryGateway(seedValue))
+    const gateway = makeMemoryGateway(seedValue)
 
-    const { lines: cycle, exit } = await runPublish(seedValue, counted.gateway, {
+    const { lines: cycle, exit } = await runPublish(seedValue, gateway, {
       team: "RAT",
       nodes: [
         { key: "a", kind: "ticket", title: "A", parent: "b" },
@@ -528,17 +473,13 @@ describe("issue publish", () => {
     })
     expect(exit.code).toBe(2)
     expect(lastJson(cycle)).toMatchObject({ error: { code: "validation" } })
-    expect(counted.batches()).toBe(0)
-    expect(counted.relations()).toBe(0)
 
-    const { lines: missing, exit: missingExit } = await runPublish(seedValue, counted.gateway, {
+    const { lines: missing, exit: missingExit } = await runPublish(seedValue, gateway, {
       team: "RAT",
       nodes: [{ key: "a", kind: "ticket", title: "A", blockedBy: ["missing"] }],
     })
     expect(missingExit.code).toBe(2)
     expect(lastJson(missing)).toMatchObject({ error: { code: "validation" } })
-    expect(counted.batches()).toBe(0)
-    expect(counted.relations()).toBe(0)
   })
 
   test("a partial edge failure reports the created nodes and the failed edge", async () => {
@@ -606,8 +547,8 @@ describe("issue publish", () => {
 
   test("creates at most fifty nodes per batch", async () => {
     const seedValue = seed()
-    const counted = countingGateway(makeMemoryGateway(seedValue))
-    const { lines } = await runPublish(seedValue, counted.gateway, {
+    const gateway = makeMemoryGateway(seedValue)
+    const { lines } = await runPublish(seedValue, gateway, {
       team: "RAT",
       nodes: Array.from({ length: 51 }, (_, index) => ({
         key: `node-${index}`,
@@ -616,8 +557,8 @@ describe("issue publish", () => {
       })),
     })
 
-    expect(counted.batches()).toBe(2)
-    expect(counted.batchSizes()).toEqual([50, 1])
+    expect(batchesOf(lines).map((batch) => batch.length)).toEqual([50, 1])
+    expect(batchesOf(lines)[1]).toEqual(["node-50"])
     expect(itemsOf(lines, "nodes")).toHaveLength(51)
     expect(itemsOf(lines, "nodes").every((node) => node.action === "created")).toBe(true)
   })

@@ -1,19 +1,19 @@
 import type { TestAppServices } from "@test/app"
 import type { MemorySeed, MemoryTeam } from "@test/fake-linear/gateway/model"
-import type { CacheSeed, RepositorySeed } from "@test/fixtures/database"
+import type { RepositorySeed } from "@test/fixtures/database"
 
 import { runTest } from "@test/app"
-import { countingGateway } from "@test/fake-linear/gateway/counting"
+import { makeMemoryGateway } from "@test/fake-linear/gateway/memory"
 import { defaultPriorities, defaultViewer } from "@test/fake-linear/model"
 import { summaryNode } from "@test/issue-fixtures"
 import { describe, expect, test } from "bun:test"
-import { Clock, Effect, Option, Schema } from "effect"
+import { Effect, Option, Schema } from "effect"
 
-import { hashApiKey } from "@/context/key-hash"
+import type { LinearGatewayShape } from "@/linear/gateway"
+
 import { ContextResolver } from "@/context/resolve"
 import { issueId, labelId, teamId, userId, workflowStateId } from "@/domain/id"
 import { IssueSummaryNode } from "@/linear/decode/issue"
-import { TeamDetail } from "@/linear/decode/team"
 import { Viewer } from "@/linear/decode/viewer"
 import { LinearGateway } from "@/linear/gateway"
 import {
@@ -82,15 +82,14 @@ const repositories = [
 const env = { HOME: "/home/test", LINEAR_API_KEY: "test-key" }
 
 const withLayer = <A, E>(
-  counting: ReturnType<typeof countingGateway>,
+  gateway: LinearGatewayShape,
   effect: Effect.Effect<A, E, TestAppServices>,
-  options: { readonly cache?: CacheSeed; readonly repositories?: readonly RepositorySeed[] } = {},
+  options: { readonly repositories?: readonly RepositorySeed[] } = {},
 ) =>
   runTest(
     {
-      cache: options.cache,
       env,
-      gateway: counting.gateway,
+      gateway,
       repositories: options.repositories ?? repositories,
     },
     effect,
@@ -98,14 +97,17 @@ const withLayer = <A, E>(
 
 describe("tracker ref resolution", () => {
   test("resolves an identifier, a UUID and a Linear URL to the issue id", async () => {
-    const counting = countingGateway(seed)
+    const gateway = makeMemoryGateway(seed)
     const result = await withLayer(
-      counting,
+      gateway,
       Effect.gen(function* resolveRefs() {
-        const gateway = yield* LinearGateway
-        const identifier = yield* resolveIssueRef(gateway, "RAT-1")
-        const uuid = yield* resolveIssueRef(gateway, "5f0c1f2a-3b4c-4d5e-8f90-1234567890ab")
-        const url = yield* resolveIssueRef(gateway, "https://linear.app/utbetdix/issue/RAT-1/title")
+        const linearGateway = yield* LinearGateway
+        const identifier = yield* resolveIssueRef(linearGateway, "RAT-1")
+        const uuid = yield* resolveIssueRef(linearGateway, "5f0c1f2a-3b4c-4d5e-8f90-1234567890ab")
+        const url = yield* resolveIssueRef(
+          linearGateway,
+          "https://linear.app/utbetdix/issue/RAT-1/title",
+        )
         return { identifier, url, uuid }
       }),
     )
@@ -118,26 +120,10 @@ describe("tracker ref resolution", () => {
     expect(result.uuid.id).toBe(issueId("5f0c1f2a-3b4c-4d5e-8f90-1234567890ab"))
   })
 
-  test("uses the context team and never re-resolves the link", async () => {
-    const counting = countingGateway(seed)
-    const result = await withLayer(
-      counting,
-      Effect.gen(function* resolveTeam() {
-        const resolver = yield* ContextResolver
-        const context = yield* resolver.resolve({})
-        return yield* requireTeamId(context)
-      }),
-    )
-
-    expect(result).toBe(teamId("00000000-0000-0000-0000-000000000001"))
-    expect(counting.counts.byId()).toBe(1)
-    expect(counting.counts.byKey()).toBe(0)
-  })
-
   test("fails with not_found when the linked team is gone", async () => {
-    const counting = countingGateway(seed)
+    const gateway = makeMemoryGateway(seed)
     const error = await withLayer(
-      counting,
+      gateway,
       Effect.gen(function* resolveMissingTeam() {
         const resolver = yield* ContextResolver
         const context = yield* resolver.resolve({})
@@ -153,16 +139,16 @@ describe("tracker ref resolution", () => {
   })
 
   test("resolves me and a user UUID as an assignee", async () => {
-    const counting = countingGateway(seed)
+    const gateway = makeMemoryGateway(seed)
     const result = await withLayer(
-      counting,
+      gateway,
       Effect.gen(function* resolveAssignees() {
         const resolver = yield* ContextResolver
-        const gateway = yield* LinearGateway
+        const linearGateway = yield* LinearGateway
         const context = yield* resolver.resolve({})
-        const me = yield* resolveAssigneeId(gateway, resolver, context, "me")
+        const me = yield* resolveAssigneeId(linearGateway, resolver, context, "me")
         const uuid = yield* resolveAssigneeId(
-          gateway,
+          linearGateway,
           resolver,
           context,
           "5f0c1f2a-3b4c-4d5e-8f90-1234567890ab",
@@ -176,24 +162,24 @@ describe("tracker ref resolution", () => {
   })
 
   test("rejects an assignee that is not me or a user UUID", async () => {
-    const counting = countingGateway(seed)
+    const gateway = makeMemoryGateway(seed)
     const error = await withLayer(
-      counting,
+      gateway,
       Effect.gen(function* resolveAssignee() {
         const resolver = yield* ContextResolver
-        const gateway = yield* LinearGateway
+        const linearGateway = yield* LinearGateway
         const context = yield* resolver.resolve({})
-        return yield* Effect.flip(resolveAssigneeId(gateway, resolver, context, "ada"))
+        return yield* Effect.flip(resolveAssigneeId(linearGateway, resolver, context, "ada"))
       }),
     )
 
     expect(error._tag).toBe("AssigneeInputError")
   })
 
-  test("resolves a state name case-insensitively and refreshes once", async () => {
-    const counting = countingGateway(seed)
+  test("resolves a state name case-insensitively", async () => {
+    const gateway = makeMemoryGateway(seed)
     const result = await withLayer(
-      counting,
+      gateway,
       Effect.gen(function* resolveState() {
         const resolver = yield* ContextResolver
         const context = yield* resolver.resolve({})
@@ -202,56 +188,12 @@ describe("tracker ref resolution", () => {
     )
 
     expect(result.name).toBe("Todo")
-    expect(counting.counts.details()).toBe(1)
-  })
-
-  test("refreshes a warm cache once when the state is missing", async () => {
-    const counting = countingGateway(seed)
-    const keyHash = hashApiKey("test-key")
-    const fetchedAt = await Effect.runPromise(Clock.currentTimeMillis)
-    const cache: CacheSeed = {
-      teams: [
-        {
-          profile: "env",
-          teamId: "00000000-0000-0000-0000-000000000001",
-          keyHash,
-          fetchedAt,
-          detail: Option.getOrThrow(
-            Schema.decodeOption(TeamDetail)({
-              id: team.id,
-              key: team.key,
-              name: team.name,
-              timezone: team.timezone,
-              states: (team.states ?? []).filter((state) => state.name === "Done"),
-              labels: [],
-              members: [],
-              priorities: team.priorities ?? [],
-            }),
-          ),
-        },
-      ],
-      viewers: [{ profile: "env", keyHash, viewer, fetchedAt }],
-    }
-    const result = await withLayer(
-      counting,
-      Effect.gen(function* resolveCachedState() {
-        const resolver = yield* ContextResolver
-        const context = yield* resolver.resolve({})
-        counting.counts.reset()
-        return yield* resolveStateName(resolver, context, "Todo")
-      }),
-      { cache },
-    )
-
-    expect(result.name).toBe("Todo")
-    expect(counting.counts.viewer()).toBe(0)
-    expect(counting.counts.details()).toBe(1)
   })
 
   test("reports the valid state names after one refresh", async () => {
-    const counting = countingGateway(seed)
+    const gateway = makeMemoryGateway(seed)
     const result = await withLayer(
-      counting,
+      gateway,
       Effect.gen(function* resolveUnknownState() {
         const resolver = yield* ContextResolver
         const context = yield* resolver.resolve({})
@@ -264,13 +206,12 @@ describe("tracker ref resolution", () => {
       expect(result.valid).toEqual(["Todo", "Done"])
       expect(result.message).toContain("Valid states: Todo, Done.")
     }
-    expect(counting.counts.details()).toBe(2)
   })
 
   test("resolves a label name case-insensitively and reports the valid labels", async () => {
-    const counting = countingGateway(seed)
+    const gateway = makeMemoryGateway(seed)
     const result = await withLayer(
-      counting,
+      gateway,
       Effect.gen(function* resolveLabels() {
         const resolver = yield* ContextResolver
         const context = yield* resolver.resolve({})

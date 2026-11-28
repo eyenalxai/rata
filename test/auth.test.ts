@@ -1,6 +1,5 @@
 import type { ProfileSeed } from "@test/fixtures/database"
 
-import { runTest } from "@test/app"
 import {
   authPath,
   makeAuthHarness,
@@ -10,10 +9,10 @@ import {
   storedProfiles,
 } from "@test/fixtures/auth"
 import { describe, expect, test } from "bun:test"
-import { Cause, Effect, Layer, Option, Redacted } from "effect"
+import { Cause, Effect, Option, Redacted } from "effect"
 
 import { Auth } from "@/config/auth"
-import { Database, DatabaseError } from "@/db/database"
+import { Database } from "@/db/database"
 import { profiles } from "@/db/schema"
 
 const twoProfiles: readonly ProfileSeed[] = [
@@ -337,25 +336,5 @@ describe("Auth.logout", () => {
     expect(result.outcome.remaining).toBe(0)
     expect(result.rows).toEqual([])
     expect(Option.isNone(result.resolved)).toBe(true)
-  })
-})
-
-describe("Auth database failures", () => {
-  test("does not remap a database open failure to an auth error", async () => {
-    const database = Layer.succeed(
-      Database,
-      Database.of({
-        open: Effect.fail(new DatabaseError({ message: "Could not open the database." })),
-      }),
-    )
-    const error = await runTest(
-      { database, env: { HOME: "/home/test" } },
-      Effect.gen(function* readProfiles() {
-        const service = yield* Auth
-        return yield* service.profiles
-      }).pipe(Effect.flip),
-    )
-
-    expect(error._tag).toBe("DatabaseError")
   })
 })

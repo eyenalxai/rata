@@ -3,7 +3,7 @@ import { Effect } from "effect"
 import type { ResolvedContext } from "@/context/model"
 import type { IssueId, LabelId, ProjectId, UserId } from "@/domain/id"
 import type {
-  IssueWriteApiError,
+  IssueWriteFailure,
   IssueWriteDependencies,
   ResolvedLabel,
 } from "@/tracker/write/model"
@@ -59,7 +59,7 @@ const makeIssueWriteResolvers = ({ client, contexts, gateway }: IssueWriteDepend
   const resolveAssignee = Effect.fn("IssueWriter.resolveAssignee")(function* resolveAssignee(
     context: ResolvedContext,
     value: string,
-  ): Effect.fn.Return<UserId, IssueWriteApiError> {
+  ): Effect.fn.Return<UserId, IssueWriteFailure> {
     if (value.toLowerCase() === "me") {
       return (yield* contexts.viewer(context)).id
     }
@@ -68,7 +68,7 @@ const makeIssueWriteResolvers = ({ client, contexts, gateway }: IssueWriteDepend
 
   const resolveProjectId = Effect.fn("IssueWriter.resolveProjectId")(function* resolveProjectId(
     value: string,
-  ): Effect.fn.Return<ProjectId, IssueWriteApiError> {
+  ): Effect.fn.Return<ProjectId, IssueWriteFailure> {
     if (isUuid(value)) {
       return asProjectId(value)
     }
@@ -96,7 +96,7 @@ const makeIssueWriteResolvers = ({ client, contexts, gateway }: IssueWriteDepend
   const resolveLabels = Effect.fn("IssueWriter.resolveLabels")(function* resolveLabels(
     context: ResolvedContext,
     names: readonly string[],
-  ): Effect.fn.Return<readonly ResolvedLabel[], IssueWriteApiError> {
+  ): Effect.fn.Return<readonly ResolvedLabel[], IssueWriteFailure> {
     const resolved = yield* resolveLabelNames(contexts, context, names)
     return resolved.map((label) => ({ id: label.id, name: label.name }))
   })
@@ -106,7 +106,7 @@ const makeIssueWriteResolvers = ({ client, contexts, gateway }: IssueWriteDepend
       context: ResolvedContext,
       issueId: IssueId,
       names: readonly string[],
-    ): Effect.fn.Return<readonly ResolvedLabel[], IssueWriteApiError> {
+    ): Effect.fn.Return<readonly ResolvedLabel[], IssueWriteFailure> {
       const target = yield* issueTeamContext(context, issueId)
       const resolved = yield* resolveLabelNames(contexts, target, names)
       return resolved.map((label) => ({ id: label.id, name: label.name }))

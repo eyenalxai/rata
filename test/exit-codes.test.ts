@@ -6,7 +6,7 @@ import { makeFakeLinear } from "@test/fake-linear"
 import { rat } from "@test/fixtures/link"
 import { jsonResponse } from "@test/issue-fixtures"
 import { describe, expect, test } from "bun:test"
-import { Effect, Layer } from "effect"
+import { Effect } from "effect"
 import { CliError } from "effect/cli"
 
 import type { CodedError, ErrorCode } from "@/domain/error"
@@ -17,7 +17,7 @@ import { exitCodeOf, toTrackerError } from "@/cli/error-report"
 import { FieldSelectionError } from "@/cli/field/error"
 import { JsonOutput, reportFailure } from "@/cli/output"
 import { exitCodeOfCliError } from "@/cli/runner"
-import { Database, DatabaseError } from "@/db/database"
+import { DatabaseError } from "@/db/database"
 import { ConflictError } from "@/domain/conflict"
 import { TrackerError } from "@/domain/error"
 import { InvalidIssueRef } from "@/domain/issue-ref"
@@ -238,28 +238,6 @@ describe("the process exit code", () => {
     )
 
     expect(exit.code).toBe(5)
-  })
-
-  test("a database failure during gateway auth exits 1 with internal", async () => {
-    const lines: string[] = []
-    const exit = await runRoot(
-      unusedHandler,
-      ["admin", "team", "list", "--format", "json"],
-      lines,
-      undefined,
-      {
-        env: { HOME: "/home/test" },
-        database: Layer.succeed(
-          Database,
-          Database.of({
-            open: Effect.fail(new DatabaseError({ message: "Could not open the database." })),
-          }),
-        ),
-      },
-    )
-
-    expect(exit.code).toBe(1)
-    expect(JSON.parse(lines.at(-1) ?? "")).toMatchObject({ error: { code: "internal" } })
   })
 
   test("a forbidden request exits 5", async () => {

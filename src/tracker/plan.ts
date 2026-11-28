@@ -4,7 +4,7 @@ import type { TrackerError } from "@/domain/error"
 import type { PlanStatus, WriteAction, WriteActionName } from "@/domain/plan"
 import type { AssigneeInputError } from "@/tracker/error"
 import type { IssueWorkingSetFull } from "@/tracker/model"
-import type { IssueWriteApiError } from "@/tracker/write/model"
+import type { IssueWriteFailure } from "@/tracker/write/model"
 
 import { ConflictError } from "@/domain/conflict"
 
@@ -13,7 +13,7 @@ type ApplyCommand = (typeof applyCommands)[number]
 
 type ApplyStatus = PlanStatus | "failed"
 
-type ApplyPlanError = AssigneeInputError | IssueWriteApiError | TrackerError
+type ApplyPlanError = AssigneeInputError | IssueWriteFailure | TrackerError
 
 type ApplyErrorClassifier = (error: ApplyPlanError) => TrackerError
 

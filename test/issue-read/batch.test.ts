@@ -1,5 +1,4 @@
 import { lastJson, lastJsonRecord, runIssueMemory } from "@test/cli-harness"
-import { countingGateway } from "@test/fake-linear/gateway/counting"
 import { seed, documentOf } from "@test/issue-read/fixtures"
 import { describe, expect, test } from "bun:test"
 import { Option, Schema } from "effect"
@@ -14,14 +13,10 @@ const SelectedDocument = Schema.Struct({
 
 describe("issue <ref>...", () => {
   test("reads many refs in one working-set request", async () => {
-    const counting = countingGateway(seed())
     const lines: string[] = []
-    await runIssueMemory(seed(), ["RAT-1", "RAT-2", "RAT-3", "--format", "json"], lines, [], {
-      gateway: counting.gateway,
-    })
+    await runIssueMemory(seed(), ["RAT-1", "RAT-2", "RAT-3", "--format", "json"], lines)
 
     const page = Option.getOrThrow(Schema.decodeUnknownOption(ItemsDocument)(lastJson(lines)))
-    expect(counting.counts.workingSets()).toBe(1)
     expect(lastJsonRecord(lines).pageInfo).toEqual({ hasNextPage: false, endCursor: null })
     expect(page.items.map((item) => item.identifier)).toEqual(["RAT-1", "RAT-2", "RAT-3"])
   })

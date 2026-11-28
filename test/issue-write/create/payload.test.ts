@@ -8,7 +8,7 @@ import {
   team,
   teamDetailResponse,
 } from "@test/issue-write/fixtures"
-import { afterEach, describe, expect, test } from "bun:test"
+import { describe, expect, test } from "bun:test"
 import { Stream } from "effect"
 
 const handler = () =>
@@ -68,10 +68,6 @@ const handler = () =>
     }
     return jsonResponse({ errors: [{ message: `Unexpected query: ${request.query}` }] }, 400)
   })
-
-afterEach(() => {
-  process.exitCode = 0
-})
 
 describe("issue create payload", () => {
   test("resolves every option to an id and sends one input object", async () => {

@@ -2,7 +2,7 @@ import type { MemorySeed, MemoryTeam } from "@test/fake-linear/gateway/model"
 
 import { lastJson, runIssueMemory } from "@test/cli-harness"
 import { defaultPriorities, defaultViewer } from "@test/fake-linear/model"
-import { afterEach, describe, expect, test } from "bun:test"
+import { describe, expect, test } from "bun:test"
 import { Option, Schema } from "effect"
 
 import { labelId, teamId, workflowStateId } from "@/domain/id"
@@ -43,10 +43,6 @@ const repositories = [
 ]
 
 const env = { HOME: "/home/test", LINEAR_API_KEY: "test-key" }
-
-afterEach(() => {
-  process.exitCode = 0
-})
 
 describe("issue create plan", () => {
   test("keeps the stored team text in a create dry run", async () => {

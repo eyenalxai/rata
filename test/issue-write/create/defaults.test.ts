@@ -10,7 +10,7 @@ import {
   team,
   teamDetailResponse,
 } from "@test/issue-write/fixtures"
-import { afterEach, describe, expect, test } from "bun:test"
+import { describe, expect, test } from "bun:test"
 
 const handler = () =>
   makeRecorder((request) => {
@@ -73,10 +73,6 @@ const create = async (recorder: Recorder, args: readonly string[]): Promise<stri
   await runIssue(recorder.handler, ["create", ...args, "--format", "json"], lines, seed)
   return lines
 }
-
-afterEach(() => {
-  process.exitCode = 0
-})
 
 describe("issue create defaults", () => {
   test("applies the repository defaults", async () => {

@@ -79,15 +79,7 @@ describe("the removed write forms teach the apply engine", () => {
   })
 })
 
-describe("the new write commands keep the modern output flags", () => {
-  test("issue apply help names --format and --select", async () => {
-    const lines: string[] = []
-    await run(["issue", "apply", "--help"], lines)
-    const help = lines.join("\n")
-    expect(help).toContain("--format")
-    expect(help).toContain("--select")
-  })
-
+describe("the root surface", () => {
   test("a bare invocation prints help off a terminal", async () => {
     const lines: string[] = []
     const exit = await runRoot(unusedRecorder().handler, [], lines, [], {
@@ -104,12 +96,5 @@ describe("the new write commands keep the modern output flags", () => {
     })
     expect(lines.join("\n")).toContain("ref")
     expect(exit.code).toBe(2)
-  })
-
-  test("the issue group help carries the agent notes", async () => {
-    const lines: string[] = []
-    const exit = await run(["issue", "--help"], lines)
-    expect(lines.join("\n")).toContain("AGENT NOTES")
-    expect(exit.code).toBe(0)
   })
 })

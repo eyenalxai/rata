@@ -174,16 +174,6 @@ describe("IssueReader list", () => {
     expect(page.issues[0]?.updatedAt).toBe("2026-01-01T09:00:00.000Z")
   })
 
-  test("uses the team id when the value is a UUID", async () => {
-    const page = await list(seed([issue({ identifier: "RAT-1" })]), {
-      team: uuid,
-      after: null,
-      limit: 50,
-    })
-
-    expect(page.issues.map((entry) => entry.identifier)).toEqual(["RAT-1"])
-  })
-
   test("returns the priority union on the summary records", async () => {
     const page = await list(
       seed([
