@@ -8,6 +8,7 @@ import type { ApplyCommand, ApplyPlan, ApplyPlanError } from "@/tracker/plan"
 
 import { ContextResolver } from "@/context/resolve"
 import { LinearGateway } from "@/linear/gateway"
+import { makeMutationRunner } from "@/linear/mutation"
 import { planCommentStep } from "@/tracker/apply/comment"
 import { planFieldStep } from "@/tracker/apply/fields"
 import { planLabelSteps } from "@/tracker/apply/labels"
@@ -85,14 +86,16 @@ class IssueApply extends Context.Service<IssueApply, IssueApplyShape>()(
       const contexts = yield* ContextResolver
       const reader = yield* IssueReader
       const client = gateway.client
-      const resolvers = makeIssueWriteResolvers({ client, contexts, gateway })
+      const mutations = makeMutationRunner(client)
+      const resolvers = makeIssueWriteResolvers({ client, mutations, contexts, gateway })
       const comments = makeCommentWrites({
         client,
+        mutations,
         resolvers,
         visibility: makeVisibilityChecks({ client }),
       })
       const dependencies: ApplyDependencies = {
-        client,
+        mutations,
         gateway,
         contexts,
         reader,

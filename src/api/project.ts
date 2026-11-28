@@ -13,11 +13,8 @@ import { LinearClient } from "@/api/client"
 import {
   alreadyDeletedError,
   notDeletedError,
-  ProjectCreateError,
-  ProjectDeleteError,
   ProjectNameAmbiguousError,
   ProjectNotFoundError,
-  ProjectRestoreError,
 } from "@/api/project/errors"
 import {
   projectCreateMutation,
@@ -29,14 +26,7 @@ import { isUuid, projectId } from "@/domain/id"
 import { collectConnection, pageSize } from "@/linear/connection"
 import { ProjectArchivePayload, ProjectCreatePayload } from "@/linear/decode/project"
 import { LinearGateway } from "@/linear/gateway"
-
-const unwrapProjectArchive = <E>(
-  payload: { readonly success: boolean; readonly entity: Project | null },
-  failure: () => E,
-): Effect.Effect<ProjectIdentity, E> =>
-  payload.success && payload.entity !== null
-    ? Effect.succeed({ id: payload.entity.id, name: payload.entity.name })
-    : Effect.fail(failure())
+import { makeMutationRunner, mutationValue } from "@/linear/mutation"
 
 type ProjectServiceShape = {
   readonly list: (options: ProjectListOptions) => Effect.Effect<Connection<Project>, LinearApiError>
@@ -52,17 +42,13 @@ type ProjectServiceShape = {
     Project,
     LinearApiError | ProjectNotFoundError | ProjectNotDeletedError | ProjectNameAmbiguousError
   >
-  readonly delete: (
-    project: Project,
-  ) => Effect.Effect<ProjectIdentity, LinearApiError | ProjectDeleteError>
-  readonly restore: (
-    project: Project,
-  ) => Effect.Effect<ProjectIdentity, LinearApiError | ProjectRestoreError>
+  readonly delete: (project: Project) => Effect.Effect<ProjectIdentity, LinearApiError>
+  readonly restore: (project: Project) => Effect.Effect<ProjectIdentity, LinearApiError>
   readonly create: (
     options: ProjectCreateOptions,
   ) => Effect.Effect<
     Project,
-    LinearApiError | ProjectCreateError | RepoConfigError | TeamNotFoundError | TeamResolutionError
+    LinearApiError | RepoConfigError | TeamNotFoundError | TeamResolutionError
   >
 }
 
@@ -75,6 +61,7 @@ class ProjectService extends Context.Service<ProjectService, ProjectServiceShape
       const gateway = yield* LinearGateway
       const client = yield* LinearClient
       const repoTeam = yield* RepoTeam
+      const mutations = makeMutationRunner(client)
 
       const list = Effect.fn("ProjectService.list")(function* listProjects(
         options: ProjectListOptions,
@@ -152,37 +139,29 @@ class ProjectService extends Context.Service<ProjectService, ProjectServiceShape
       const deleteProject = Effect.fn("ProjectService.delete")(function* deleteProject(
         project: Project,
       ) {
-        const data = yield* client.execute(
-          projectDeleteMutation,
-          { id: project.id },
-          Schema.Struct({ projectDelete: ProjectArchivePayload }),
-        )
-        return yield* unwrapProjectArchive(
-          data.projectDelete,
-          () =>
-            new ProjectDeleteError({
-              name: project.name,
-              message: `Linear did not delete the project ${project.name}.`,
-            }),
-        )
+        const deleted = yield* mutations.run({
+          document: projectDeleteMutation,
+          variables: { id: project.id },
+          response: Schema.Struct({ projectDelete: ProjectArchivePayload }),
+          select: (payload) =>
+            mutationValue(payload.projectDelete.success, payload.projectDelete.entity),
+          message: `Linear did not delete the project ${project.name}.`,
+        })
+        return { id: deleted.id, name: deleted.name }
       })
 
       const restoreProject = Effect.fn("ProjectService.restore")(function* restoreProject(
         project: Project,
       ) {
-        const data = yield* client.execute(
-          projectUnarchiveMutation,
-          { id: project.id },
-          Schema.Struct({ projectUnarchive: ProjectArchivePayload }),
-        )
-        return yield* unwrapProjectArchive(
-          data.projectUnarchive,
-          () =>
-            new ProjectRestoreError({
-              name: project.name,
-              message: `Linear did not restore the project ${project.name}.`,
-            }),
-        )
+        const restored = yield* mutations.run({
+          document: projectUnarchiveMutation,
+          variables: { id: project.id },
+          response: Schema.Struct({ projectUnarchive: ProjectArchivePayload }),
+          select: (payload) =>
+            mutationValue(payload.projectUnarchive.success, payload.projectUnarchive.entity),
+          message: `Linear did not restore the project ${project.name}.`,
+        })
+        return { id: restored.id, name: restored.name }
       })
 
       const create = Effect.fn("ProjectService.create")(function* createProject(
@@ -198,18 +177,14 @@ class ProjectService extends Context.Service<ProjectService, ProjectServiceShape
         if (options.description !== undefined) {
           input.description = options.description
         }
-        const data = yield* client.execute(
-          projectCreateMutation,
-          { input },
-          Schema.Struct({ projectCreate: ProjectCreatePayload }),
-        )
-        if (!data.projectCreate.success || data.projectCreate.project === null) {
-          return yield* new ProjectCreateError({
-            name: options.name,
-            message: `Linear did not create the project ${options.name}.`,
-          })
-        }
-        return data.projectCreate.project
+        return yield* mutations.run({
+          document: projectCreateMutation,
+          variables: { input },
+          response: Schema.Struct({ projectCreate: ProjectCreatePayload }),
+          select: (payload) =>
+            mutationValue(payload.projectCreate.success, payload.projectCreate.project),
+          message: `Linear did not create the project ${options.name}.`,
+        })
       })
 
       return ProjectService.of({

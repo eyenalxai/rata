@@ -107,7 +107,6 @@ const hintBuilders: Readonly<Record<string, HintBuilder>> = {
   FieldSelectionError: (error) => stringField(error, "hint"),
   FilterNameNotFoundError: filterNameHint,
   IssueRefNotFoundError: staticHint("Check the reference and retry."),
-  IssueWriteError: staticHint(debugHint),
   LabelCreateError: staticHint("Check the label name, or pass `--if-not-exists`."),
   LabelExistsError: labelExistsHint,
   LabelUpdateError: staticHint("Check the label name, or pass `--if-not-exists`."),

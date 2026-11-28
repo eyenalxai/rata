@@ -3,7 +3,7 @@ import type { FileSystem, Path, Stdio, Terminal } from "effect"
 import { Effect, Option, Redacted, Result } from "effect"
 import { Prompt } from "effect/cli"
 
-import type { TeamCreateError, TeamService } from "@/api/team"
+import type { TeamService } from "@/api/team"
 import type { Auth, StoredProfile } from "@/config/auth"
 import type { AuthStoreError } from "@/config/auth/error"
 import type { LinkTargetOptions } from "@/config/link/team"
@@ -187,7 +187,7 @@ const resolveLinkTarget = Effect.fn("LinkWorkspace.resolve")(function* resolveLi
   deps: LinkTargetDependencies,
 ): Effect.fn.Return<
   LinkTarget,
-  AuthStoreError | DatabaseError | LinkError | LinearApiError | TeamCreateError | TeamNotFoundError,
+  AuthStoreError | DatabaseError | LinkError | LinearApiError | TeamNotFoundError,
   FileSystem.FileSystem | Path.Path | Terminal.Terminal
 > {
   const envKey = yield* deps.auth.envKey

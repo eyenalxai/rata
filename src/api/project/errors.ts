@@ -4,12 +4,6 @@ import type { Project } from "@/linear/decode/project"
 
 import { ProjectId } from "@/domain/id"
 
-class ProjectCreateError extends Schema.TaggedError<ProjectCreateError>()("ProjectCreateError", {
-  code: Schema.tag("internal"),
-  name: Schema.String,
-  message: Schema.String,
-}) {}
-
 class ProjectNotFoundError extends Schema.TaggedError<ProjectNotFoundError>()(
   "ProjectNotFoundError",
   {
@@ -38,12 +32,6 @@ class ProjectNameAmbiguousError extends Schema.TaggedError<ProjectNameAmbiguousE
   },
 ) {}
 
-class ProjectDeleteError extends Schema.TaggedError<ProjectDeleteError>()("ProjectDeleteError", {
-  code: Schema.tag("internal"),
-  name: Schema.String,
-  message: Schema.String,
-}) {}
-
 class ProjectNotDeletedError extends Schema.TaggedError<ProjectNotDeletedError>()(
   "ProjectNotDeletedError",
   {
@@ -53,12 +41,6 @@ class ProjectNotDeletedError extends Schema.TaggedError<ProjectNotDeletedError>(
     message: Schema.String,
   },
 ) {}
-
-class ProjectRestoreError extends Schema.TaggedError<ProjectRestoreError>()("ProjectRestoreError", {
-  code: Schema.tag("internal"),
-  name: Schema.String,
-  message: Schema.String,
-}) {}
 
 const alreadyDeletedError = (project: Project): ProjectAlreadyDeletedError =>
   new ProjectAlreadyDeletedError({
@@ -78,10 +60,7 @@ export {
   alreadyDeletedError,
   notDeletedError,
   ProjectAlreadyDeletedError,
-  ProjectCreateError,
-  ProjectDeleteError,
   ProjectNameAmbiguousError,
   ProjectNotFoundError,
   ProjectNotDeletedError,
-  ProjectRestoreError,
 }

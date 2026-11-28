@@ -3,17 +3,17 @@ import { Effect } from "effect"
 import type { ApplyDocument } from "@/domain/apply"
 import type { WriteAction } from "@/domain/plan"
 import type { SectionEditAction } from "@/domain/section"
-import type { LinearClientShape } from "@/linear/client"
+import type { MutationRunner } from "@/linear/mutation"
 import type { IssueWorkingSetFull } from "@/tracker/model"
 import type { ApplyPlanError, ApplyStep } from "@/tracker/plan"
 
 import { editSections } from "@/domain/body/section/batch"
 import { UpdateIssueResponse } from "@/linear/decode/issue"
+import { mutationValue } from "@/linear/mutation"
 import { updateIssueMutation } from "@/tracker/write/documents"
-import { unwrapIssue } from "@/tracker/write/model"
 
 type SectionDependencies = {
-  readonly client: LinearClientShape
+  readonly mutations: MutationRunner
 }
 
 const sectionAction = (ref: string, action: SectionEditAction, content: string): WriteAction => ({
@@ -58,13 +58,15 @@ const planSectionStep = Effect.fn("IssueApply.planSectionStep")(function* planSe
     execute:
       status === "skipped"
         ? Effect.void
-        : dependencies.client
-            .execute(
-              updateIssueMutation,
-              { id: snapshot.id, input: { description: edited.body } },
-              UpdateIssueResponse,
-            )
-            .pipe(Effect.flatMap((data) => unwrapIssue(data.issueUpdate))),
+        : dependencies.mutations
+            .run({
+              document: updateIssueMutation,
+              variables: { id: snapshot.id, input: { description: edited.body } },
+              response: UpdateIssueResponse,
+              select: (data) => mutationValue(data.issueUpdate.success, data.issueUpdate.issue),
+              message: "Linear did not update the issue sections.",
+            })
+            .pipe(Effect.asVoid),
   }
 })
 

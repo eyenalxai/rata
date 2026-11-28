@@ -5,10 +5,10 @@ import { Context, Effect, Layer, Schema } from "effect"
 import type { TeamNotFoundError, TeamResolutionError } from "@/api/team"
 import type { RepoConfigError } from "@/config/repo"
 import type { Label } from "@/domain/label"
-import type { LinearClientShape } from "@/linear/client"
 import type { Connection, PageOptions } from "@/linear/connection"
 import type { LinearApiError } from "@/linear/errors"
 import type { LinearGatewayShape } from "@/linear/gateway"
+import type { MutationRunner } from "@/linear/mutation"
 
 import { LinearClient } from "@/api/client"
 import { createLabelMutation, updateLabelMutation } from "@/api/label/queries"
@@ -18,6 +18,7 @@ import { findLabelByName } from "@/domain/label"
 import { collectConnection, pageSize } from "@/linear/connection"
 import { LabelPayload } from "@/linear/decode/label"
 import { LinearGateway } from "@/linear/gateway"
+import { makeMutationRunner, mutationValue } from "@/linear/mutation"
 
 class LabelNotFoundError extends Schema.TaggedError<LabelNotFoundError>()("LabelNotFoundError", {
   code: Schema.tag("not_found"),
@@ -104,7 +105,7 @@ type LabelOperations = {
 
 const makeLabelOperations = (
   gateway: LinearGatewayShape,
-  client: LinearClientShape,
+  mutations: MutationRunner,
   repoTeam: RepoTeam["Service"],
 ): LabelOperations => {
   const list = Effect.fn("LabelService.list")(function* listLabels(
@@ -154,18 +155,16 @@ const makeLabelOperations = (
     if (options.color !== undefined) {
       input.color = options.color
     }
-    const data = yield* client.execute(
-      createLabelMutation,
-      { input },
-      Schema.Struct({ issueLabelCreate: LabelPayload }),
-    )
-    if (!data.issueLabelCreate.success || data.issueLabelCreate.issueLabel === null) {
-      return yield* new LabelCreateError({
-        name: options.name,
-        message: `Linear did not create the label ${options.name}.`,
-      })
-    }
-    return { label: data.issueLabelCreate.issueLabel, created: true }
+    const label = yield* mutations.run({
+      document: createLabelMutation,
+      variables: { input },
+      response: Schema.Struct({ issueLabelCreate: LabelPayload }),
+      select: (payload) =>
+        mutationValue(payload.issueLabelCreate.success, payload.issueLabelCreate.issueLabel),
+      message: `Linear did not create the label ${options.name}.`,
+      failure: (message) => new LabelCreateError({ name: options.name, message }),
+    })
+    return { label, created: true }
   })
 
   const update = Effect.fn("LabelService.update")(function* updateLabel(
@@ -189,18 +188,15 @@ const makeLabelOperations = (
     if (options.color !== undefined) {
       input.color = options.color
     }
-    const data = yield* client.execute(
-      updateLabelMutation,
-      { id, input },
-      Schema.Struct({ issueLabelUpdate: LabelPayload }),
-    )
-    if (!data.issueLabelUpdate.success || data.issueLabelUpdate.issueLabel === null) {
-      return yield* new LabelUpdateError({
-        ref,
-        message: `Linear did not update the label ${ref}.`,
-      })
-    }
-    return data.issueLabelUpdate.issueLabel
+    return yield* mutations.run({
+      document: updateLabelMutation,
+      variables: { id, input },
+      response: Schema.Struct({ issueLabelUpdate: LabelPayload }),
+      select: (payload) =>
+        mutationValue(payload.issueLabelUpdate.success, payload.issueLabelUpdate.issueLabel),
+      message: `Linear did not update the label ${ref}.`,
+      failure: (message) => new LabelUpdateError({ ref, message }),
+    })
   })
 
   return { byName, create, list, listAvailable, update }
@@ -217,9 +213,11 @@ class LabelService extends Context.Service<
       const client = yield* LinearClient
       const repoTeam = yield* RepoTeam
       return LabelService.of({
-        ...makeLabelOperations(gateway, client, repoTeam),
-        withKey: (apiKey) =>
-          makeLabelOperations(gateway.withKey(apiKey), client.withKey(apiKey), repoTeam),
+        ...makeLabelOperations(gateway, makeMutationRunner(client), repoTeam),
+        withKey: (apiKey) => {
+          const scoped = client.withKey(apiKey)
+          return makeLabelOperations(gateway.withKey(apiKey), makeMutationRunner(scoped), repoTeam)
+        },
       })
     }),
   )

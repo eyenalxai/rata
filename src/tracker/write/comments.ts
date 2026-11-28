@@ -3,6 +3,7 @@ import { Effect, Option, Result } from "effect"
 import type { CommentId, IssueId } from "@/domain/id"
 import type { LinearClientShape } from "@/linear/client"
 import type { IssueComment } from "@/linear/decode/issue"
+import type { MutationRunner } from "@/linear/mutation"
 import type { IssueWriteFailure } from "@/tracker/write/model"
 import type { makeIssueWriteResolvers } from "@/tracker/write/resolvers"
 import type { makeVisibilityChecks } from "@/tracker/write/visibility"
@@ -10,16 +11,17 @@ import type { CommentCreateOptions, CommentCreateResult } from "@/tracker/write/
 
 import { dedupeCommentId } from "@/domain/comment"
 import { CommentByIdResponse, CreateCommentResponse } from "@/linear/decode/issue"
+import { mutationValue } from "@/linear/mutation"
 import { commentByIdQuery, createCommentMutation } from "@/tracker/write/documents"
-import { unwrapComment } from "@/tracker/write/model"
 
 type CommentDependencies = {
   readonly client: LinearClientShape
+  readonly mutations: MutationRunner
   readonly resolvers: ReturnType<typeof makeIssueWriteResolvers>
   readonly visibility: ReturnType<typeof makeVisibilityChecks>
 }
 
-const makeCommentWrites = ({ client, resolvers, visibility }: CommentDependencies) => {
+const makeCommentWrites = ({ client, mutations, resolvers, visibility }: CommentDependencies) => {
   const findComment = Effect.fn("IssueWriter.findComment")(function* findComment(
     commentId: CommentId,
   ): Effect.fn.Return<Option.Option<IssueComment>, IssueWriteFailure> {
@@ -32,13 +34,13 @@ const makeCommentWrites = ({ client, resolvers, visibility }: CommentDependencie
   })
 
   const postComment = (issueId: IssueId, body: string, id: CommentId | undefined) =>
-    client
-      .execute(
-        createCommentMutation,
-        { input: id === undefined ? { issueId, body } : { issueId, body, id } },
-        CreateCommentResponse,
-      )
-      .pipe(Effect.flatMap((data) => unwrapComment(data.commentCreate)))
+    mutations.run({
+      document: createCommentMutation,
+      variables: { input: id === undefined ? { issueId, body } : { issueId, body, id } },
+      response: CreateCommentResponse,
+      select: (data) => mutationValue(data.commentCreate.success, data.commentCreate.comment),
+      message: "Linear did not create the comment.",
+    })
 
   const resolveCreate = Effect.fn("IssueWriter.resolveCommentCreate")(
     function* resolveCommentCreate(ref: string, options: CommentCreateOptions) {

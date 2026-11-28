@@ -252,6 +252,11 @@ Linear requests time out after 30 seconds. Set `RATA_LINEAR_TIMEOUT` to an
 Effect duration string such as `10 seconds` or `500 millis` to change the limit.
 A timeout surfaces as the retryable `network` error.
 
+Reads retry a network fault, a 5xx or a 429 up to three times. Writes retry only
+a 429. A write that asks for a wait longer than 30 seconds fails with
+`rate_limited`, `retryAfterSeconds` and exit code 6 instead of sleeping. A 5xx
+after a write does not run the mutation again.
+
 ### Exit codes
 
 Every failure exits with the code of its class. The code is stable, so a script

@@ -269,6 +269,7 @@ const makeMemoryGateway = (seed: MemorySeed): LinearGatewayShape => {
   }) as LinearGatewayShape["client"]["execute"]
   const executeWithKey = (() =>
     Effect.fail(unsupported())) as LinearGatewayShape["client"]["executeWithKey"]
+  const executeMutationAttempt = execute
   const viewer = Effect.succeed(seed.viewer)
   const rejectedKeys = new Set<string>(seed.rejectedKeys)
 
@@ -289,6 +290,7 @@ const makeMemoryGateway = (seed: MemorySeed): LinearGatewayShape => {
 
   const client: LinearGatewayShape["client"] = {
     execute,
+    executeMutationAttempt,
     executeWithKey,
     viewer,
     viewerWithKey,

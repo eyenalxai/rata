@@ -5,11 +5,13 @@ import { issueChild, makeIssue, seed, viewer } from "@test/apply/fixtures"
 import { lastJson, runIssueMemory } from "@test/cli-harness"
 import { makeMemoryGateway } from "@test/fake-linear/gateway/memory"
 import { describe, expect, test } from "bun:test"
-import { Option, Schema, Stream } from "effect"
+import { Effect, Option, Redacted, Schema, Stream } from "effect"
+import { HttpClient, HttpClientResponse } from "effect/http"
 
 import type { LinearGatewayShape } from "@/linear/gateway"
 
 import { userId } from "@/domain/id"
+import { makeClient } from "@/linear/client"
 
 const recordOf = (value: unknown): Record<string, unknown> =>
   Option.getOrThrow(Schema.decodeUnknownOption(Schema.Record(Schema.String, Schema.Unknown))(value))
@@ -175,6 +177,42 @@ describe("issue handoff", () => {
     expect(afterRetry.prs).toHaveLength(1)
     expect(afterRetry.comments).toHaveLength(1)
     expect(afterRetry.sections).toHaveLength(1)
+  })
+
+  test("fails the handoff when Linear returns no attachment", async () => {
+    const prUrl = "https://github.com/acme/rata/pull/99"
+    const issue = makeIssue({ identifier: "RAT-51", title: "Null attachment" })
+    const seedValue = seed({ issues: [issue] })
+    const base = makeMemoryGateway(seedValue)
+    const http = HttpClient.make((request) =>
+      Effect.succeed(
+        HttpClientResponse.fromWeb(
+          request,
+          Response.json({
+            data: { attachmentLinkGitHubPR: { success: true, attachment: null } },
+          }),
+        ),
+      ),
+    )
+    const gateway: LinearGatewayShape = {
+      ...base,
+      client: makeClient(http, () => Effect.succeed(Redacted.make("test-key"))),
+    }
+    const document = JSON.stringify({ pr: prUrl })
+    const { lines, exit } = await run(
+      seedValue,
+      gateway,
+      ["handoff", "RAT-51", "--file", "-"],
+      document,
+    )
+
+    expect(exit.code).toBe(1)
+    expect(resultOf(lines)).toMatchObject({ status: "failed" })
+    const error = recordOf(resultOf(lines).error)
+    expect(error).toMatchObject({
+      code: "internal",
+      message: "Linear did not attach the pull request.",
+    })
   })
 })
 

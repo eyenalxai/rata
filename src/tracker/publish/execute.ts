@@ -1,11 +1,12 @@
 import { Effect, Result } from "effect"
 
-import type { LinearClientShape } from "@/linear/client"
+import type { MutationRunner } from "@/linear/mutation"
 import type { MutableNodeResults } from "@/tracker/publish/execute/results"
 import type { PublishErrorClassifier, PublishPlan, PublishResult } from "@/tracker/publish/model"
 
 import { TrackerError } from "@/domain/error"
 import { CreateRelationResponse, IssueBatchCreateResponse } from "@/linear/decode/issue"
+import { mutationValue } from "@/linear/mutation"
 import { issueBatchCreateMutation } from "@/tracker/publish/documents"
 import {
   actionsFrom,
@@ -25,7 +26,7 @@ const batchTarget = (batch: PublishPlan["batches"][number]): string =>
   batch.map((node) => node.key).join(", ")
 
 const executePublish = Effect.fn("IssuePublish.execute")(function* runPublish(
-  client: LinearClientShape,
+  mutations: MutationRunner,
   plan: PublishPlan,
   classifyError: PublishErrorClassifier,
 ): Effect.fn.Return<PublishResult> {
@@ -33,11 +34,14 @@ const executePublish = Effect.fn("IssuePublish.execute")(function* runPublish(
   const edges = initialEdgeResults(plan)
   for (const batch of plan.batches) {
     const outcome = yield* Effect.result(
-      client.execute(
-        issueBatchCreateMutation,
-        { input: { issues: batch.map((node) => node.input) } },
-        IssueBatchCreateResponse,
-      ),
+      mutations.run({
+        document: issueBatchCreateMutation,
+        variables: { input: { issues: batch.map((node) => node.input) } },
+        response: IssueBatchCreateResponse,
+        select: (data) =>
+          mutationValue(data.issueBatchCreate.success, data.issueBatchCreate.issues),
+        message: "Linear did not create the issue batch.",
+      }),
     )
     if (Result.isFailure(outcome)) {
       nodes = yield* markBatchFailed(nodes, batch)
@@ -55,28 +59,7 @@ const executePublish = Effect.fn("IssuePublish.execute")(function* runPublish(
         classifyError,
       )
     }
-    const payload = outcome.success.issueBatchCreate
-    if (!payload.success) {
-      nodes = yield* markBatchFailed(nodes, batch)
-      return yield* failureResult(
-        plan,
-        nodes,
-        edges,
-        {
-          action: "create",
-          target: batchTarget(batch),
-          status: "failed",
-          changes: { keys: batch.map((node) => node.key) },
-        },
-        new TrackerError({
-          code: "internal",
-          message: "Linear did not create the issue batch.",
-          hint: null,
-        }),
-        classifyError,
-      )
-    }
-    const byId = new Map(payload.issues.map((issue) => [String(issue.id), issue] as const))
+    const byId = new Map(outcome.success.map((issue) => [String(issue.id), issue] as const))
     for (const node of batch) {
       const issue = byId.get(node.id)
       if (issue === undefined) {
@@ -123,13 +106,15 @@ const executePublish = Effect.fn("IssuePublish.execute")(function* runPublish(
       continue
     }
     const outcome = yield* Effect.result(
-      client.execute(
-        createRelationMutation,
-        { input: { issueId: edge.fromId, relatedIssueId: edge.toId, type: "blocks" } },
-        CreateRelationResponse,
-      ),
+      mutations.runUnit({
+        document: createRelationMutation,
+        variables: { input: { issueId: edge.fromId, relatedIssueId: edge.toId, type: "blocks" } },
+        response: CreateRelationResponse,
+        success: (data) => data.issueRelationCreate.success,
+        message: "Linear did not create the blocking edge.",
+      }),
     )
-    if (Result.isFailure(outcome) || !outcome.success.issueRelationCreate.success) {
+    if (Result.isFailure(outcome)) {
       edges[index] = { ...current, action: "failed" }
       return yield* failureResult(
         plan,
@@ -141,13 +126,7 @@ const executePublish = Effect.fn("IssuePublish.execute")(function* runPublish(
           status: "failed",
           changes: { from: edge.from, to: edge.to, type: "blocks" },
         },
-        Result.isFailure(outcome)
-          ? outcome.failure
-          : new TrackerError({
-              code: "internal",
-              message: "Linear did not create the blocking edge.",
-              hint: null,
-            }),
+        outcome.failure,
         classifyError,
       )
     }
