@@ -145,8 +145,7 @@ they explore the codebase. Use these terms; do not drift to synonyms.
 - **Root**: the command tree and its **command surface**, built together by
   `createRoot`; `runCli` provides the surface to commands.
 - **Command surface**: the command names, parameters, examples and global
-  parameters derived from the root; status, doctor and the docs generator read
-  it.
+  parameters derived from the root.
 - **Repository config**: the team, project and workspace profile that rata
   applies to one repository. `rata admin link` writes it to the local database, and
   commands read it from any subdirectory.
@@ -170,12 +169,6 @@ they explore the codebase. Use these terms; do not drift to synonyms.
   `rata status` reports it as `cache.ageSeconds`.
 - **Warm read**: a read that resolves the team context from the cache. A cold
   read or `rata status --refresh` reads Linear and updates the cache.
-- **Triage map**: the map from the canonical triage roles to the label strings
-  in this tracker, parsed from `docs/agents/triage-labels.md`. The document
-  declares a canonical label header; a document without it is a validation
-  error.
-- **Tracker document health**: whether `docs/agents/issue-tracker.md` exists
-  and names the rata skill. `rata status` reports it in `docs.tracker`.
 - **Read-after-write check** (short: **visibility check**): the bounded re-read
   that `issue comment` and `issue create --parent` run after a write. It reports
   **visible**: `true` when the new object appears, `false` when the bound

@@ -4,7 +4,6 @@ import { EOL } from "node:os"
 
 import type { KeySource } from "@/config/auth"
 import type { DefaultsDocument } from "@/config/defaults"
-import type { ContextDocs, TriageMap } from "@/context/docs"
 import type { ResolvedContext, ResolvedTeam } from "@/context/model"
 import type { TeamLabel, TeamMember, TeamPriority, TeamState } from "@/linear/decode/team"
 import type { Viewer } from "@/linear/decode/viewer"
@@ -12,11 +11,8 @@ import type { Viewer } from "@/linear/decode/viewer"
 import { warningLine } from "@/cli/output"
 import { defineCommand, selectOutput } from "@/cli/spec"
 import { statusFullShape, statusShape } from "@/cli/status/shape"
-import { CommandSurface } from "@/cli/surface"
 import { defaultsDocument, formatDefaults } from "@/config/defaults"
-import { readContextDocs } from "@/context/docs"
 import { ContextResolver } from "@/context/resolve"
-import { trackerCommandWarning } from "@/docs/check"
 
 type StatusViewer = {
   readonly id: string
@@ -62,9 +58,7 @@ type StatusDocument = {
   readonly defaults: DefaultsDocument | null
   readonly states: readonly TeamState[]
   readonly labels: readonly TeamLabel[]
-  readonly triage: TriageMap | null
   readonly cache: StatusCache | null
-  readonly docs: ContextDocs["docs"]
   readonly warning: string | null
   readonly teamDetail?: StatusTeamDetail | null
 }
@@ -72,7 +66,6 @@ type StatusDocument = {
 type StatusInput = {
   readonly context: ResolvedContext
   readonly viewer: Viewer
-  readonly docs: ContextDocs
   readonly full: boolean
 }
 
@@ -98,23 +91,6 @@ const names = (values: readonly { readonly name: string }[]): string => {
   return values.map((value) => value.name).join(", ")
 }
 
-const docStatus = (health: ContextDocs["docs"]["tracker"]): string => {
-  if (!health.exists) {
-    return "missing"
-  }
-  return health.healthy === true ? "ok" : "warn"
-}
-
-const docsLine = (docs: ContextDocs["docs"]): string =>
-  `tracker ${docStatus(docs.tracker)}, triage ${docStatus(docs.triage)}`
-
-const statusWarning = (teamWarning: string | null, docs: ContextDocs["docs"]): string | null => {
-  const warnings = [teamWarning, docs.tracker.warning, docs.triage.warning].filter(
-    (warning): warning is string => warning !== null,
-  )
-  return warnings.length === 0 ? null : warnings.join(" ")
-}
-
 const teamSummary = (team: ResolvedTeam | null): StatusTeam | null =>
   team === null ? null : { id: team.detail.id, key: team.detail.key, name: team.detail.name }
 
@@ -127,7 +103,7 @@ const statusCache = (team: ResolvedTeam | null): StatusCache | null =>
       }
 
 const statusDocument = (input: StatusInput): StatusDocument => {
-  const { context, viewer, docs } = input
+  const { context, viewer } = input
   const linked = context.storedTeam !== null
   const team = context.team
   const isLinked = linked && team !== null
@@ -154,10 +130,8 @@ const statusDocument = (input: StatusInput): StatusDocument => {
     defaults: isLinked ? defaultsDocument(context.defaults) : null,
     states: context.states,
     labels: context.labels,
-    triage: docs.triage,
     cache: statusCache(team),
-    docs: docs.docs,
-    warning: statusWarning(context.warning, docs.docs),
+    warning: context.warning,
     ...(input.full ? { teamDetail: teamDetail ?? null } : {}),
   }
 }
@@ -175,9 +149,6 @@ const teamLine = (team: StatusTeam | null, storedTeam: string | undefined): stri
   return `missing key ${storedTeam} (run rata admin link --team ${storedTeam})`
 }
 
-const triageLine = (triage: TriageMap | null): string =>
-  triage === null ? "none" : `${Object.keys(triage.roles).length} roles (${triage.source})`
-
 const cacheLine = (cache: StatusCache | null): string =>
   cache === null ? "none" : `${cache.ageSeconds}s old`
 
@@ -191,9 +162,7 @@ const statusText = (document: StatusDocument, storedTeam: string | undefined): s
     row("defaults:", document.defaults === null ? "none" : formatDefaults(document.defaults)),
     row("states:", names(document.states)),
     row("labels:", names(document.labels)),
-    row("triage:", triageLine(document.triage)),
     row("cache:", cacheLine(document.cache)),
-    row("docs:", docsLine(document.docs)),
     row("viewer:", `${document.viewer.name} <${document.viewer.email}>`),
     row("org:", `${document.viewer.organization.name} (${document.viewer.organization.urlKey})`),
     ...(document.teamDetail === undefined || document.teamDetail === null
@@ -211,7 +180,7 @@ const statusText = (document: StatusDocument, storedTeam: string | undefined): s
   ].join(EOL)
 
 const statusSpec = defineCommand("status", {
-  summary: "Show the repository, workspace, team context and tracker document health",
+  summary: "Show the repository, workspace, team context and viewer",
   examples: [
     {
       command: "rata status",
@@ -236,17 +205,12 @@ const statusSpec = defineCommand("status", {
   run: (input, control) =>
     Effect.gen(function* status() {
       const resolver = yield* ContextResolver
-      const surface = yield* CommandSurface
 
       const context = yield* resolver.resolve({ refresh: input.refresh })
       const viewer = yield* resolver.viewer(context)
-      const docs = yield* readContextDocs(context.root, (content, file) =>
-        trackerCommandWarning(content, surface, file),
-      )
       const document = statusDocument({
         context,
         viewer,
-        docs,
         full: input.full,
       })
       if (control.format === "text" && document.warning !== null) {

@@ -1,7 +1,5 @@
-import type { PlatformError } from "effect/PlatformError"
-
 import { eq, inArray } from "drizzle-orm"
-import { Console, Context, Effect, FileSystem, Layer, Option, Path, Result, Schema } from "effect"
+import { Context, Effect, Layer, Option, Result, Schema } from "effect"
 
 import type { RepositoryLocation } from "@/config/repo-identity"
 import type { RepoConfig } from "@/config/repo/model"
@@ -9,7 +7,6 @@ import type { TeamId } from "@/domain/id"
 
 import { firstStoredKey, RepositoryIdentity } from "@/config/repo-identity"
 import { DefaultLabelsJson, decodeStoredRepository } from "@/config/repo/decode"
-import { fromLegacyConfig, RepoConfigJson } from "@/config/repo/legacy"
 import { Database } from "@/db/database"
 import { repositories } from "@/db/schema"
 import { isUuid } from "@/domain/id"
@@ -20,12 +17,6 @@ class RepoConfigError extends Schema.TaggedError<RepoConfigError>()("RepoConfigE
   message: Schema.String,
   cause: Schema.optional(Schema.Defect()),
 }) {}
-
-const describeStoreFailure =
-  (action: string) =>
-  (target: string) =>
-  (cause: PlatformError): RepoConfigError =>
-    new RepoConfigError({ message: `Could not ${action} ${target}.`, cause })
 
 const describeQueryFailure =
   (action: string) =>
@@ -55,8 +46,6 @@ class RepoConfigService extends Context.Service<RepoConfigService, RepoConfigSha
         Effect.mapError((cause) => new RepoConfigError({ message: cause.message, cause })),
       )
       const identity = yield* RepositoryIdentity
-      const fs = yield* FileSystem.FileSystem
-      const path = yield* Path.Path
 
       const locate = (directory: string) =>
         identity
@@ -119,115 +108,20 @@ class RepoConfigService extends Context.Service<RepoConfigService, RepoConfigSha
           .pipe(Effect.mapError(describeQueryFailure("write")))
       })
 
-      const legacyRoot = Effect.fn("RepoConfig.legacyRoot")(function* findLegacyRoot(
-        directory: string,
-      ) {
-        let current = directory
-        while (true) {
-          const entry = path.join(current, ".git")
-          const entryExists = yield* fs
-            .exists(entry)
-            .pipe(Effect.mapError(describeStoreFailure("read")(entry)))
-          if (entryExists) {
-            return Option.some(current)
-          }
-          const parent = path.dirname(current)
-          if (parent === current) {
-            return Option.none<string>()
-          }
-          current = parent
-        }
-      })
-
-      const legacyCandidates = Effect.fn("RepoConfig.legacyCandidates")(
-        function* collectLegacyCandidates(directory: string) {
-          const start = path.resolve(directory)
-          const root = yield* legacyRoot(start)
-          const candidates = [start]
-          let current = start
-          while (Option.isSome(root) && current !== root.value) {
-            current = path.dirname(current)
-            candidates.push(current)
-          }
-          return candidates
-        },
-      )
-
-      const findLegacyFile = Effect.fn("RepoConfig.findLegacyFile")(function* findNearestLegacyFile(
-        directory: string,
-      ) {
-        const candidates = yield* legacyCandidates(directory)
-        for (const candidate of candidates) {
-          const file = path.join(candidate, ".rata.json")
-          const fileExists = yield* fs
-            .exists(file)
-            .pipe(Effect.mapError(describeStoreFailure("read")(file)))
-          if (fileExists) {
-            return Option.some(file)
-          }
-        }
-        return Option.none<string>()
-      })
-
-      const removeLegacy = Effect.fn("RepoConfig.removeLegacy")(function* removeLegacyFile(
-        file: string,
-      ) {
-        yield* fs
-          .remove(file)
-          .pipe(
-            Effect.catchTag("PlatformError", (error) =>
-              error.reason._tag === "NotFound"
-                ? Effect.void
-                : Console.error(
-                    `warning: Could not remove the legacy repository config at ${file}. Delete it to finish the migration.`,
-                  ),
-            ),
-          )
-      })
-
-      const importLegacy = Effect.fn("RepoConfig.importLegacy")(function* importLegacyFile(
-        key: string,
-        file: string,
-      ) {
-        const content = yield* fs
-          .readFileString(file)
-          .pipe(Effect.mapError(describeStoreFailure("read")(file)))
-        const decoded = Schema.decodeResult(RepoConfigJson)(content)
-        if (Result.isFailure(decoded)) {
-          return yield* new RepoConfigError({
-            message: `The repository config at ${file} is not valid JSON.`,
-          })
-        }
-        const imported = fromLegacyConfig(decoded.success)
-        if (Result.isFailure(imported)) {
-          return yield* new RepoConfigError({
-            message: `The repository config at ${file} has ${imported.failure}`,
-          })
-        }
-        yield* upsert(key, imported.success)
-        yield* removeLegacy(file)
-        yield* Console.error(`Migrated repository config from ${file}.`)
-        return Option.some(imported.success)
-      })
-
       const read = Effect.fn("RepoConfig.read")(function* readConfig(directory: string) {
         const location = yield* locate(directory)
         const row = yield* findRow(location)
-        if (Option.isSome(row)) {
-          const config = decodeStoredRepository(row.value)
-          if (Result.isFailure(config)) {
-            return yield* new RepoConfigError({
-              message: config.failure.message,
-              cause: config.failure.cause,
-            })
-          }
-          return Option.some(config.success)
-        }
-        const file = yield* findLegacyFile(directory)
-        if (Option.isNone(file)) {
+        if (Option.isNone(row)) {
           return Option.none<RepoConfig>()
         }
-        return yield* importLegacy(location.key, file.value)
+        const config = decodeStoredRepository(row.value)
+        if (Result.isFailure(config)) {
+          return yield* new RepoConfigError({
+            message: config.failure.message,
+            cause: config.failure.cause,
+          })
+        }
+        return Option.some(config.success)
       })
 
       const write = Effect.fn("RepoConfig.write")(function* writeConfig(

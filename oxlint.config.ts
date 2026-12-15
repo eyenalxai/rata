@@ -195,10 +195,9 @@ export default defineConfig({
       },
     },
     {
-      // main.ts and the docs generator are application entry points. They own
-      // the final platform layer, so providing it there is the intended
-      // boundary.
-      files: ["src/main.ts", "src/docs/generate.ts"],
+      // main.ts is the application entry point. It owns the final platform
+      // layer, so providing it there is the intended boundary.
+      files: ["src/main.ts"],
       rules: {
         "effecttsgo/strict-effect-provide": "off",
       },

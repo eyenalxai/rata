@@ -25,6 +25,7 @@ const removed = [
   ["team", "list"],
   ["project", "list"],
   ["label", "list"],
+  ["admin", "doctor"],
 ] as const
 
 describe("the root surface", () => {

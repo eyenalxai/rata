@@ -1,5 +1,4 @@
 import { arrayField, objectField, scalarField } from "@/cli/field/shape"
-import { triageRoles } from "@/context/docs"
 
 const defaultsShape = objectField({
   assignee: scalarField,
@@ -21,23 +20,9 @@ const labelShape = objectField({
   scope: scalarField,
 })
 
-const triageRoleShape = Object.fromEntries(triageRoles.map((role) => [role, scalarField]))
-
-const triageShape = objectField({
-  source: scalarField,
-  roles: objectField(triageRoleShape),
-})
-
 const cacheShape = objectField({
   ageSeconds: scalarField,
   fetchedAt: scalarField,
-})
-
-const docHealthShape = objectField({
-  path: scalarField,
-  exists: scalarField,
-  healthy: scalarField,
-  warning: scalarField,
 })
 
 const teamDetailShape = objectField({
@@ -87,12 +72,7 @@ const statusFields = {
   defaults: defaultsShape,
   states: arrayField(stateShape),
   labels: arrayField(labelShape),
-  triage: triageShape,
   cache: cacheShape,
-  docs: objectField({
-    tracker: docHealthShape,
-    triage: docHealthShape,
-  }),
   warning: scalarField,
 } as const
 
