@@ -12,9 +12,8 @@ the output is deterministic.
 The project is in early development. This repository is the first user: its own
 work is tracked in Linear and driven with `rata`. The CLI has five roots:
 `status`, `issue`, `triage`, `map` and `admin`. `admin` holds the setup commands
-and a read-only GraphQL escape hatch. See **Changes in 0.12.0** for the current
-contract changes and **Changes in 0.11.0** for the five-root surface and the
-removed commands.
+and a read-only GraphQL escape hatch. See **Changes in 0.13.0** for the current
+contract changes and **Changes in 0.12.0** for the previous release.
 
 ## For agents
 
@@ -1158,6 +1157,14 @@ The lifecycle commands use the same plan/apply engine. The removed write forms (
 `issue section`, `issue assign`, `issue unassign`, `issue reopen`, `issue link`,
 `issue unlink`, the old `issue comment` subcommands and the old `issue close
 --comment` flag) exit 2 with a `usage` error.
+
+## Changes in 0.13.0
+
+- `rata` no longer reads, parses, checks or writes repository Markdown documents.
+- `rata status` drops the `docs` and `triage` fields and their human output lines.
+- `rata admin doctor` is removed and exits 2 as an unknown subcommand.
+- `bun run docs:generate`, `bun run docs:check`, `src/docs/` and the generated command blocks are removed. The docs are hand-maintained.
+- Repository config reads only SQLite. Legacy `.rata.json` files are not imported or deleted.
 
 ## Changes in 0.12.0
 
