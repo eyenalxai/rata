@@ -1,14 +1,7 @@
 import type { Handler } from "@test/fake-linear/model"
 
 import { makeFakeLinear } from "@test/fake-linear"
-import {
-  lastJson,
-  missingDocs,
-  profiles,
-  runStatus,
-  statusViewer,
-  team,
-} from "@test/fixtures/status"
+import { lastJson, profiles, runStatus, statusViewer, team } from "@test/fixtures/status"
 import { describe, expect, test } from "bun:test"
 import { Option, Schema } from "effect"
 
@@ -60,8 +53,6 @@ describe("status", () => {
       defaults: { assignee: null, labels: [], priority: null },
       states: [],
       labels: [],
-      triage: null,
-      docs: missingDocs,
       warning: null,
     })
     expect(cache?.ageSeconds).toBe(0)
@@ -121,8 +112,6 @@ describe("status", () => {
       defaults: { assignee: null, labels: [], priority: null },
       states: [],
       labels: [],
-      triage: null,
-      docs: missingDocs,
       warning: null,
     })
     expect(cache?.ageSeconds).toBe(0)
@@ -146,9 +135,7 @@ describe("status", () => {
       defaults: null,
       states: [],
       labels: [],
-      triage: null,
       cache: null,
-      docs: missingDocs,
       warning:
         "The stored team key GONE no longer exists. Run `rata admin team list` to see the team keys, then run `rata admin link --team <key>` to repair the link.",
     })

@@ -13,21 +13,21 @@ description: Drive Linear from the terminal with the rata CLI — read and write
 
 ```bash
 command -v rata      # the binary is installed
-rata status          # repo, team, states, labels, triage, cache age, docs, viewer
+rata status          # repo, team, states, labels, cache age, viewer
 ```
 
-`status` works without a link. It reports the viewer, the team context and the
-tracker document health. Fix a failed first command before you retry.
+`status` works without a link. It reports the viewer and the team context. Fix a
+failed first command before you retry.
 
 ## Five roots
 
-| Root     | Use                                                                             |
-| -------- | ------------------------------------------------------------------------------- |
-| `status` | The cached context, the viewer and the document health                          |
-| `issue`  | Read the working set and write issues                                           |
-| `triage` | Not available yet.                                                              |
-| `map`    | Not available yet.                                                              |
-| `admin`  | Setup: auth, link, unlink, workspace, config, team, project, label, doctor, api |
+| Root     | Use                                                                     |
+| -------- | ----------------------------------------------------------------------- |
+| `status` | The cached context and the viewer                                       |
+| `issue`  | Read the working set and write issues                                   |
+| `triage` | Not available yet.                                                      |
+| `map`    | Not available yet.                                                      |
+| `admin`  | Setup: auth, link, unlink, workspace, config, team, project, label, api |
 
 The setup commands live under `admin`:
 
@@ -40,9 +40,6 @@ The setup commands live under `admin`:
   timezone. A warm read keeps the linked key and repairs only a stale team UUID;
   use `--refresh` to fetch a renamed key. Follow the repair hint when `status`
   reports a missing team.
-- `rata admin doctor` checks the known `rata` commands and removed flags in the
-  tracker document.
-  `--write` repairs the generated command block.
 - `rata admin api --query "<graphql>"` is the read-only escape hatch. It rejects
   mutations and subscriptions and never prints the key.
 

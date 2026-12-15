@@ -12,10 +12,9 @@ the output is deterministic.
 The project is in early development. This repository is the first user: its own
 work is tracked in Linear and driven with `rata`. The CLI has five roots:
 `status`, `issue`, `triage`, `map` and `admin`. `admin` holds the setup commands
-and a read-only GraphQL escape hatch. The command registry generates the
-reference and the tracker command block; run `bun run docs:generate` after a
-command change. See **Changes in 0.12.0** for the current contract changes and
-**Changes in 0.11.0** for the five-root surface and the removed commands.
+and a read-only GraphQL escape hatch. See **Changes in 0.12.0** for the current
+contract changes and **Changes in 0.11.0** for the five-root surface and the
+removed commands.
 
 ## For agents
 
@@ -55,7 +54,7 @@ pbpaste | rata admin auth login --with-token   # store a Linear API key
 pbpaste | rata admin auth login --with-token --workspace work  # store a key as a profile
 rata admin workspace list                      # list profiles: viewer and organization
 rata admin workspace use work                  # select the default profile
-rata status                                    # show the repo, team context, docs and viewer in one call
+rata status                                    # show the repo, team context and viewer in one call
 rata admin team list                           # list teams: key, name, id
 rata admin team show RAT                       # show a team's states, labels, members and priorities
 rata admin team create --name "Scratch" --key SCR   # create a team
@@ -69,7 +68,6 @@ rata admin link --team RAT                     # bind this repository to a Linea
 rata admin config set --assignee me --label enhancement --priority medium  # defaults
 rata admin config show                         # read the issue defaults
 rata admin unlink                              # remove the stored link of this repository
-rata admin doctor                              # check the tracker command block
 rata admin api --query "query Viewer { viewer { id } }"  # read-only GraphQL
 rata issue RAT-42                              # one call: body, sections, blockers, PRs, children, frontier
 rata issue RAT-42 --comments                   # add the comments
@@ -99,20 +97,19 @@ repository `workspace` of the repository config, the `default` profile.
 
 ## Admin
 
-`admin` holds ten commands:
+`admin` holds nine commands:
 
-| Command           | Purpose                                                 |
-| ----------------- | ------------------------------------------------------- |
-| `admin auth`      | Store, inspect and remove workspace profiles            |
-| `admin link`      | Bind this repository to a team and set its timezone     |
-| `admin unlink`    | Remove the stored repository link                       |
-| `admin workspace` | List the profiles and select the default                |
-| `admin config`    | Read and change the issue defaults of this repository   |
-| `admin team`      | List, show, create and delete teams                     |
-| `admin project`   | List, create, delete and restore projects               |
-| `admin label`     | List, create and edit the labels of a team              |
-| `admin doctor`    | Check the tracker document and repair its command block |
-| `admin api`       | Run a read-only GraphQL query against Linear            |
+| Command           | Purpose                                               |
+| ----------------- | ----------------------------------------------------- |
+| `admin auth`      | Store, inspect and remove workspace profiles          |
+| `admin link`      | Bind this repository to a team and set its timezone   |
+| `admin unlink`    | Remove the stored repository link                     |
+| `admin workspace` | List the profiles and select the default              |
+| `admin config`    | Read and change the issue defaults of this repository |
+| `admin team`      | List, show, create and delete teams                   |
+| `admin project`   | List, create, delete and restore projects             |
+| `admin label`     | List, create and edit the labels of a team            |
+| `admin api`       | Run a read-only GraphQL query against Linear          |
 
 The old root commands (`auth`, `whoami`, `config`, `link`, `unlink`, `workspace`,
 `team`, `project`, `label`) exit 2 as unknown subcommands. `whoami` is gone;
@@ -122,26 +119,6 @@ The old root commands (`auth`, `whoami`, `config`, `link`, `unlink`, `workspace`
 mutations and subscriptions before it sends a request. The JSON output is one
 `{ data }` object with the raw GraphQL response, and the command never prints the
 API key. It uses the same key resolution as every other command.
-
-`admin doctor` reads `docs/agents/issue-tracker.md`, finds the known `rata` commands
-and compares their paths with the command registry. It reports a stale form with its
-replacement. `--write` rewrites the block between
-`<!-- rata:commands:begin -->` and `<!-- rata:commands:end -->`. It writes only
-that file under the repository.
-
-## Generated docs
-
-`skills/rata/reference.md` and the tracker command block come from the command
-registry. Do not edit their generated blocks by hand.
-
-```bash
-bun run docs:generate   # rewrite both blocks
-bun run docs:check      # fail when either block is stale
-```
-
-`status` runs the same cheap check and reports a stale tracker document in
-`docs.tracker`. The test suite checks the generated files, so a stale block
-fails `bun run check`.
 
 ## One spelling per operation
 
@@ -185,9 +162,8 @@ document keeps its named sections. A write prints its result object.
 | `issue list`                                                | `{ issues, pageInfo }`; `--relations` adds the six relation groups                                                                               |
 | `issue search`                                              | `{ issues, pageInfo }`; ten summary rows by default, no description                                                                              |
 | `admin team list`, `admin project list`, `admin label list` | `{ <plural>, pageInfo }`                                                                                                                         |
-| `status`                                                    | Named sections: `repository`, `workspace`, `viewer`, `team`, `project`, `defaults`, `states`, `labels`, `triage`, `cache`, `docs`, `warning`     |
+| `status`                                                    | Named sections: `repository`, `workspace`, `viewer`, `team`, `project`, `defaults`, `states`, `labels`, `cache`, `warning`                       |
 | `admin config show`                                         | `{ defaults }`                                                                                                                                   |
-| `admin doctor`                                              | `{ document, healthy, stale, block, written }`                                                                                                   |
 | `admin api`                                                 | `{ data }` with the raw GraphQL response                                                                                                         |
 | A write                                                     | The write result object                                                                                                                          |
 
@@ -223,10 +199,8 @@ rata status
 rata status --format text
 ```
 
-A reordered table parses by header name. A headerless or incomplete
-document is an unhealthy `docs.triage` with a warning; `status` still prints the
-rest. The first state or label resolution after a cache miss fetches the full
-team detail; later calls use the cache. With JSON output, a failure writes one
+The first state or label resolution after a cache miss fetches the full team
+detail; later calls use the cache. With JSON output, a failure writes one
 JSON object to stderr and leaves stdout empty. The exception is a partial
 apply: it writes one resource document with the applied actions, the failed
 action and `result.error` on stdout, and exits with the failed action's code.
@@ -299,9 +273,8 @@ Rata's own output is plain text. Effect's help and error presenter honor
 
 `rata status` shows the context in one call: the repository root, the selected
 workspace profile and where its API key came from, the linked team, the default
-project, the issue defaults, the team states and labels, the triage map, the
-cache age, the tracker document health, the viewer and the organization. It
-works without a link: the team line then reads `not linked (run rata admin link)` and
+project, the issue defaults, the team states and labels, the cache age, the
+viewer and the organization. It works without a link: the team line then reads `not linked (run rata admin link)` and
 the command exits 0. Without an API key it fails with an `auth` error.
 `status --full` adds the team timezone, members and priorities to the JSON
 object. The default status keeps the compact team summary.
@@ -324,22 +297,11 @@ expiry, or on `status --refresh`. A warm cache can keep serving the stored UUID
 for up to seven days. When the stored team no longer exists, `status` still
 reports the rest of the context: it exits 0, sets `team`, `defaults` and `cache`
 to `null`, sets `states` and `labels` to empty, and adds a `warning` that names
-the key and the repair: run `rata admin team list`, then `rata admin link --team <key>`. The
-triage map and the document health stay. Human output prints the warning on
-stderr.
+the key and the repair: run `rata admin team list`, then `rata admin link --team <key>`. Human
+output prints the warning on stderr.
 
-`docs` reports the health of `docs/agents/issue-tracker.md` and
-`docs/agents/triage-labels.md`. `exists` says whether the file is present,
-`healthy` is `true`, `false`, or `null` when the file is missing, and `warning`
-names the repair. The tracker check also finds the known `rata` commands in the
-document and compares their paths with the registry. A stale command, a missing
-generated block or a stale block makes `docs.tracker` unhealthy; `admin doctor`
-names each replacement and `--write` repairs the block. `triage` is the
-role-to-label map parsed from the triage document. A reordered table parses by
-header name. A headerless or incomplete document is an unhealthy `docs.triage`
-with a warning; `status` still prints the rest. The first state or label
-resolution after a cache miss fetches the full team detail; later calls use the
-cache.
+The first state or label resolution after a cache miss fetches the full team
+detail; later calls use the cache.
 
 ```bash
 rata status
@@ -359,9 +321,7 @@ project:   none
 defaults:  none
 states:    Backlog, Todo, In Progress, Done, Canceled
 labels:    bug, enhancement, needs-triage, ready-for-agent
-triage:    7 roles (/home/ada/Projects/jyoti/docs/agents/triage-labels.md)
 cache:     0s old
-docs:      tracker ok, triage ok
 viewer:    Ada <ada@example.com>
 org:       Acme (acme)
 ```
@@ -380,33 +340,7 @@ org:       Acme (acme)
     { "id": "s2", "name": "In Progress", "type": "started", "position": 2 }
   ],
   "labels": [{ "id": "l1", "name": "enhancement", "color": "#5E6AD2", "scope": "team" }],
-  "triage": {
-    "source": "/home/ada/Projects/jyoti/docs/agents/triage-labels.md",
-    "roles": {
-      "bug": "bug",
-      "enhancement": "enhancement",
-      "needs-triage": "needs-triage",
-      "needs-info": "needs-info",
-      "ready-for-agent": "ready-for-agent",
-      "ready-for-human": "ready-for-human",
-      "wontfix": "wontfix"
-    }
-  },
   "cache": { "ageSeconds": 0, "fetchedAt": "2026-11-22T00:00:00.000Z" },
-  "docs": {
-    "tracker": {
-      "path": "/home/ada/Projects/jyoti/docs/agents/issue-tracker.md",
-      "exists": true,
-      "healthy": true,
-      "warning": null
-    },
-    "triage": {
-      "path": "/home/ada/Projects/jyoti/docs/agents/triage-labels.md",
-      "exists": true,
-      "healthy": true,
-      "warning": null
-    }
-  },
   "warning": null,
   "viewer": {
     "id": "u1",
@@ -424,7 +358,7 @@ are `null` when unset. `defaults` holds the repository issue defaults; each
 field is `null` or empty when it is unset. `states` and `labels` come from the
 context cache. `cache` is `null` without a team; `ageSeconds` counts from
 the last Linear read. `warning` is `null` unless the stored team key changed or
-is missing, or a document is unhealthy.
+is missing.
 
 ## Paging lists
 
@@ -864,10 +798,7 @@ repository config. An explicit `--workspace` still selects that profile.
 subdirectory. Inside a Git repository the config belongs to the Git common
 directory, so the main checkout and every worktree share it. Outside Git it
 belongs to the directory where `link` ran, and its subdirectories find it. rata
-never writes a configuration file into a repository. On first use, rata imports
-an existing `.rata.json` into the database, deletes the file and prints one
-notice on stderr. If the delete fails, rata prints a warning and keeps the
-imported config. A file that is already gone is not an error.
+never writes a configuration file into a repository.
 
 | Flag          | Meaning                                                                |
 | ------------- | ---------------------------------------------------------------------- |
@@ -1234,7 +1165,7 @@ The lifecycle commands use the same plan/apply engine. The removed write forms (
 - Every public error carries its code. A duplicate team key exits 4, and a new tagged error cannot fall back to `internal` silently. The CLI keeps one hint and detail map.
 - The Linear envelope reads `errors` before optional `data`, keeps every 4xx body, and times out a stalled request. `RATA_LINEAR_TIMEOUT` sets the limit; the default is 30 seconds.
 - Mutations retry only 429, with a 30-second wait cap. A 5xx after a write is not retried; reads keep the existing policy.
-- One application layer serves production and tests. `createRoot` returns the command and its surface, status and doctor read that surface, and `--help` no longer builds the database.
+- One application layer serves production and tests. `createRoot` returns the command and its surface, and `--help` no longer builds the database.
 - The context resolver owns state and label name lookup, with one refresh per command by team UUID. `TeamContext` is gone.
 - One write-action vocabulary and lazy body reads. True defects use `Effect.die`; a bad comment input no longer reads stdin. `bun run lint` has zero warnings.
 - A contract suite runs recorded Linear responses through the production decoders. The test suite uses one composition root with `TestConsole` and a memory file system that preserves `NotFound`.
@@ -1246,17 +1177,11 @@ The lifecycle commands use the same plan/apply engine. The removed write forms (
   `triage` and `map` are visible phase 2 groups; they have a description and no
   work commands yet.
 - The setup commands moved under `admin`: `auth`, `link`, `unlink`, `workspace`,
-  `config`, `team`, `project`, `label`, `doctor` and `api`. The old root forms
-  exit 2. `whoami` is gone; `status` and `admin auth status` carry the viewer.
+  `config`, `team`, `project`, `label` and `api`. The old root forms exit 2.
+  `whoami` is gone; `status` and `admin auth status` carry the viewer.
 - `admin api` runs a read-only GraphQL query. It rejects mutations and
   subscriptions before the request and never prints the API key.
 - `status --full` adds the team timezone, members and priorities.
-- `admin doctor` checks the known `rata` commands and removed flags in
-  `docs/agents/issue-tracker.md` against the registry. `--write` repairs the
-  generated command block.
-- `skills/rata/reference.md` and the tracker command block are generated from
-  the command registry. Run `bun run docs:generate`; `bun run docs:check` fails
-  when either block is stale.
 - `issue <ref>` is the only read form. `issue apply` is the general write,
   `issue publish` owns a graph, and `start`, `handoff` and `close` own the
   lifecycle.
@@ -1275,7 +1200,7 @@ The lifecycle commands use the same plan/apply engine. The removed write forms (
 - `docs/agents/triage-labels.md`: the triage roles and their label strings.
 - `docs/agents/domain.md`: how the skills consume the domain documentation.
 - `skills/rata/SKILL.md`: the agent entry point for the CLI.
-- `skills/rata/reference.md`: the generated command catalog and the JSON shapes.
+- `skills/rata/reference.md`: the command catalog and the JSON shapes.
 - `AGENTS.md`: how to work in this repository.
 
 ## License

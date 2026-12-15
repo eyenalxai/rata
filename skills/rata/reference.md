@@ -11,8 +11,7 @@ and the loops. `docs/agents/issue-tracker.md` covers the repository rules.
 - The issue reads and every issue write, including `issue create`, accept
   `--format json|text` and `--select <paths>`. The admin commands accept
   `--format json|text`; the selectable admin reads also accept `--select`.
-  `admin api` and `admin doctor` do not. JSON is the default when stdout is not a
-  terminal.
+  `admin api` does not. JSON is the default when stdout is not a terminal.
 - The old read forms (`issue show`, `issue view`, `issue status`, `next`, `why`)
   and the old read flags (`--json`, `--fields`, `--count`, `--ids-only`,
   `--include`) exit 2 with a `usage` error.
@@ -22,75 +21,69 @@ and the loops. `docs/agents/issue-tracker.md` covers the repository rules.
   repository config supplies the default team and project.
 - Write help ends with an agent notes block: JSON, dry run, stdin and paging.
 
-The command catalog below is generated from the registry by
-`bun run docs:generate`. The sections after it explain the read and write
-contracts.
-
-<!-- rata:reference:begin -->
-<!-- prettier-ignore-start -->
-Generated from the command registry by `bun run docs:generate`. Do not edit this block by hand.
+The command catalog below lists every command. The sections after it explain the
+read and write contracts.
 
 ## Command index
 
-| Command | Summary |
-| --- | --- |
-| `rata status` | Show the repository, workspace, team context and tracker document health |
-| `rata issue` | Read and write Linear issues |
-| `rata issue list` | List issues |
-| `rata issue search` | Search issues by text |
-| `rata issue create` | Create an issue |
-| `rata issue publish` | Create a graph of issues and blocking edges from one document |
-| `rata issue start` | Claim an issue and move it to a started state |
-| `rata issue handoff` | Attach a pull request, apply fields, sections and one comment |
-| `rata issue close` | Close an issue and move it to a completed state |
-| `rata issue apply` | Apply one document to fields, labels, sections, a comment and relations |
-| `rata issue relate` | Add or remove relation edges on an issue |
-| `rata issue comment` | Post one comment on an issue |
-| `rata triage` | Triage the queue and change roles. Not available yet. |
-| `rata map` | Claim and resolve wayfinding work. Not available yet. |
-| `rata admin` | Manage auth, the repository link, teams, projects, labels, the tracker doctor and the read-only API |
-| `rata admin auth` | Manage Linear authentication |
-| `rata admin auth login` | Store a Linear API key as a workspace profile |
-| `rata admin auth status` | Show the selected profile, viewer and organization |
-| `rata admin auth logout` | Remove a stored workspace profile, or the default profile |
-| `rata admin link` | Bind this repository to a Linear team and set its timezone |
-| `rata admin unlink` | Remove the stored link of this repository |
-| `rata admin workspace` | Manage the stored Linear workspace profiles |
-| `rata admin workspace list` | List the stored workspaces with their viewer and organization |
-| `rata admin workspace use` | Set the default workspace profile |
-| `rata admin config` | Show and change the issue defaults of this repository |
-| `rata admin config show` | Show the issue defaults of this repository |
-| `rata admin config set` | Set the issue defaults of this repository |
-| `rata admin config unset` | Clear the issue defaults of this repository |
-| `rata admin team` | Inspect, create and delete the teams in the workspace |
-| `rata admin team list` | List the teams in the workspace |
-| `rata admin team show` | Show the states, labels, members and priorities of a team |
-| `rata admin team create` | Create a team with the machine timezone |
-| `rata admin team delete` | Delete a team |
-| `rata admin project` | Create, inspect, delete and restore the projects in the workspace |
-| `rata admin project list` | List the projects in the workspace |
-| `rata admin project create` | Create a project in one or more teams |
-| `rata admin project delete` | Move a project to the trash, where Linear keeps it recoverable |
-| `rata admin project restore` | Bring a project back from the trash, without a prompt |
-| `rata admin label` | Create and inspect the labels of a team |
-| `rata admin label list` | List the labels of a team |
-| `rata admin label create` | Create a label |
-| `rata admin label edit` | Update a label |
-| `rata admin doctor` | Check the tracker document and repair its generated command block |
-| `rata admin api` | Run a read-only GraphQL query against Linear |
+| Command                      | Summary                                                                         |
+| ---------------------------- | ------------------------------------------------------------------------------- |
+| `rata status`                | Show the repository, workspace, team context and viewer                         |
+| `rata issue`                 | Read and write Linear issues                                                    |
+| `rata issue list`            | List issues                                                                     |
+| `rata issue search`          | Search issues by text                                                           |
+| `rata issue create`          | Create an issue                                                                 |
+| `rata issue publish`         | Create a graph of issues and blocking edges from one document                   |
+| `rata issue start`           | Claim an issue and move it to a started state                                   |
+| `rata issue handoff`         | Attach a pull request, apply fields, sections and one comment                   |
+| `rata issue close`           | Close an issue and move it to a completed state                                 |
+| `rata issue apply`           | Apply one document to fields, labels, sections, a comment and relations         |
+| `rata issue relate`          | Add or remove relation edges on an issue                                        |
+| `rata issue comment`         | Post one comment on an issue                                                    |
+| `rata triage`                | Triage the queue and change roles. Not available yet.                           |
+| `rata map`                   | Claim and resolve wayfinding work. Not available yet.                           |
+| `rata admin`                 | Manage auth, the repository link, teams, projects, labels and the read-only API |
+| `rata admin auth`            | Manage Linear authentication                                                    |
+| `rata admin auth login`      | Store a Linear API key as a workspace profile                                   |
+| `rata admin auth status`     | Show the selected profile, viewer and organization                              |
+| `rata admin auth logout`     | Remove a stored workspace profile, or the default profile                       |
+| `rata admin link`            | Bind this repository to a Linear team and set its timezone                      |
+| `rata admin unlink`          | Remove the stored link of this repository                                       |
+| `rata admin workspace`       | Manage the stored Linear workspace profiles                                     |
+| `rata admin workspace list`  | List the stored workspaces with their viewer and organization                   |
+| `rata admin workspace use`   | Set the default workspace profile                                               |
+| `rata admin config`          | Show and change the issue defaults of this repository                           |
+| `rata admin config show`     | Show the issue defaults of this repository                                      |
+| `rata admin config set`      | Set the issue defaults of this repository                                       |
+| `rata admin config unset`    | Clear the issue defaults of this repository                                     |
+| `rata admin team`            | Inspect, create and delete the teams in the workspace                           |
+| `rata admin team list`       | List the teams in the workspace                                                 |
+| `rata admin team show`       | Show the states, labels, members and priorities of a team                       |
+| `rata admin team create`     | Create a team with the machine timezone                                         |
+| `rata admin team delete`     | Delete a team                                                                   |
+| `rata admin project`         | Create, inspect, delete and restore the projects in the workspace               |
+| `rata admin project list`    | List the projects in the workspace                                              |
+| `rata admin project create`  | Create a project in one or more teams                                           |
+| `rata admin project delete`  | Move a project to the trash, where Linear keeps it recoverable                  |
+| `rata admin project restore` | Bring a project back from the trash, without a prompt                           |
+| `rata admin label`           | Create and inspect the labels of a team                                         |
+| `rata admin label list`      | List the labels of a team                                                       |
+| `rata admin label create`    | Create a label                                                                  |
+| `rata admin label edit`      | Update a label                                                                  |
+| `rata admin api`             | Run a read-only GraphQL query against Linear                                    |
 
 **Global flags**
 
-| Name | Type | Required | Description |
-| --- | --- | --- | --- |
-| `--format <json|text>` | `json|text` | no | Output format. JSON is the default when stdout is not a terminal |
-| `--select <string>` | `string` | no | Comma-separated field paths for JSON output |
+| Name                    | Type         | Required | Description                                                      |
+| ----------------------- | ------------ | -------- | ---------------------------------------------------------------- |
+| `--format <json\|text>` | `json\|text` | no       | Output format. JSON is the default when stdout is not a terminal |
+| `--select <string>`     | `string`     | no       | Comma-separated field paths for JSON output                      |
 
 ## Commands
 
 ### `rata status`
 
-Show the repository, workspace, team context and tracker document health
+Show the repository, workspace, team context and viewer
 
 ```text
 rata status [flags]
@@ -98,10 +91,10 @@ rata status [flags]
 
 **Flags**
 
-| Name | Type | Required | Description |
-| --- | --- | --- | --- |
-| `--refresh` | `boolean` | no | Read the team context from Linear and update the cache |
-| `--full` | `boolean` | no | Include the team timezone, members and priorities |
+| Name        | Type      | Required | Description                                            |
+| ----------- | --------- | -------- | ------------------------------------------------------ |
+| `--refresh` | `boolean` | no       | Read the team context from Linear and update the cache |
+| `--full`    | `boolean` | no       | Include the team timezone, members and priorities      |
 
 **Examples**
 
@@ -120,17 +113,17 @@ rata issue <subcommand> [flags] <ref...>
 
 **Arguments**
 
-| Name | Type | Required | Description |
-| --- | --- | --- | --- |
-| `<ref>` | `string` | yes | Issue references: identifiers, UUIDs, or linear.app URLs |
+| Name    | Type     | Required | Description                                              |
+| ------- | -------- | -------- | -------------------------------------------------------- |
+| `<ref>` | `string` | yes      | Issue references: identifiers, UUIDs, or linear.app URLs |
 
 **Flags**
 
-| Name | Type | Required | Description |
-| --- | --- | --- | --- |
-| `--summary` | `boolean` | no | Summary fields only: identity, state, priority, labels, URLs and timestamps |
-| `--full` | `boolean` | no | Add relations and full child rows |
-| `--comments` | `boolean` | no | Include the comments |
+| Name         | Type      | Required | Description                                                                 |
+| ------------ | --------- | -------- | --------------------------------------------------------------------------- |
+| `--summary`  | `boolean` | no       | Summary fields only: identity, state, priority, labels, URLs and timestamps |
+| `--full`     | `boolean` | no       | Add relations and full child rows                                           |
+| `--comments` | `boolean` | no       | Include the comments                                                        |
 
 **Examples**
 
@@ -149,24 +142,24 @@ rata issue list [flags]
 
 **Flags**
 
-| Name | Type | Required | Description |
-| --- | --- | --- | --- |
-| `--team <string>` | `string` | no | Filter by team key or id. Defaults to the team from `rata admin link` |
-| `--state <string>` | `string` | no | Filter by workflow state name |
-| `--state-type <triage|backlog|unstarted|started|completed|canceled|duplicate>` | `choice (triage|backlog|unstarted|started|completed|canceled|duplicate)` | no | Filter by workflow state type |
-| `--priority <string>` | `string` | no | Priority: none, urgent, high, medium, low, or 0-4 |
-| `--label <string>` | `string` | no | Filter by label name |
-| `--assignee <string>` | `string` | no | Filter by assignee: `me` or a user id |
-| `--project <string>` | `string` | no | Filter by project id or name |
-| `--parent <string>` | `string` | no | Filter by parent issue reference |
-| `--text <string>` | `string` | no | Filter by text in the title or the description |
-| `--unblocked` | `boolean` | no | Keep only open issues with no open blocker |
-| `--unassigned` | `boolean` | no | Keep only issues with no assignee |
-| `--relations` | `boolean` | no | Add the six relation groups to each row |
-| `--sort <priority>` | `choice (priority)` | no | Sort order: `priority` orders urgent first and none last; ties go to the oldest |
-| `--limit <integer>` | `integer` | no | Page size, at most 250 |
-| `--after <string>` | `string` | no | Continue after this cursor |
-| `--all` | `boolean` | no | Drain every page; --limit stays the page size |
+| Name                                                                                 | Type                                                                           | Required | Description                                                                     |
+| ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------ | -------- | ------------------------------------------------------------------------------- |
+| `--team <string>`                                                                    | `string`                                                                       | no       | Filter by team key or id. Defaults to the team from `rata admin link`           |
+| `--state <string>`                                                                   | `string`                                                                       | no       | Filter by workflow state name                                                   |
+| `--state-type <triage\|backlog\|unstarted\|started\|completed\|canceled\|duplicate>` | `choice (triage\|backlog\|unstarted\|started\|completed\|canceled\|duplicate)` | no       | Filter by workflow state type                                                   |
+| `--priority <string>`                                                                | `string`                                                                       | no       | Priority: none, urgent, high, medium, low, or 0-4                               |
+| `--label <string>`                                                                   | `string`                                                                       | no       | Filter by label name                                                            |
+| `--assignee <string>`                                                                | `string`                                                                       | no       | Filter by assignee: `me` or a user id                                           |
+| `--project <string>`                                                                 | `string`                                                                       | no       | Filter by project id or name                                                    |
+| `--parent <string>`                                                                  | `string`                                                                       | no       | Filter by parent issue reference                                                |
+| `--text <string>`                                                                    | `string`                                                                       | no       | Filter by text in the title or the description                                  |
+| `--unblocked`                                                                        | `boolean`                                                                      | no       | Keep only open issues with no open blocker                                      |
+| `--unassigned`                                                                       | `boolean`                                                                      | no       | Keep only issues with no assignee                                               |
+| `--relations`                                                                        | `boolean`                                                                      | no       | Add the six relation groups to each row                                         |
+| `--sort <priority>`                                                                  | `choice (priority)`                                                            | no       | Sort order: `priority` orders urgent first and none last; ties go to the oldest |
+| `--limit <integer>`                                                                  | `integer`                                                                      | no       | Page size, at most 250                                                          |
+| `--after <string>`                                                                   | `string`                                                                       | no       | Continue after this cursor                                                      |
+| `--all`                                                                              | `boolean`                                                                      | no       | Drain every page; --limit stays the page size                                   |
 
 **Examples**
 
@@ -184,18 +177,18 @@ rata issue search [flags] <text>
 
 **Arguments**
 
-| Name | Type | Required | Description |
-| --- | --- | --- | --- |
-| `<text>` | `string` | yes | Text to search for |
+| Name     | Type     | Required | Description        |
+| -------- | -------- | -------- | ------------------ |
+| `<text>` | `string` | yes      | Text to search for |
 
 **Flags**
 
-| Name | Type | Required | Description |
-| --- | --- | --- | --- |
-| `--team <string>` | `string` | no | Filter by team key or id. Defaults to the team from `rata admin link` |
-| `--limit <integer>` | `integer` | no | Page size, at most 250. Default: 10 |
-| `--after <string>` | `string` | no | Continue after this cursor |
-| `--all` | `boolean` | no | Drain every page; --limit stays the page size |
+| Name                | Type      | Required | Description                                                           |
+| ------------------- | --------- | -------- | --------------------------------------------------------------------- |
+| `--team <string>`   | `string`  | no       | Filter by team key or id. Defaults to the team from `rata admin link` |
+| `--limit <integer>` | `integer` | no       | Page size, at most 250. Default: 10                                   |
+| `--after <string>`  | `string`  | no       | Continue after this cursor                                            |
+| `--all`             | `boolean` | no       | Drain every page; --limit stays the page size                         |
 
 **Examples**
 
@@ -212,18 +205,18 @@ rata issue create [flags]
 
 **Flags**
 
-| Name | Type | Required | Description |
-| --- | --- | --- | --- |
-| `--title <string>` | `string` | yes | Issue title |
-| `--body-file <string>` | `string` | no | Read the body from a file. Use - for standard input |
-| `--team <string>` | `string` | no | Team key or id. Defaults to the team from `rata admin link` |
-| `--label <string>` | `string` | no | Label name. Repeat for more labels |
-| `--parent <string>` | `string` | no | Parent issue reference |
-| `--project <string>` | `string` | no | Project id or name |
-| `--state <string>` | `string` | no | Workflow state name |
-| `--assignee <string>` | `string` | no | Assignee: `me`, a user id, or `none` |
-| `--priority <string>` | `string` | no | Priority: none, urgent, high, medium, low, or 0-4 |
-| `--dry-run` | `boolean` | no | Resolve the targets and print the actions without writing |
+| Name                   | Type      | Required | Description                                                 |
+| ---------------------- | --------- | -------- | ----------------------------------------------------------- |
+| `--title <string>`     | `string`  | yes      | Issue title                                                 |
+| `--body-file <string>` | `string`  | no       | Read the body from a file. Use - for standard input         |
+| `--team <string>`      | `string`  | no       | Team key or id. Defaults to the team from `rata admin link` |
+| `--label <string>`     | `string`  | no       | Label name. Repeat for more labels                          |
+| `--parent <string>`    | `string`  | no       | Parent issue reference                                      |
+| `--project <string>`   | `string`  | no       | Project id or name                                          |
+| `--state <string>`     | `string`  | no       | Workflow state name                                         |
+| `--assignee <string>`  | `string`  | no       | Assignee: `me`, a user id, or `none`                        |
+| `--priority <string>`  | `string`  | no       | Priority: none, urgent, high, medium, low, or 0-4           |
+| `--dry-run`            | `boolean` | no       | Resolve the targets and print the actions without writing   |
 
 **Examples**
 
@@ -241,10 +234,10 @@ rata issue publish [flags]
 
 **Flags**
 
-| Name | Type | Required | Description |
-| --- | --- | --- | --- |
-| `--file <string>` | `string` | yes | Read the publish document from a file. Use - for standard input |
-| `--dry-run` | `boolean` | no | Resolve the targets and print the actions without writing |
+| Name              | Type      | Required | Description                                                     |
+| ----------------- | --------- | -------- | --------------------------------------------------------------- |
+| `--file <string>` | `string`  | yes      | Read the publish document from a file. Use - for standard input |
+| `--dry-run`       | `boolean` | no       | Resolve the targets and print the actions without writing       |
 
 **Examples**
 
@@ -262,17 +255,17 @@ rata issue start [flags] <ref>
 
 **Arguments**
 
-| Name | Type | Required | Description |
-| --- | --- | --- | --- |
-| `<ref>` | `string` | yes | Issue reference: an identifier, a UUID, or a linear.app URL |
+| Name    | Type     | Required | Description                                                 |
+| ------- | -------- | -------- | ----------------------------------------------------------- |
+| `<ref>` | `string` | yes      | Issue reference: an identifier, a UUID, or a linear.app URL |
 
 **Flags**
 
-| Name | Type | Required | Description |
-| --- | --- | --- | --- |
-| `--state <string>` | `string` | no | Workflow state name. Defaults to the first started state |
-| `--take` | `boolean` | no | Reassign an issue held by another user |
-| `--dry-run` | `boolean` | no | Resolve the targets and print the actions without writing |
+| Name               | Type      | Required | Description                                               |
+| ------------------ | --------- | -------- | --------------------------------------------------------- |
+| `--state <string>` | `string`  | no       | Workflow state name. Defaults to the first started state  |
+| `--take`           | `boolean` | no       | Reassign an issue held by another user                    |
+| `--dry-run`        | `boolean` | no       | Resolve the targets and print the actions without writing |
 
 **Examples**
 
@@ -290,16 +283,16 @@ rata issue handoff [flags] <ref>
 
 **Arguments**
 
-| Name | Type | Required | Description |
-| --- | --- | --- | --- |
-| `<ref>` | `string` | yes | Issue reference: an identifier, a UUID, or a linear.app URL |
+| Name    | Type     | Required | Description                                                 |
+| ------- | -------- | -------- | ----------------------------------------------------------- |
+| `<ref>` | `string` | yes      | Issue reference: an identifier, a UUID, or a linear.app URL |
 
 **Flags**
 
-| Name | Type | Required | Description |
-| --- | --- | --- | --- |
-| `--file <string>` | `string` | yes | Read the handoff document from a file. Use - for standard input |
-| `--dry-run` | `boolean` | no | Resolve the targets and print the actions without writing |
+| Name              | Type      | Required | Description                                                     |
+| ----------------- | --------- | -------- | --------------------------------------------------------------- |
+| `--file <string>` | `string`  | yes      | Read the handoff document from a file. Use - for standard input |
+| `--dry-run`       | `boolean` | no       | Resolve the targets and print the actions without writing       |
 
 **Examples**
 
@@ -316,17 +309,17 @@ rata issue close [flags] <ref>
 
 **Arguments**
 
-| Name | Type | Required | Description |
-| --- | --- | --- | --- |
-| `<ref>` | `string` | yes | Issue reference: an identifier, a UUID, or a linear.app URL |
+| Name    | Type     | Required | Description                                                 |
+| ------- | -------- | -------- | ----------------------------------------------------------- |
+| `<ref>` | `string` | yes      | Issue reference: an identifier, a UUID, or a linear.app URL |
 
 **Flags**
 
-| Name | Type | Required | Description |
-| --- | --- | --- | --- |
-| `--comment-file <string>` | `string` | no | Read the comment from a file. Use - for standard input |
-| `--force` | `boolean` | no | Close even when the issue has open children |
-| `--dry-run` | `boolean` | no | Resolve the targets and print the actions without writing |
+| Name                      | Type      | Required | Description                                               |
+| ------------------------- | --------- | -------- | --------------------------------------------------------- |
+| `--comment-file <string>` | `string`  | no       | Read the comment from a file. Use - for standard input    |
+| `--force`                 | `boolean` | no       | Close even when the issue has open children               |
+| `--dry-run`               | `boolean` | no       | Resolve the targets and print the actions without writing |
 
 **Examples**
 
@@ -344,17 +337,17 @@ rata issue apply [flags] <ref>
 
 **Arguments**
 
-| Name | Type | Required | Description |
-| --- | --- | --- | --- |
-| `<ref>` | `string` | yes | Issue reference: an identifier, a UUID, or a linear.app URL |
+| Name    | Type     | Required | Description                                                 |
+| ------- | -------- | -------- | ----------------------------------------------------------- |
+| `<ref>` | `string` | yes      | Issue reference: an identifier, a UUID, or a linear.app URL |
 
 **Flags**
 
-| Name | Type | Required | Description |
-| --- | --- | --- | --- |
-| `--file <string>` | `string` | yes | Read the apply document from a file. Use - for standard input |
-| `--if-unchanged <string>` | `string` | no | Fail with a conflict when the issue snapshot changed |
-| `--dry-run` | `boolean` | no | Resolve the targets and print the actions without writing |
+| Name                      | Type      | Required | Description                                                   |
+| ------------------------- | --------- | -------- | ------------------------------------------------------------- |
+| `--file <string>`         | `string`  | yes      | Read the apply document from a file. Use - for standard input |
+| `--if-unchanged <string>` | `string`  | no       | Fail with a conflict when the issue snapshot changed          |
+| `--dry-run`               | `boolean` | no       | Resolve the targets and print the actions without writing     |
 
 **Examples**
 
@@ -372,20 +365,20 @@ rata issue relate [flags] <ref>
 
 **Arguments**
 
-| Name | Type | Required | Description |
-| --- | --- | --- | --- |
-| `<ref>` | `string` | yes | Issue reference: an identifier, a UUID, or a linear.app URL |
+| Name    | Type     | Required | Description                                                 |
+| ------- | -------- | -------- | ----------------------------------------------------------- |
+| `<ref>` | `string` | yes      | Issue reference: an identifier, a UUID, or a linear.app URL |
 
 **Flags**
 
-| Name | Type | Required | Description |
-| --- | --- | --- | --- |
-| `--blocks <string>` | `string` | no | Issue that waits for this one. Repeat for more |
-| `--blocked-by <string>` | `string` | no | Issue that this one waits for. Repeat for more |
-| `--related <string>` | `string` | no | Related issue. Repeat for more |
-| `--duplicate <string>` | `string` | no | Issue that this one duplicates. Repeat for more |
-| `--remove` | `boolean` | no | Remove the named relation edges instead of adding them |
-| `--dry-run` | `boolean` | no | Resolve the targets and print the actions without writing |
+| Name                    | Type      | Required | Description                                               |
+| ----------------------- | --------- | -------- | --------------------------------------------------------- |
+| `--blocks <string>`     | `string`  | no       | Issue that waits for this one. Repeat for more            |
+| `--blocked-by <string>` | `string`  | no       | Issue that this one waits for. Repeat for more            |
+| `--related <string>`    | `string`  | no       | Related issue. Repeat for more                            |
+| `--duplicate <string>`  | `string`  | no       | Issue that this one duplicates. Repeat for more           |
+| `--remove`              | `boolean` | no       | Remove the named relation edges instead of adding them    |
+| `--dry-run`             | `boolean` | no       | Resolve the targets and print the actions without writing |
 
 **Examples**
 
@@ -403,17 +396,17 @@ rata issue comment [flags] <ref>
 
 **Arguments**
 
-| Name | Type | Required | Description |
-| --- | --- | --- | --- |
-| `<ref>` | `string` | yes | Issue reference: an identifier, a UUID, or a linear.app URL |
+| Name    | Type     | Required | Description                                                 |
+| ------- | -------- | -------- | ----------------------------------------------------------- |
+| `<ref>` | `string` | yes      | Issue reference: an identifier, a UUID, or a linear.app URL |
 
 **Flags**
 
-| Name | Type | Required | Description |
-| --- | --- | --- | --- |
-| `--body-file <string>` | `string` | yes | Read the comment from a file. Use - for standard input |
-| `--dedupe-key <string>` | `string` | no | Stable key that makes a retry return skipped. Required |
-| `--dry-run` | `boolean` | no | Resolve the targets and print the actions without writing |
+| Name                    | Type      | Required | Description                                               |
+| ----------------------- | --------- | -------- | --------------------------------------------------------- |
+| `--body-file <string>`  | `string`  | yes      | Read the comment from a file. Use - for standard input    |
+| `--dedupe-key <string>` | `string`  | no       | Stable key that makes a retry return skipped. Required    |
+| `--dry-run`             | `boolean` | no       | Resolve the targets and print the actions without writing |
 
 **Examples**
 
@@ -428,7 +421,6 @@ Triage the queue and change roles. Not available yet.
 rata triage
 ```
 
-
 ### `rata map`
 
 Claim and resolve wayfinding work. Not available yet.
@@ -437,15 +429,13 @@ Claim and resolve wayfinding work. Not available yet.
 rata map
 ```
 
-
 ### `rata admin`
 
-Manage auth, the repository link, teams, projects, labels, the tracker doctor and the read-only API
+Manage auth, the repository link, teams, projects, labels and the read-only API
 
 ```text
 rata admin <subcommand>
 ```
-
 
 #### `rata admin auth`
 
@@ -454,7 +444,6 @@ Manage Linear authentication
 ```text
 rata admin auth <subcommand>
 ```
-
 
 ##### `rata admin auth login`
 
@@ -466,10 +455,10 @@ rata admin auth login [flags]
 
 **Flags**
 
-| Name | Type | Required | Description |
-| --- | --- | --- | --- |
-| `--with-token` | `boolean` | no | Read the API key from standard input |
-| `--workspace <string>` | `string` | no | Workspace profile name |
+| Name                   | Type      | Required | Description                          |
+| ---------------------- | --------- | -------- | ------------------------------------ |
+| `--with-token`         | `boolean` | no       | Read the API key from standard input |
+| `--workspace <string>` | `string`  | no       | Workspace profile name               |
 
 **Examples**
 
@@ -486,9 +475,9 @@ rata admin auth status [flags]
 
 **Flags**
 
-| Name | Type | Required | Description |
-| --- | --- | --- | --- |
-| `--workspace <string>` | `string` | no | Workspace profile name |
+| Name                   | Type     | Required | Description            |
+| ---------------------- | -------- | -------- | ---------------------- |
+| `--workspace <string>` | `string` | no       | Workspace profile name |
 
 ##### `rata admin auth logout`
 
@@ -500,9 +489,9 @@ rata admin auth logout [flags]
 
 **Flags**
 
-| Name | Type | Required | Description |
-| --- | --- | --- | --- |
-| `--workspace <string>` | `string` | no | Workspace profile name |
+| Name                   | Type     | Required | Description            |
+| ---------------------- | -------- | -------- | ---------------------- |
+| `--workspace <string>` | `string` | no       | Workspace profile name |
 
 **Examples**
 
@@ -520,13 +509,13 @@ rata admin link [flags]
 
 **Flags**
 
-| Name | Type | Required | Description |
-| --- | --- | --- | --- |
-| `--team <string>` | `string` | no | Team key or id. Without --workspace, link searches every stored workspace |
-| `--project <string>` | `string` | no | Default project name or id for this repository |
-| `--workspace <string>` | `string` | no | Workspace profile to link in. Skips the workspace prompt |
-| `--create` | `boolean` | no | Create the team when it does not exist |
-| `--name <string>` | `string` | no | Team name, used with --create |
+| Name                   | Type      | Required | Description                                                               |
+| ---------------------- | --------- | -------- | ------------------------------------------------------------------------- |
+| `--team <string>`      | `string`  | no       | Team key or id. Without --workspace, link searches every stored workspace |
+| `--project <string>`   | `string`  | no       | Default project name or id for this repository                            |
+| `--workspace <string>` | `string`  | no       | Workspace profile to link in. Skips the workspace prompt                  |
+| `--create`             | `boolean` | no       | Create the team when it does not exist                                    |
+| `--name <string>`      | `string`  | no       | Team name, used with --create                                             |
 
 **Examples**
 
@@ -543,7 +532,6 @@ Remove the stored link of this repository
 rata admin unlink
 ```
 
-
 **Examples**
 
 - `rata admin unlink`: Remove the stored team, project and workspace of this repository
@@ -557,7 +545,6 @@ Manage the stored Linear workspace profiles
 rata admin workspace <subcommand>
 ```
 
-
 ##### `rata admin workspace list`
 
 List the stored workspaces with their viewer and organization
@@ -565,7 +552,6 @@ List the stored workspaces with their viewer and organization
 ```text
 rata admin workspace list
 ```
-
 
 ##### `rata admin workspace use`
 
@@ -577,9 +563,9 @@ rata admin workspace use <name>
 
 **Arguments**
 
-| Name | Type | Required | Description |
-| --- | --- | --- | --- |
-| `<name>` | `string` | yes | Workspace profile name |
+| Name     | Type     | Required | Description            |
+| -------- | -------- | -------- | ---------------------- |
+| `<name>` | `string` | yes      | Workspace profile name |
 
 **Examples**
 
@@ -593,7 +579,6 @@ Show and change the issue defaults of this repository
 rata admin config <subcommand>
 ```
 
-
 ##### `rata admin config show`
 
 Show the issue defaults of this repository
@@ -601,7 +586,6 @@ Show the issue defaults of this repository
 ```text
 rata admin config show
 ```
-
 
 **Examples**
 
@@ -618,12 +602,12 @@ rata admin config set [flags]
 
 **Flags**
 
-| Name | Type | Required | Description |
-| --- | --- | --- | --- |
-| `--assignee <string>` | `string` | no | Default assignee: `me`, a user id, or `none` |
-| `--label <string>` | `string` | no | Default label name. Repeat to replace the list |
-| `--priority <string>` | `string` | no | Default priority: none, urgent, high, medium, low, or 0-4 |
-| `--dry-run` | `boolean` | no | Resolve the targets and print the actions without writing |
+| Name                  | Type      | Required | Description                                               |
+| --------------------- | --------- | -------- | --------------------------------------------------------- |
+| `--assignee <string>` | `string`  | no       | Default assignee: `me`, a user id, or `none`              |
+| `--label <string>`    | `string`  | no       | Default label name. Repeat to replace the list            |
+| `--priority <string>` | `string`  | no       | Default priority: none, urgent, high, medium, low, or 0-4 |
+| `--dry-run`           | `boolean` | no       | Resolve the targets and print the actions without writing |
 
 **Examples**
 
@@ -640,12 +624,12 @@ rata admin config unset [flags]
 
 **Flags**
 
-| Name | Type | Required | Description |
-| --- | --- | --- | --- |
-| `--assignee` | `boolean` | no | Clear the default assignee |
-| `--label` | `boolean` | no | Clear the default labels |
-| `--priority` | `boolean` | no | Clear the default priority |
-| `--dry-run` | `boolean` | no | Resolve the targets and print the actions without writing |
+| Name         | Type      | Required | Description                                               |
+| ------------ | --------- | -------- | --------------------------------------------------------- |
+| `--assignee` | `boolean` | no       | Clear the default assignee                                |
+| `--label`    | `boolean` | no       | Clear the default labels                                  |
+| `--priority` | `boolean` | no       | Clear the default priority                                |
+| `--dry-run`  | `boolean` | no       | Resolve the targets and print the actions without writing |
 
 **Examples**
 
@@ -659,7 +643,6 @@ Inspect, create and delete the teams in the workspace
 rata admin team <subcommand>
 ```
 
-
 ##### `rata admin team list`
 
 List the teams in the workspace
@@ -670,11 +653,11 @@ rata admin team list [flags]
 
 **Flags**
 
-| Name | Type | Required | Description |
-| --- | --- | --- | --- |
-| `--limit <integer>` | `integer` | no | Page size, at most 250 |
-| `--after <string>` | `string` | no | Continue after this cursor |
-| `--all` | `boolean` | no | Drain every page; --limit stays the page size |
+| Name                | Type      | Required | Description                                   |
+| ------------------- | --------- | -------- | --------------------------------------------- |
+| `--limit <integer>` | `integer` | no       | Page size, at most 250                        |
+| `--after <string>`  | `string`  | no       | Continue after this cursor                    |
+| `--all`             | `boolean` | no       | Drain every page; --limit stays the page size |
 
 ##### `rata admin team show`
 
@@ -686,9 +669,9 @@ rata admin team show [<ref>]
 
 **Arguments**
 
-| Name | Type | Required | Description |
-| --- | --- | --- | --- |
-| `<ref>` | `string` | no | Team key or id. Default: the linked team |
+| Name    | Type     | Required | Description                              |
+| ------- | -------- | -------- | ---------------------------------------- |
+| `<ref>` | `string` | no       | Team key or id. Default: the linked team |
 
 **Examples**
 
@@ -705,12 +688,12 @@ rata admin team create [flags]
 
 **Flags**
 
-| Name | Type | Required | Description |
-| --- | --- | --- | --- |
-| `--name <string>` | `string` | yes | Team name |
-| `--key <string>` | `string` | no | Team key, for example RAT |
-| `--description <string>` | `string` | no | Team description |
-| `--copy-settings-from <string>` | `string` | no | Team key or id to copy settings from |
+| Name                            | Type     | Required | Description                          |
+| ------------------------------- | -------- | -------- | ------------------------------------ |
+| `--name <string>`               | `string` | yes      | Team name                            |
+| `--key <string>`                | `string` | no       | Team key, for example RAT            |
+| `--description <string>`        | `string` | no       | Team description                     |
+| `--copy-settings-from <string>` | `string` | no       | Team key or id to copy settings from |
 
 **Examples**
 
@@ -727,15 +710,15 @@ rata admin team delete [flags] <key>
 
 **Arguments**
 
-| Name | Type | Required | Description |
-| --- | --- | --- | --- |
-| `<key>` | `string` | yes | Team key or id |
+| Name    | Type     | Required | Description    |
+| ------- | -------- | -------- | -------------- |
+| `<key>` | `string` | yes      | Team key or id |
 
 **Flags**
 
-| Name | Type | Required | Description |
-| --- | --- | --- | --- |
-| `--yes` | `boolean` | no | Skip the confirmation prompt |
+| Name    | Type      | Required | Description                  |
+| ------- | --------- | -------- | ---------------------------- |
+| `--yes` | `boolean` | no       | Skip the confirmation prompt |
 
 **Examples**
 
@@ -750,7 +733,6 @@ Create, inspect, delete and restore the projects in the workspace
 rata admin project <subcommand>
 ```
 
-
 ##### `rata admin project list`
 
 List the projects in the workspace
@@ -761,13 +743,13 @@ rata admin project list [flags]
 
 **Flags**
 
-| Name | Type | Required | Description |
-| --- | --- | --- | --- |
-| `--team <string>` | `string` | no | Filter by team key or id. Defaults to the team from `rata admin link` |
-| `--limit <integer>` | `integer` | no | Page size, at most 250 |
-| `--after <string>` | `string` | no | Continue after this cursor |
-| `--all` | `boolean` | no | Drain every page; --limit stays the page size |
-| `--include-archived` | `boolean` | no | Include trashed and archived projects |
+| Name                 | Type      | Required | Description                                                           |
+| -------------------- | --------- | -------- | --------------------------------------------------------------------- |
+| `--team <string>`    | `string`  | no       | Filter by team key or id. Defaults to the team from `rata admin link` |
+| `--limit <integer>`  | `integer` | no       | Page size, at most 250                                                |
+| `--after <string>`   | `string`  | no       | Continue after this cursor                                            |
+| `--all`              | `boolean` | no       | Drain every page; --limit stays the page size                         |
+| `--include-archived` | `boolean` | no       | Include trashed and archived projects                                 |
 
 ##### `rata admin project create`
 
@@ -779,11 +761,11 @@ rata admin project create [flags]
 
 **Flags**
 
-| Name | Type | Required | Description |
-| --- | --- | --- | --- |
-| `--name <string>` | `string` | yes | Project name |
-| `--team <string>` | `string` | no | Team key or id. Repeat for more teams. Defaults to the team from `rata admin link` |
-| `--description <string>` | `string` | no | Project description |
+| Name                     | Type     | Required | Description                                                                        |
+| ------------------------ | -------- | -------- | ---------------------------------------------------------------------------------- |
+| `--name <string>`        | `string` | yes      | Project name                                                                       |
+| `--team <string>`        | `string` | no       | Team key or id. Repeat for more teams. Defaults to the team from `rata admin link` |
+| `--description <string>` | `string` | no       | Project description                                                                |
 
 **Examples**
 
@@ -800,15 +782,15 @@ rata admin project delete [flags] <ref>
 
 **Arguments**
 
-| Name | Type | Required | Description |
-| --- | --- | --- | --- |
-| `<ref>` | `string` | yes | Project name or UUID |
+| Name    | Type     | Required | Description          |
+| ------- | -------- | -------- | -------------------- |
+| `<ref>` | `string` | yes      | Project name or UUID |
 
 **Flags**
 
-| Name | Type | Required | Description |
-| --- | --- | --- | --- |
-| `--yes` | `boolean` | no | Skip the confirmation prompt |
+| Name    | Type      | Required | Description                  |
+| ------- | --------- | -------- | ---------------------------- |
+| `--yes` | `boolean` | no       | Skip the confirmation prompt |
 
 **Examples**
 
@@ -825,9 +807,9 @@ rata admin project restore <ref>
 
 **Arguments**
 
-| Name | Type | Required | Description |
-| --- | --- | --- | --- |
-| `<ref>` | `string` | yes | Project name or UUID |
+| Name    | Type     | Required | Description          |
+| ------- | -------- | -------- | -------------------- |
+| `<ref>` | `string` | yes      | Project name or UUID |
 
 **Examples**
 
@@ -842,7 +824,6 @@ Create and inspect the labels of a team
 rata admin label <subcommand>
 ```
 
-
 ##### `rata admin label list`
 
 List the labels of a team
@@ -853,12 +834,12 @@ rata admin label list [flags]
 
 **Flags**
 
-| Name | Type | Required | Description |
-| --- | --- | --- | --- |
-| `--team <string>` | `string` | no | Team key or id. Defaults to the team from `rata admin link` |
-| `--limit <integer>` | `integer` | no | Page size, at most 250 |
-| `--after <string>` | `string` | no | Continue after this cursor |
-| `--all` | `boolean` | no | Drain every page; --limit stays the page size |
+| Name                | Type      | Required | Description                                                 |
+| ------------------- | --------- | -------- | ----------------------------------------------------------- |
+| `--team <string>`   | `string`  | no       | Team key or id. Defaults to the team from `rata admin link` |
+| `--limit <integer>` | `integer` | no       | Page size, at most 250                                      |
+| `--after <string>`  | `string`  | no       | Continue after this cursor                                  |
+| `--all`             | `boolean` | no       | Drain every page; --limit stays the page size               |
 
 ##### `rata admin label create`
 
@@ -870,12 +851,12 @@ rata admin label create [flags]
 
 **Flags**
 
-| Name | Type | Required | Description |
-| --- | --- | --- | --- |
-| `--name <string>` | `string` | yes | Label name |
-| `--color <string>` | `string` | no | Label color: 6 hex digits, with or without #. For example #EB5757 |
-| `--team <string>` | `string` | no | Team key or id. Defaults to the team from `rata admin link` |
-| `--if-not-exists` | `boolean` | no | Return the existing label instead of failing on a duplicate name |
+| Name               | Type      | Required | Description                                                       |
+| ------------------ | --------- | -------- | ----------------------------------------------------------------- |
+| `--name <string>`  | `string`  | yes      | Label name                                                        |
+| `--color <string>` | `string`  | no       | Label color: 6 hex digits, with or without #. For example #EB5757 |
+| `--team <string>`  | `string`  | no       | Team key or id. Defaults to the team from `rata admin link`       |
+| `--if-not-exists`  | `boolean` | no       | Return the existing label instead of failing on a duplicate name  |
 
 **Examples**
 
@@ -893,41 +874,22 @@ rata admin label edit [flags] <label>
 
 **Arguments**
 
-| Name | Type | Required | Description |
-| --- | --- | --- | --- |
-| `<label>` | `string` | yes | Label reference: a name or a UUID |
+| Name      | Type     | Required | Description                       |
+| --------- | -------- | -------- | --------------------------------- |
+| `<label>` | `string` | yes      | Label reference: a name or a UUID |
 
 **Flags**
 
-| Name | Type | Required | Description |
-| --- | --- | --- | --- |
-| `--name <string>` | `string` | no | New label name |
-| `--color <string>` | `string` | no | Label color: 6 hex digits, with or without #. For example #EB5757 |
-| `--team <string>` | `string` | no | Team key or id. Defaults to the team from `rata admin link` |
+| Name               | Type     | Required | Description                                                       |
+| ------------------ | -------- | -------- | ----------------------------------------------------------------- |
+| `--name <string>`  | `string` | no       | New label name                                                    |
+| `--color <string>` | `string` | no       | Label color: 6 hex digits, with or without #. For example #EB5757 |
+| `--team <string>`  | `string` | no       | Team key or id. Defaults to the team from `rata admin link`       |
 
 **Examples**
 
 - `rata admin label edit bug --color "#0F783C"`: Change the color of a label
 - `rata admin label edit bug --name regression --team RAT`: Rename a label
-
-#### `rata admin doctor`
-
-Check the tracker document and repair its generated command block
-
-```text
-rata admin doctor [flags]
-```
-
-**Flags**
-
-| Name | Type | Required | Description |
-| --- | --- | --- | --- |
-| `--write` | `boolean` | no | Rewrite the generated command block in the tracker document |
-
-**Examples**
-
-- `rata admin doctor`: Report stale command forms in the tracker document
-- `rata admin doctor --write`: Rewrite the generated command block
 
 #### `rata admin api`
 
@@ -939,17 +901,14 @@ rata admin api [flags]
 
 **Flags**
 
-| Name | Type | Required | Description |
-| --- | --- | --- | --- |
-| `--query <string>` | `string` | no | GraphQL query. Reads standard input when absent |
+| Name               | Type     | Required | Description                                     |
+| ------------------ | -------- | -------- | ----------------------------------------------- |
+| `--query <string>` | `string` | no       | GraphQL query. Reads standard input when absent |
 
 **Examples**
 
 - `rata admin api --query "query Viewer { viewer { id name } }"`: Read the viewer directly from Linear
 - `printf '%s' "query Teams { teams { nodes { key name } } }" | rata admin api`: Read a query from standard input
-
-<!-- prettier-ignore-end -->
-<!-- rata:reference:end -->
 
 ## JSON and errors
 
@@ -982,16 +941,15 @@ after a write does not run the mutation again.
 `admin workspace use <name>` manage it. `auth logout --format json` reports
 `removed`, `defaultProfile` and `remaining`; `admin unlink` removes the link and
 defaults. `status [--refresh]` prints the repo, workspace, key source, team,
-project, defaults, states, labels, triage map, cache age, document health, viewer
-and org. The team detail is cached in SQLite for seven days. A warm `status`
+project, defaults, states, labels, cache age, viewer and org. The team detail is
+cached in SQLite for seven days. A warm `status`
 makes no Linear request; `--refresh` reads Linear and replaces the cache. `admin
 link [--team] [--project] [--workspace] [--create --name]` links the repo and
 stores the team UUID; without `--team` it prompts and sets the team timezone.
 `admin config show`, `admin config set` and `admin config unset` manage the issue
 defaults; `--label` replaces the list. `admin config set --dry-run` and
 `admin config unset --dry-run` print `{ dryRun, actions }`, and each action
-carries `action`, `target`, `status` and `changes`. `admin doctor` checks the
-generated command block in the tracker document; `--write` repairs it.
+carries `action`, `target`, `status` and `changes`.
 `admin api --query` or a query on stdin runs one read-only GraphQL request and
 returns its `data`.
 
@@ -1004,16 +962,11 @@ writes only the team UUID and never writes a cached key over the linked key. A
 cache write or invalidation failure warns and does not fail the command. A
 team that no longer exists fails a read with `not_found` and the repair
 hint; `status` exits 0 with `team`, `defaults` and `cache` at `null` and
-`states` and `labels` empty. The triage map and the document health stay. A
-legacy `.rata.json` is imported and removed on first use; a failed remove warns.
+`states` and `labels` empty.
 
-`status` carries `states` and `labels` from the cache, the `triage` map parsed
-from `docs/agents/triage-labels.md`, `cache.ageSeconds`, and `docs.tracker` and
-`docs.triage` health. The triage document must declare the canonical label
-header; a reordered table parses by header name. A headerless or incomplete
-document is an unhealthy `docs.triage` with a warning; `status` still prints the
-rest. An unknown state or label refreshes the context once, then fails
-`not_found` with the valid names.
+`status` carries `states` and `labels` from the cache, `cache.ageSeconds`, and
+the stale-link warning. An unknown state or label refreshes the context once,
+then fails `not_found` with the valid names.
 
 A command resolves the repository context once: root, profile, team identity
 and cached detail, states, labels, defaults and the stale-link warning. The
@@ -1051,11 +1004,10 @@ create --name <name> [--color] [--team] [--if-not-exists]`; `admin label edit
 | `issue list`                                                | `{ issues, pageInfo }`; `--relations` adds the six relation groups                                                                               |
 | `issue search`                                              | `{ issues, pageInfo }`; ten summary rows by default, no description                                                                              |
 | `admin team list`, `admin project list`, `admin label list` | `{ <plural>, pageInfo }`                                                                                                                         |
-| `status`                                                    | Named sections: `repository`, `workspace`, `viewer`, `team`, `project`, `defaults`, `states`, `labels`, `triage`, `cache`, `docs`, `warning`     |
+| `status`                                                    | Named sections: `repository`, `workspace`, `viewer`, `team`, `project`, `defaults`, `states`, `labels`, `cache`, `warning`                       |
 | `admin config show`                                         | `{ defaults }`                                                                                                                                   |
 | `admin auth status`                                         | `{ authenticated, source, profile, storePath, viewer }`                                                                                          |
 | `admin link`                                                | `{ team, project, workspace, timezone }`                                                                                                         |
-| `admin doctor`                                              | `{ document, healthy, stale, block, written }`                                                                                                   |
 | `admin api`                                                 | `{ data }` with the raw GraphQL response                                                                                                         |
 
 The working set carries the summary fields, the parsed `sections`, `blocked` and

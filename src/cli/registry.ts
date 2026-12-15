@@ -4,7 +4,6 @@ import { Effect } from "effect"
 import { Command } from "effect/cli"
 
 import { apiSpec } from "@/cli/admin/api"
-import { doctorSpec } from "@/cli/admin/doctor"
 import { loginSpec, logoutSpec, statusSpec as authStatusSpec } from "@/cli/auth"
 import { configSetSpec, configShowSpec, configUnsetSpec } from "@/cli/config"
 import { withAgentNotes } from "@/cli/help"
@@ -74,13 +73,11 @@ const labelCommand = buildGroup("label", "Create and inspect the labels of a tea
   buildCommand(labelEditSpec),
 ]).pipe(Command.withGlobalFlags(globalOutputFlags))
 
-const doctorCommand = buildCommand(doctorSpec).pipe(Command.withGlobalFlags(globalOutputFlags))
-
 const apiCommand = buildCommand(apiSpec).pipe(Command.withGlobalFlags(globalOutputFlags))
 
 const adminCommand = buildGroup(
   "admin",
-  "Manage auth, the repository link, teams, projects, labels, the tracker doctor and the read-only API",
+  "Manage auth, the repository link, teams, projects, labels and the read-only API",
   [
     authCommand,
     linkCommand,
@@ -90,7 +87,6 @@ const adminCommand = buildGroup(
     teamCommand,
     projectCommand,
     labelCommand,
-    doctorCommand,
     apiCommand,
   ],
 ).pipe(Command.withGlobalFlags(globalOutputFlags))

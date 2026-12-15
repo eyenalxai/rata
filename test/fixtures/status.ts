@@ -5,7 +5,6 @@ import type { RepositorySeed } from "@test/fixtures/database"
 import { rootProgram, runCommand } from "@test/cli-harness"
 import { defaultViewer } from "@test/fake-linear/model"
 import { Clock, Effect } from "effect"
-import path from "node:path"
 
 import { statusCommand } from "@/cli/registry"
 
@@ -52,21 +51,4 @@ const profiles = [
   { name: "work", apiKey: "work-key" },
 ]
 
-const docsDirectory = path.join(process.cwd(), "docs", "agents")
-
-const missingDocs = {
-  tracker: {
-    path: path.join(docsDirectory, "issue-tracker.md"),
-    exists: false,
-    healthy: null,
-    warning: null,
-  },
-  triage: {
-    path: path.join(docsDirectory, "triage-labels.md"),
-    exists: false,
-    healthy: null,
-    warning: null,
-  },
-}
-
-export { docsDirectory, lastJson, missingDocs, now, profiles, runStatus, statusViewer, team }
+export { lastJson, now, profiles, runStatus, statusViewer, team }
