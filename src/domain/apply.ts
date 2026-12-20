@@ -1,4 +1,4 @@
-import { Schema } from "effect"
+import { Schema, String as Str } from "effect"
 
 import { SectionEdit } from "@/domain/section"
 
@@ -11,11 +11,19 @@ const ApplyLabelsSchema = Schema.Struct({
 })
 type ApplyLabels = typeof ApplyLabelsSchema.Type
 
+const applyDedupeKeyMessage = "The comment needs a dedupeKey."
+const applyDedupeKeyHint = "Set comment.dedupeKey to a stable string so a retry is safe."
+
+const isApplyDedupeKey = (value: unknown): value is string =>
+  typeof value === "string" && Str.trim(value).length > 0
+
+const ApplyDedupeKeySchema = Schema.String.check(
+  Schema.makeFilter((value) => (isApplyDedupeKey(value) ? undefined : applyDedupeKeyMessage)),
+)
+
 const ApplyCommentSchema = Schema.Struct({
   body: Schema.String,
-  dedupeKey: Schema.String.check(
-    Schema.isPattern(/\S/u, { message: "The comment needs a non-empty dedupeKey." }),
-  ),
+  dedupeKey: ApplyDedupeKeySchema,
 })
 type ApplyComment = typeof ApplyCommentSchema.Type
 
@@ -52,10 +60,13 @@ type HandoffDocument = typeof HandoffDocumentSchema.Type
 const HandoffDocumentJson = Schema.fromJsonString(HandoffDocumentSchema)
 
 export {
+  applyDedupeKeyHint,
+  applyDedupeKeyMessage,
   type ApplyComment,
   type ApplyDocument,
   ApplyDocumentJson,
   ApplyDocumentSchema,
+  isApplyDedupeKey,
   type ApplyLabels,
   type ApplyRelations,
   type ApplySection,
