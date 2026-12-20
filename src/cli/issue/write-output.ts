@@ -1,7 +1,7 @@
 import { Effect, Option } from "effect"
 
 import type { PublicError } from "@/cli/error-report"
-import type { CommandControl, CommandOutput } from "@/cli/spec"
+import type { CommandOutput } from "@/cli/spec"
 import type { IssueReadDocument } from "@/tracker/model"
 import type { ApplyPlan, ApplyResult } from "@/tracker/plan"
 import type { IssueWorkingSetError } from "@/tracker/read"
@@ -54,6 +54,11 @@ type WriteOutcome = {
   readonly result: ApplyResult
   readonly issue: Option.Option<IssueReadDocument>
   readonly warning: Option.Option<string>
+}
+
+type WritePlanInput = {
+  readonly dryRun: boolean
+  readonly ifUnchanged: Option.Option<string>
 }
 
 const publicResult = (result: ApplyResult, report: TrackerError | undefined): PublicWriteResult => {
@@ -132,10 +137,10 @@ const postWriteRead = Effect.fn("IssueWrite.postWriteRead")(function* postWriteR
   )
 })
 
-const runWritePlan = Effect.fn("IssueWrite.runPlan")(function* runWritePlan(
+const runWritePlan = Effect.fn("IssueWrite.runWritePlan")(function* runWritePlan(
   ref: string,
   plan: ApplyPlan,
-  control: CommandControl,
+  control: WritePlanInput,
 ) {
   const ifUnchanged = Option.getOrUndefined(control.ifUnchanged)
   const result = control.dryRun
