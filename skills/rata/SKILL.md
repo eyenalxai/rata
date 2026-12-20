@@ -94,8 +94,11 @@ issue, and a new key creates a new issue. A retry reuses the nodes and skips the
 edges that already exist. A reused node reports the stored title, parent,
 labels, priority, state and assignee, plus `changed` and the changed field names
 in `changes`. The retry keeps the stored values and never updates or rejects the
-node; `result.warning` names the changed fields and the next step. Linear does
-not store `kind`, so a reused node reports `kind: null`.
+node; `result.warning` names the changed fields and the next step. A partial
+batch response keeps the matched nodes as `created` and fails only the missing
+nodes; planned nodes and edges that never execute report `pending` and stay out
+of `result.actions`. Linear does not store `kind`, so a reused node reports
+`kind: null`.
 
 `issue start` claims an unassigned issue, skips your own claim, and exits 4 with
 the holder when another user holds it; `--take` reassigns. `issue handoff`

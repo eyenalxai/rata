@@ -1,7 +1,13 @@
 import { Array as Arr } from "effect"
 
 import type { CommandOutput } from "@/cli/spec"
-import type { PublishEdgeResult, PublishNodeResult, PublishResult } from "@/tracker/publish/model"
+import type {
+  PublishDryRunEdge,
+  PublishDryRunNode,
+  PublishEdgeResult,
+  PublishNodeResult,
+  PublishResult,
+} from "@/tracker/publish/model"
 
 import { exitCodeOf } from "@/cli/error-report"
 import { arrayField, objectField, scalarField } from "@/cli/field/shape"
@@ -63,12 +69,13 @@ const publicResult = (result: PublishResult) => {
   }
 }
 
-const nodeLine = (node: PublishNodeResult): string =>
+const nodeLine = (node: PublishNodeResult | PublishDryRunNode): string =>
   `  ${node.key}  ${node.identifier ?? "-"}  ${node.action}  ${node.title}${
     node.changed ? `  changed: ${Arr.join(node.changes, ", ")}` : ""
   }`
 
-const edgeLine = (edge: PublishEdgeResult): string => `  ${edge.from} -> ${edge.to}  ${edge.action}`
+const edgeLine = (edge: PublishEdgeResult | PublishDryRunEdge): string =>
+  `  ${edge.from} -> ${edge.to}  ${edge.action}`
 
 const resultLines = (result: PublishResult): readonly string[] => {
   const report = result.cause

@@ -165,6 +165,7 @@ const makeMemoryGateway = (seed: MemorySeed): LinearGatewayShape => {
     teams,
     labels,
     projects,
+    ...(seed.omitBatchTitles === undefined ? {} : { omitBatchTitles: seed.omitBatchTitles }),
   }
 
   const pageInfo = { hasNextPage: false, endCursor: null }
