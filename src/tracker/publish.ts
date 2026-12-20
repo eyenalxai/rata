@@ -2,13 +2,10 @@ import { Context, Effect, Layer } from "effect"
 
 import type { IssuePublishShape, PublishDependencies } from "@/tracker/publish/model"
 
-import { ContextResolver } from "@/context/resolve"
-import { LinearGateway } from "@/linear/gateway"
-import { makeMutationRunner } from "@/linear/mutation"
 import { executePublish } from "@/tracker/publish/execute"
 import { dryRunPublish } from "@/tracker/publish/execute/results"
 import { makePublishPlan } from "@/tracker/publish/plan"
-import { makeIssueWriteResolvers } from "@/tracker/write/resolvers"
+import { IssueWriteStack } from "@/tracker/write/stack"
 
 class IssuePublish extends Context.Service<IssuePublish, IssuePublishShape>()(
   "rata-cli/tracker/publish/IssuePublish",
@@ -17,19 +14,12 @@ class IssuePublish extends Context.Service<IssuePublish, IssuePublishShape>()(
 const layer = Layer.effect(
   IssuePublish,
   Effect.gen(function* issuePublishLayer() {
-    const gateway = yield* LinearGateway
-    const contexts = yield* ContextResolver
-    const client = gateway.client
-    const mutations = makeMutationRunner(client)
-    const dependencies: PublishDependencies = {
-      gateway,
-      contexts,
-      resolvers: makeIssueWriteResolvers({ client, mutations, contexts, gateway }),
-    }
+    const stack = yield* IssueWriteStack
+    const dependencies: PublishDependencies = stack
     return IssuePublish.of({
       plan: (context, document) => makePublishPlan(dependencies, context, document),
       dryRun: dryRunPublish,
-      execute: (plan) => executePublish(mutations, plan),
+      execute: (plan) => executePublish(stack.mutations, plan),
     })
   }),
 )

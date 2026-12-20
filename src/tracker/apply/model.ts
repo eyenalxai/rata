@@ -1,20 +1,11 @@
-import type { ContextResolver } from "@/context/resolve"
 import type { ApplyDocument, ApplyRelations } from "@/domain/apply"
-import type { LinearGatewayShape } from "@/linear/gateway"
-import type { MutationRunner } from "@/linear/mutation"
 import type { IssueWorkingSetFull } from "@/tracker/model"
 import type { ApplyCommand } from "@/tracker/plan"
 import type { IssueReader } from "@/tracker/read"
-import type { makeCommentWrites } from "@/tracker/write/comments"
-import type { makeIssueWriteResolvers } from "@/tracker/write/resolvers"
+import type { IssueWriteStackShape } from "@/tracker/write/stack"
 
-type ApplyDependencies = {
-  readonly mutations: MutationRunner
-  readonly gateway: LinearGatewayShape
-  readonly contexts: ContextResolver["Service"]
+type ApplyDependencies = IssueWriteStackShape & {
   readonly reader: IssueReader["Service"]
-  readonly resolvers: ReturnType<typeof makeIssueWriteResolvers>
-  readonly comments: ReturnType<typeof makeCommentWrites>
 }
 
 type ApplyDocumentContext = {
