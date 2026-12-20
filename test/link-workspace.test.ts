@@ -16,7 +16,7 @@ import {
 } from "@test/fixtures/link"
 import { key } from "@test/terminal-harness"
 import { describe, expect, test } from "bun:test"
-import { Option, Schema } from "effect"
+import { Array as Arr, Option, Schema, String as Str } from "effect"
 
 import { teamId } from "@/domain/id"
 import { Viewer } from "@/linear/decode/viewer"
@@ -80,17 +80,25 @@ describe("LinkService.link workspace", () => {
       }),
     )
     expect(
-      harness.output.some(
-        (frame) => frame.includes("* default") && frame.includes("Ada") && frame.includes("Acme"),
+      Arr.some(
+        harness.output,
+        (frame) =>
+          Str.includes("* default")(frame) &&
+          Str.includes("Ada")(frame) &&
+          Str.includes("Acme")(frame),
       ),
     ).toBe(true)
     expect(
-      harness.output.some(
-        (frame) => frame.includes("work") && frame.includes("Bob") && frame.includes("Globex"),
+      Arr.some(
+        harness.output,
+        (frame) =>
+          Str.includes("work")(frame) &&
+          Str.includes("Bob")(frame) &&
+          Str.includes("Globex")(frame),
       ),
     ).toBe(true)
-    expect(harness.output.some((frame) => frame.includes("SCR"))).toBe(true)
-    expect(harness.output.some((frame) => frame.includes("RAT"))).toBe(false)
+    expect(Arr.some(harness.output, (frame) => Str.includes("SCR")(frame))).toBe(true)
+    expect(Arr.some(harness.output, (frame) => Str.includes("RAT")(frame))).toBe(false)
   })
 
   test("resolves --team across the stored workspaces and records the match", async () => {
@@ -162,7 +170,9 @@ describe("LinkService.link workspace", () => {
         workspace: "work",
       }),
     )
-    const create = fake.requests.find((request) => request.query.includes("mutation TeamCreate"))
+    const create = Option.getOrUndefined(
+      Arr.findFirst(fake.requests, (request) => Str.includes("mutation TeamCreate")(request.query)),
+    )
     expect(create?.authorization).toBe("work-key")
   })
 
@@ -204,8 +214,10 @@ describe("LinkService.link workspace", () => {
     expect(stored).toEqual(
       Option.some({ team: "RAT", teamId: teamId("00000000-0000-0000-0000-000000000001") }),
     )
-    expect(harness.output.some((frame) => frame.includes("Select a workspace"))).toBe(false)
-    expect(harness.output.some((frame) => frame.includes("Select a team"))).toBe(true)
+    expect(Arr.some(harness.output, (frame) => Str.includes("Select a workspace")(frame))).toBe(
+      false,
+    )
+    expect(Arr.some(harness.output, (frame) => Str.includes("Select a team")(frame))).toBe(true)
   })
 
   test("records --workspace in the repository config and uses its key", async () => {
@@ -306,12 +318,19 @@ describe("LinkService.link workspace", () => {
         workspace: "work",
       }),
     )
-    expect(harness.output.some((frame) => frame.includes("default") && frame.includes("!"))).toBe(
-      true,
-    )
     expect(
-      harness.output.some(
-        (frame) => frame.includes("work") && frame.includes("Bob") && frame.includes("Globex"),
+      Arr.some(
+        harness.output,
+        (frame) => Str.includes("default")(frame) && Str.includes("!")(frame),
+      ),
+    ).toBe(true)
+    expect(
+      Arr.some(
+        harness.output,
+        (frame) =>
+          Str.includes("work")(frame) &&
+          Str.includes("Bob")(frame) &&
+          Str.includes("Globex")(frame),
       ),
     ).toBe(true)
   })

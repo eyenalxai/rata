@@ -1,5 +1,5 @@
 import { eq } from "drizzle-orm"
-import { Effect, Option } from "effect"
+import { Array as Arr, Effect, Option } from "effect"
 
 import type { OpenDatabase } from "@/db/database"
 
@@ -48,21 +48,27 @@ const removeProfile = Effect.fn("Auth.removeProfile")(function* removeProfileRow
     Effect.gen(function* removeProfileRow() {
       const stored = yield* tx.select().from(profiles).orderBy(profiles.name).all()
       const target = Option.isSome(workspace)
-        ? stored.find((row) => row.name === workspace.value)
-        : stored.find((row) => row.isDefault === 1)
-      if (target === undefined) {
+        ? Arr.findFirst(stored, (row) => row.name === workspace.value)
+        : Arr.findFirst(stored, (row) => row.isDefault === 1)
+      if (Option.isNone(target)) {
         const unchanged: LogoutResult = {
           removed: Option.none<string>(),
-          defaultProfile: Option.fromUndefinedOr(stored.find((row) => row.isDefault === 1)?.name),
+          defaultProfile: Option.map(
+            Arr.findFirst(stored, (row) => row.isDefault === 1),
+            (row) => row.name,
+          ),
           remaining: stored.length,
         }
         return unchanged
       }
-      yield* tx.delete(profiles).where(eq(profiles.name, target.name)).run()
-      const remaining = stored.filter((row) => row.name !== target.name)
+      const targetRow = target.value
+      yield* tx.delete(profiles).where(eq(profiles.name, targetRow.name)).run()
+      const remaining = Arr.filter(stored, (row) => row.name !== targetRow.name)
       const promoted =
-        target.isDefault === 1 ? remaining[0] : remaining.find((row) => row.isDefault === 1)
-      if (target.isDefault === 1 && promoted !== undefined) {
+        targetRow.isDefault === 1
+          ? remaining[0]
+          : Option.getOrUndefined(Arr.findFirst(remaining, (row) => row.isDefault === 1))
+      if (targetRow.isDefault === 1 && promoted !== undefined) {
         yield* tx
           .update(profiles)
           .set({ isDefault: 1 })
@@ -70,7 +76,7 @@ const removeProfile = Effect.fn("Auth.removeProfile")(function* removeProfileRow
           .run()
       }
       const removed: LogoutResult = {
-        removed: Option.some(target.name),
+        removed: Option.some(targetRow.name),
         defaultProfile: Option.fromUndefinedOr(promoted?.name),
         remaining: remaining.length,
       }

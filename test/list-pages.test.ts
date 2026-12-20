@@ -3,7 +3,7 @@ import type { MemoryIssue, MemorySeed } from "@test/fake-linear/gateway/model"
 import { lastJson, runRootMemory } from "@test/cli-harness"
 import { defaultViewer } from "@test/fake-linear/model"
 import { describe, expect, test } from "bun:test"
-import { Option, Schema } from "effect"
+import { Array as Arr, Option, Schema, String as Str } from "effect"
 
 import { issueId, labelId, projectId, teamId, userId } from "@/domain/id"
 import { Viewer } from "@/linear/decode/viewer"
@@ -114,7 +114,7 @@ describe("team list pages", () => {
   test("prints a next-page hint in the human output", async () => {
     const lines: string[] = []
     await runRootMemory(seed(), ["admin", "team", "list", "--limit", "1"], lines)
-    expect(lines.flatMap((line) => line.split("\n"))).toEqual([
+    expect(Arr.flatMap(lines, (line) => Str.split("\n")(line))).toEqual([
       "RAT\tRata\t00000000-0000-0000-0000-000000000001",
       "More teams available. Continue with --after 00000000-0000-0000-0000-000000000001",
     ])
@@ -148,7 +148,7 @@ describe("project list pages", () => {
       ["admin", "project", "list", "--include-archived"],
       lines,
     )
-    expect(lines.flatMap((line) => line.split("\n"))).toEqual([
+    expect(Arr.flatMap(lines, (line) => Str.split("\n")(line))).toEqual([
       "Tracker\tStarted\t50%\tproject-1",
       "Login (deleted)\tBacklog\t0%\tproject-2",
     ])
@@ -170,7 +170,9 @@ describe("project list pages", () => {
   test("hides trashed projects without the flag", async () => {
     const lines: string[] = []
     await runRootMemory(seed({ projects: trashedProjects }), ["admin", "project", "list"], lines)
-    expect(lines.flatMap((line) => line.split("\n"))).toEqual(["Tracker\tStarted\t50%\tproject-1"])
+    expect(Arr.flatMap(lines, (line) => Str.split("\n")(line))).toEqual([
+      "Tracker\tStarted\t50%\tproject-1",
+    ])
   })
 })
 
@@ -191,7 +193,7 @@ describe("label list pages", () => {
   test("prints the color in the human output", async () => {
     const lines: string[] = []
     await runRootMemory(seed(), ["admin", "label", "list", "--team", "RAT"], lines)
-    expect(lines.flatMap((line) => line.split("\n"))).toEqual([
+    expect(Arr.flatMap(lines, (line) => Str.split("\n")(line))).toEqual([
       "ready-for-agent\tlabel-1\t#111111",
       "bug\tlabel-2\t#EB5757",
     ])

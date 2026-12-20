@@ -1,4 +1,4 @@
-import { Effect, Option } from "effect"
+import { Array as Arr, Effect, Option } from "effect"
 import { Argument, Flag } from "effect/cli"
 import { EOL } from "node:os"
 
@@ -62,7 +62,7 @@ const searchSpec = defineCommand("search", {
         key: "issues",
         items: page.issues,
         pageInfo: page.pageInfo,
-        text: [formatSummaryPage(page.issues), hint].filter((line) => line.length > 0),
+        text: Arr.filter([formatSummaryPage(page.issues), hint], (line) => line.length > 0),
       }
     }),
 })

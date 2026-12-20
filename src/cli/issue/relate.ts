@@ -1,4 +1,4 @@
-import { Effect } from "effect"
+import { Array as Arr, Effect } from "effect"
 import { Argument, Flag } from "effect/cli"
 
 import type { ApplyDocument, ApplyRelations } from "@/domain/apply"
@@ -71,14 +71,15 @@ const relateSpec = defineCommand("relate", {
   output: selectOutput(issueWriteShape),
   run: (input, control) =>
     Effect.gen(function* relateIssue() {
-      const groups = (
+      const groups = Arr.filter(
         [
           ["blocks", input.blocks],
           ["blockedBy", input.blockedBy],
           ["related", input.related],
           ["duplicate", input.duplicate],
-        ] as const satisfies readonly (readonly [RelationFlag, readonly string[]])[]
-      ).filter(([, values]) => values.length > 0)
+        ] as const satisfies readonly (readonly [RelationFlag, readonly string[]])[],
+        ([, values]) => values.length > 0,
+      )
       if (groups.length === 0) {
         return yield* missingRelationFlag()
       }

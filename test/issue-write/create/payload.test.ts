@@ -9,7 +9,7 @@ import {
   teamDetailResponse,
 } from "@test/issue-write/fixtures"
 import { describe, expect, test } from "bun:test"
-import { Stream } from "effect"
+import { Stream, String as Str } from "effect"
 
 const handler = () =>
   makeRecorder((request) => {
@@ -26,13 +26,13 @@ const handler = () =>
     if (detail !== undefined) {
       return detail
     }
-    if (request.query.includes("query TeamByKey")) {
+    if (Str.includes("query TeamByKey")(request.query)) {
       return jsonResponse({ data: { teams: { nodes: [team], pageInfo } } })
     }
-    if (request.query.includes("query IssueId")) {
+    if (Str.includes("query IssueId")(request.query)) {
       return jsonResponse({ data: { issue: { id: "i-parent" } } })
     }
-    if (request.query.includes("query Projects")) {
+    if (Str.includes("query Projects")(request.query)) {
       return jsonResponse({
         data: {
           projects: {
@@ -50,10 +50,10 @@ const handler = () =>
         },
       })
     }
-    if (request.query.includes("query Viewer")) {
+    if (Str.includes("query Viewer")(request.query)) {
       return jsonResponse({ data: { viewer } })
     }
-    if (request.query.includes("query AvailableLabels")) {
+    if (Str.includes("query AvailableLabels")(request.query)) {
       return jsonResponse({
         data: {
           issueLabels: {
@@ -63,7 +63,7 @@ const handler = () =>
         },
       })
     }
-    if (request.query.includes("mutation CreateIssue")) {
+    if (Str.includes("mutation CreateIssue")(request.query)) {
       return issueCreated()
     }
     return jsonResponse({ errors: [{ message: `Unexpected query: ${request.query}` }] }, 400)

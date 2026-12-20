@@ -5,6 +5,7 @@ import { inputOf } from "@test/fake-linear/model"
 import { jsonResponse, pageInfo } from "@test/issue-fixtures"
 import { makeRecorder, requestOf, team } from "@test/issue-write/fixtures"
 import { describe, expect, test } from "bun:test"
+import { Array as Arr, String as Str } from "effect"
 
 import { labelCommand } from "@/cli/registry"
 
@@ -17,13 +18,13 @@ const runLabel = (
 
 const createHandler = (existing: readonly { id: string; name: string; color: string }[] = []) =>
   makeRecorder((request) => {
-    if (request.query.includes("query TeamByKey")) {
+    if (Str.includes("query TeamByKey")(request.query)) {
       return jsonResponse({ data: { teams: { nodes: [team], pageInfo } } })
     }
-    if (request.query.includes("query AvailableLabels")) {
+    if (Str.includes("query AvailableLabels")(request.query)) {
       return jsonResponse({ data: { issueLabels: { nodes: existing, pageInfo } } })
     }
-    if (request.query.includes("mutation CreateLabel")) {
+    if (Str.includes("mutation CreateLabel")(request.query)) {
       const input = inputOf(request.variables)
       return jsonResponse({
         data: {
@@ -43,13 +44,13 @@ const createHandler = (existing: readonly { id: string; name: string; color: str
 
 const createFailureHandler = () =>
   makeRecorder((request) => {
-    if (request.query.includes("query TeamByKey")) {
+    if (Str.includes("query TeamByKey")(request.query)) {
       return jsonResponse({ data: { teams: { nodes: [team], pageInfo } } })
     }
-    if (request.query.includes("query AvailableLabels")) {
+    if (Str.includes("query AvailableLabels")(request.query)) {
       return jsonResponse({ data: { issueLabels: { nodes: [], pageInfo } } })
     }
-    if (request.query.includes("mutation CreateLabel")) {
+    if (Str.includes("mutation CreateLabel")(request.query)) {
       return jsonResponse({ data: { issueLabelCreate: { success: false, issueLabel: null } } })
     }
     return jsonResponse({ errors: [{ message: `Unexpected query: ${request.query}` }] }, 400)
@@ -159,14 +160,14 @@ const bug = { id: "label-2", name: "bug", color: "#EB5757" }
 
 const editHandler = () =>
   makeRecorder((request) => {
-    if (request.query.includes("query TeamByKey")) {
+    if (Str.includes("query TeamByKey")(request.query)) {
       const nodes = request.variables.key === team.key ? [team] : []
       return jsonResponse({ data: { teams: { nodes, pageInfo } } })
     }
-    if (request.query.includes("query AvailableLabels")) {
+    if (Str.includes("query AvailableLabels")(request.query)) {
       return jsonResponse({ data: { issueLabels: { nodes: [bug], pageInfo } } })
     }
-    if (request.query.includes("mutation UpdateLabel")) {
+    if (Str.includes("mutation UpdateLabel")(request.query)) {
       const input = inputOf(request.variables)
       return jsonResponse({
         data: {
@@ -186,14 +187,14 @@ const editHandler = () =>
 
 const editFailureHandler = () =>
   makeRecorder((request) => {
-    if (request.query.includes("query TeamByKey")) {
+    if (Str.includes("query TeamByKey")(request.query)) {
       const nodes = request.variables.key === team.key ? [team] : []
       return jsonResponse({ data: { teams: { nodes, pageInfo } } })
     }
-    if (request.query.includes("query AvailableLabels")) {
+    if (Str.includes("query AvailableLabels")(request.query)) {
       return jsonResponse({ data: { issueLabels: { nodes: [bug], pageInfo } } })
     }
-    if (request.query.includes("mutation UpdateLabel")) {
+    if (Str.includes("mutation UpdateLabel")(request.query)) {
       return jsonResponse({ data: { issueLabelUpdate: { success: false, issueLabel: null } } })
     }
     return jsonResponse({ errors: [{ message: `Unexpected query: ${request.query}` }] }, 400)
@@ -240,7 +241,9 @@ describe("rata admin label edit", () => {
     const lines: string[] = []
     await runLabel(recorder.handler, ["edit", ref, "--name", "regression"], lines)
     expect(
-      recorder.requests.some((request) => request.query.includes("query AvailableLabels")),
+      Arr.some(recorder.requests, (request) =>
+        Str.includes("query AvailableLabels")(request.query),
+      ),
     ).toBe(false)
     expect(requestOf(recorder, "mutation UpdateLabel")?.variables).toEqual({
       id: ref,
@@ -258,7 +261,7 @@ describe("rata admin label edit", () => {
       ["edit", ref, "--color", "#ffffff", "--team", "NOPE"],
       lines,
     )
-    const output = lines.join("\n")
+    const output = Arr.join(lines, "\n")
     expect(output).toContain("No team with key NOPE")
     expect(output).toContain("A team key and an issue identifier prefix can differ after a rename.")
     expect(output).toContain("`rata admin team list`")
@@ -270,7 +273,7 @@ describe("rata admin label edit", () => {
     const recorder = editHandler()
     const lines: string[] = []
     const exit = await runLabel(recorder.handler, ["edit", "nope", "--color", "#00ff00"], lines)
-    expect(lines.join("\n")).toContain("No label named nope")
+    expect(Arr.join(lines, "\n")).toContain("No label named nope")
     expect(requestOf(recorder, "mutation UpdateLabel")).toBeUndefined()
     expect(exit.code).toBe(3)
   })

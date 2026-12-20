@@ -1,4 +1,4 @@
-import { Effect, Option } from "effect"
+import { Effect, Option, String as Str } from "effect"
 import { Argument, Flag } from "effect/cli"
 
 import type { ApplyDocument } from "@/domain/apply"
@@ -53,7 +53,7 @@ const commentSpec = defineCommand("comment", {
   run: (input, control) =>
     Effect.gen(function* commentOnIssue() {
       const dedupeKey = Option.getOrUndefined(input.dedupeKey)
-      if (dedupeKey === undefined || dedupeKey.trim().length === 0) {
+      if (dedupeKey === undefined || Str.trim(dedupeKey).length === 0) {
         return yield* new TrackerError({
           code: "validation",
           message: "The --dedupe-key flag is required.",
@@ -66,7 +66,7 @@ const commentSpec = defineCommand("comment", {
       yield* parseRefOrFail(input.ref)
       const context = yield* resolveIssueContext({ viewer: true })
       const body = yield* control.readBody
-      if (Option.isNone(body) || body.value.trim().length === 0) {
+      if (Option.isNone(body) || Str.trim(body.value).length === 0) {
         return yield* emptyBody()
       }
       const document: ApplyDocument = {

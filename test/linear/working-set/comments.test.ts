@@ -3,7 +3,7 @@ import type { RequestBody } from "@test/issue-fixtures"
 import { jsonResponse, pageInfo, readBody, run } from "@test/issue-fixtures"
 import { comment, node, requestOf } from "@test/linear/working-set/fixtures"
 import { describe, expect, test } from "bun:test"
-import { Effect } from "effect"
+import { Array as Arr, Effect, String as Str } from "effect"
 
 import { issueId } from "@/domain/id"
 import { IssueReader } from "@/tracker/read"
@@ -22,7 +22,7 @@ describe("working-set comments", () => {
     const handler = (request: Parameters<typeof readBody>[0]): Response => {
       const body = readBody(request)
       requests.push(body)
-      if (requestOf(body).includes("query IssueWorkingComments")) {
+      if (Str.includes("query IssueWorkingComments")(requestOf(body))) {
         return jsonResponse({
           data: {
             issue0: {
@@ -100,7 +100,7 @@ describe("working-set comments", () => {
     )
 
     expect(requests).toHaveLength(2)
-    expect(page.items.map((item) => item.identifier)).toEqual([
+    expect(Arr.map(page.items, (item) => item.identifier)).toEqual([
       "RAT-10",
       "RAT-11",
       "RAT-12",

@@ -1,5 +1,7 @@
 import type { Command as CliCommand } from "effect/cli"
 
+import { Array as Arr, Option, String as Str } from "effect"
+
 import type { OutputFormat } from "@/cli/spec"
 
 import { jsonEnabled } from "@/cli/pre-parse"
@@ -43,7 +45,7 @@ type ScannedArgs = {
 
 const scanFlag = (args: readonly string[], index: number, state: ScannedArgs): number => {
   const token = args[index] ?? ""
-  const [name, inline] = token.split("=", 2)
+  const [name, inline] = Str.split("=")(token)
   if (name === undefined) {
     state.validFlags = false
     return index + 1
@@ -92,7 +94,7 @@ const scanArgs = (args: readonly string[]): ScannedArgs => {
     if (token === undefined || token === "--") {
       break
     }
-    if (token.startsWith("-")) {
+    if (Str.startsWith("-")(token)) {
       index = scanFlag(args, index, state)
       continue
     }
@@ -154,9 +156,12 @@ const isBareInvocation = (root: CliCommand.Command.Any, args: readonly string[])
   }
   let current = root
   for (const token of scanned.tokens) {
-    const child = current.subcommands
-      .flatMap((group) => group.commands)
-      .find((command) => command.name === token)
+    const child = Option.getOrUndefined(
+      Arr.findFirst(
+        Arr.flatMap(current.subcommands, (group) => group.commands),
+        (command) => command.name === token,
+      ),
+    )
     if (child === undefined) {
       return false
     }

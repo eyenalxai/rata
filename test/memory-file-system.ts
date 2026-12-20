@@ -1,4 +1,12 @@
-import { ByteSize, Effect, FileSystem, Option, PlatformError } from "effect"
+import {
+  Array as Arr,
+  ByteSize,
+  Effect,
+  FileSystem,
+  Option,
+  PlatformError,
+  String as Str,
+} from "effect"
 
 type MemoryTree = {
   readonly directories: readonly string[]
@@ -51,19 +59,19 @@ const memoryFileSystem = (tree: MemoryTree) => {
       if (!directories.has(target)) {
         return Effect.fail(notFound("readDirectory", target))
       }
-      const prefix = target.endsWith("/") ? target : `${target}/`
+      const prefix = Str.endsWith("/")(target) ? target : `${target}/`
       const entries = new Set<string>()
       for (const file of tree.files.keys()) {
-        if (file.startsWith(prefix)) {
-          const name = file.slice(prefix.length).split("/")[0]
+        if (Str.startsWith(prefix)(file)) {
+          const name = Str.split("/")(Str.slice(prefix.length)(file))[0]
           if (name !== undefined && name !== "") {
             entries.add(name)
           }
         }
       }
       for (const directory of directories) {
-        if (directory.startsWith(prefix)) {
-          const name = directory.slice(prefix.length).split("/")[0]
+        if (Str.startsWith(prefix)(directory)) {
+          const name = Str.split("/")(Str.slice(prefix.length)(directory))[0]
           if (name !== undefined && name !== "") {
             entries.add(name)
           }
@@ -77,9 +85,9 @@ const memoryFileSystem = (tree: MemoryTree) => {
       }),
     makeDirectory: (target) =>
       Effect.sync(() => {
-        const parts = target.split("/").filter(Boolean)
+        const parts = Arr.filter(Str.split("/")(target), Boolean)
         for (let index = 1; index <= parts.length; index += 1) {
-          directories.add(`/${parts.slice(0, index).join("/")}`)
+          directories.add(`/${Arr.join(parts.slice(0, index), "/")}`)
         }
       }),
     chmod: () => Effect.void,

@@ -1,7 +1,7 @@
 import { lastJson, runRoot } from "@test/cli-harness"
 import { makeRecorder } from "@test/issue-write/fixtures"
 import { describe, expect, test } from "bun:test"
-import { Effect } from "effect"
+import { Array as Arr, Effect } from "effect"
 
 const unusedRecorder = () =>
   makeRecorder(() => {
@@ -85,7 +85,7 @@ describe("the root surface", () => {
     const exit = await runRoot(unusedRecorder().handler, [], lines, [], {
       stdio: { stdoutIsTerminal: Effect.succeed(false) },
     })
-    expect(lines.join("\n")).toContain("USAGE")
+    expect(Arr.join(lines, "\n")).toContain("USAGE")
     expect(exit.code).toBe(0)
   })
 
@@ -94,7 +94,7 @@ describe("the root surface", () => {
     const exit = await runRoot(unusedRecorder().handler, ["issue"], lines, [], {
       stdio: { stdoutIsTerminal: Effect.succeed(false) },
     })
-    expect(lines.join("\n")).toContain("ref")
+    expect(Arr.join(lines, "\n")).toContain("ref")
     expect(exit.code).toBe(2)
   })
 })

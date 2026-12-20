@@ -1,7 +1,7 @@
 import { lastJson, runRoot } from "@test/cli-harness"
 import { makeFakeLinear } from "@test/fake-linear"
 import { describe, expect, test } from "bun:test"
-import { Stream } from "effect"
+import { Array as Arr, Stream } from "effect"
 
 const fake = () => makeFakeLinear({ teams: [], labels: [] })
 
@@ -93,7 +93,7 @@ describe("admin api", () => {
     )
 
     expect(linear.requests[0]?.authorization).toBe(secret)
-    expect(lines.join("\n")).not.toContain(secret)
+    expect(Arr.join(lines, "\n")).not.toContain(secret)
     expect(exit.code).toBe(0)
   })
 })

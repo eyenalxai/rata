@@ -1,4 +1,4 @@
-import { Effect, Result } from "effect"
+import { Array as Arr, Effect, Result } from "effect"
 
 import type { ResolvedContext } from "@/context/model"
 import type { PublishDocument } from "@/domain/publish"
@@ -53,7 +53,7 @@ const makePublishPlan = Effect.fn("IssuePublish.plan")(function* planPublishDocu
   if (Result.isFailure(ordered)) {
     return yield* ordered.failure
   }
-  const keys = new Set(document.nodes.map((node) => node.key))
+  const keys = new Set(Arr.map(document.nodes, (node) => node.key))
   if (document.parent !== undefined && keys.has(document.parent)) {
     return yield* new TrackerError({
       code: "validation",
@@ -64,7 +64,10 @@ const makePublishPlan = Effect.fn("IssuePublish.plan")(function* planPublishDocu
   const target = yield* resolveTeam(dependencies, context, document.team)
   const teamId = yield* requireTeamId(target)
   const parentSummary = yield* readDocumentParent(dependencies, document.parent)
-  const tokens = externalTokens(document.nodes, keys).filter((token) => token !== document.parent)
+  const tokens = Arr.filter(
+    externalTokens(document.nodes, keys),
+    (token) => token !== document.parent,
+  )
   const references = new Map(yield* resolveReferences(dependencies, tokens))
   if (document.parent !== undefined && parentSummary !== null) {
     references.set(document.parent, parentSummary.id)
@@ -86,20 +89,20 @@ const makePublishPlan = Effect.fn("IssuePublish.plan")(function* planPublishDocu
     all: true,
   })
   const existingById = new Map(
-    existing.nodes.map((node) => [String(node.id), toSummary(node)] as const),
+    Arr.map(existing.nodes, (node) => [String(node.id), toSummary(node)] as const),
   )
-  const toCreate = drafts.filter((draft) => !existingById.has(draft.id))
+  const toCreate = Arr.filter(drafts, (draft) => !existingById.has(draft.id))
   const labelNames = uniqueNames(
-    toCreate.flatMap((draft) => effectiveLabels(draft.node, document, target)),
+    Arr.flatMap(toCreate, (draft) => effectiveLabels(draft.node, document, target)),
   )
   const stateNames = uniqueNames(
-    toCreate.flatMap((draft) => {
+    Arr.flatMap(toCreate, (draft) => {
       const state = effectiveState(draft.node, document)
       return state === undefined ? [] : [state]
     }),
   )
   const assigneeValues = uniqueValues(
-    toCreate.flatMap((draft) => {
+    Arr.flatMap(toCreate, (draft) => {
       const assignee = effectiveAssignee(draft.node, document, target)
       return assignee === undefined || assignee === null || isNoneValue(assignee) ? [] : [assignee]
     }),
@@ -117,7 +120,7 @@ const makePublishPlan = Effect.fn("IssuePublish.plan")(function* planPublishDocu
         title: found.title,
         id: String(found.id),
         parent: found.parent?.identifier ?? null,
-        labels: found.labels.map((label) => label.name),
+        labels: Arr.map(found.labels, (label) => label.name),
         priority: found.priority,
         state: found.state.name,
         assignee: found.assignee?.id ?? null,
@@ -146,7 +149,7 @@ const makePublishPlan = Effect.fn("IssuePublish.plan")(function* planPublishDocu
         title: draft.node.title,
         id: draft.id,
         parent: draft.parent,
-        labels: nodeLabels.map((label) => label.name),
+        labels: Arr.map(nodeLabels, (label) => label.name),
         priority: effectivePriority(draft.node, document, target),
         state: effectiveState(draft.node, document) ?? null,
         assignee: effectiveAssignee(draft.node, document, target) ?? null,
@@ -160,14 +163,19 @@ const makePublishPlan = Effect.fn("IssuePublish.plan")(function* planPublishDocu
     })
   })
   const edges = yield* makeEdges(drafts, references, existingById)
-  const createNodes = nodes.filter(
+  const createNodes = Arr.filter(
+    nodes,
     (node): node is PublishCreateNodePlan => node.action === "create",
   )
   const changed = [
-    ...nodes.filter((node) => node.action === "create").map((node) => `node:${node.key}`),
-    ...edges
-      .filter((edge) => edge.action === "create")
-      .map((edge) => `edge:${edge.to}:${edge.from}`),
+    ...Arr.map(
+      Arr.filter(nodes, (node) => node.action === "create"),
+      (node) => `node:${node.key}`,
+    ),
+    ...Arr.map(
+      Arr.filter(edges, (edge) => edge.action === "create"),
+      (edge) => `edge:${edge.to}:${edge.from}`,
+    ),
   ]
   return {
     action: "publish",
@@ -179,8 +187,8 @@ const makePublishPlan = Effect.fn("IssuePublish.plan")(function* planPublishDocu
     batches: chunk(createNodes, publishBatchSize),
     changed,
     actions: [
-      ...nodes.map((node) => nodeStep(node, node.action === "create" ? "updated" : "skipped")),
-      ...edges.map((edge) => edgeStep(edge, edge.action === "create" ? "updated" : "skipped")),
+      ...Arr.map(nodes, (node) => nodeStep(node, node.action === "create" ? "updated" : "skipped")),
+      ...Arr.map(edges, (edge) => edgeStep(edge, edge.action === "create" ? "updated" : "skipped")),
     ],
   }
 })

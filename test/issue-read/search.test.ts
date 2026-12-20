@@ -1,7 +1,7 @@
 import { lastJson, lastJsonRecord, runIssueMemory } from "@test/cli-harness"
 import { makeIssue, seed } from "@test/issue-read/fixtures"
 import { describe, expect, test } from "bun:test"
-import { Option, Schema } from "effect"
+import { Array as Arr, Option, Record as Rec, Schema } from "effect"
 
 const PageDocument = Schema.Struct({
   issues: Schema.Array(Schema.Record(Schema.String, Schema.Unknown)),
@@ -24,7 +24,7 @@ describe("issue search", () => {
     const page = pageOf(lines)
     expect(page.issues).toHaveLength(10)
     expect(page.pageInfo).toEqual({ hasNextPage: true, endCursor: "issue-RAT-29" })
-    expect(page.issues.every((issue) => !Object.hasOwn(issue, "description"))).toBe(true)
+    expect(Arr.every(page.issues, (issue) => !Rec.has(issue, "description"))).toBe(true)
   })
 
   test("--after continues the search page", async () => {

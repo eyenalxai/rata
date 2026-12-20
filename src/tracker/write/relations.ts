@@ -1,4 +1,4 @@
-import { Effect } from "effect"
+import { Array as Arr, Effect } from "effect"
 
 import type { IssueId } from "@/domain/id"
 import type { IssueRef } from "@/domain/issue-ref"
@@ -85,13 +85,13 @@ const makeRelationResolvers = ({ client }: RelationResolverDependencies) => {
     changes: IssueRelationChanges,
   ) {
     const source = yield* parseRefOrFail(ref)
-    const entries = relationGroups(changes).flatMap(([kind, targets]) =>
-      targets.map((target) => ({ kind, target })),
+    const entries = Arr.flatMap(relationGroups(changes), ([kind, targets]) =>
+      Arr.map(targets, (target) => ({ kind, target })),
     )
     const parsed = yield* Effect.forEach(entries, (entry) =>
       parseRefOrFail(entry.target).pipe(Effect.map((target) => ({ ...entry, parsed: target }))),
     )
-    const ids = yield* resolveIssueIds([source, ...parsed.map((entry) => entry.parsed)])
+    const ids = yield* resolveIssueIds([source, ...Arr.map(parsed, (entry) => entry.parsed)])
     const sourceId = yield* requireIssueId(ids, source)
     const targets = yield* Effect.forEach(parsed, (entry) =>
       requireIssueId(ids, entry.parsed).pipe(

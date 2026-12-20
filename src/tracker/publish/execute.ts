@@ -1,4 +1,4 @@
-import { Effect, Result } from "effect"
+import { Array as Arr, Effect, Result } from "effect"
 
 import type { MutationRunner } from "@/linear/mutation"
 import type { MutableNodeResults } from "@/tracker/publish/execute/results"
@@ -23,7 +23,10 @@ import {
 import { createRelationMutation } from "@/tracker/write/documents"
 
 const batchTarget = (batch: PublishPlan["batches"][number]): string =>
-  batch.map((node) => node.key).join(", ")
+  Arr.join(
+    Arr.map(batch, (node) => node.key),
+    ", ",
+  )
 
 const executePublish = Effect.fn("IssuePublish.execute")(function* runPublish(
   mutations: MutationRunner,
@@ -36,7 +39,7 @@ const executePublish = Effect.fn("IssuePublish.execute")(function* runPublish(
     const outcome = yield* Effect.result(
       mutations.run({
         document: issueBatchCreateMutation,
-        variables: { input: { issues: batch.map((node) => node.input) } },
+        variables: { input: { issues: Arr.map(batch, (node) => node.input) } },
         response: IssueBatchCreateResponse,
         select: (data) =>
           mutationValue(data.issueBatchCreate.success, data.issueBatchCreate.issues),
@@ -53,13 +56,13 @@ const executePublish = Effect.fn("IssuePublish.execute")(function* runPublish(
           action: "create",
           target: batchTarget(batch),
           status: "failed",
-          changes: { keys: batch.map((node) => node.key) },
+          changes: { keys: Arr.map(batch, (node) => node.key) },
         },
         outcome.failure,
         classifyError,
       )
     }
-    const byId = new Map(outcome.success.map((issue) => [String(issue.id), issue] as const))
+    const byId = new Map(Arr.map(outcome.success, (issue) => [String(issue.id), issue] as const))
     for (const node of batch) {
       const issue = byId.get(node.id)
       if (issue === undefined) {
@@ -72,7 +75,7 @@ const executePublish = Effect.fn("IssuePublish.execute")(function* runPublish(
             action: "create",
             target: batchTarget(batch),
             status: "failed",
-            changes: { keys: batch.map((item) => item.key) },
+            changes: { keys: Arr.map(batch, (item) => item.key) },
           },
           new TrackerError({
             code: "internal",
@@ -90,7 +93,7 @@ const executePublish = Effect.fn("IssuePublish.execute")(function* runPublish(
         priority: issue.priority,
         state: issue.state.name,
         assignee: issue.assignee?.id ?? null,
-        labels: issue.labels.nodes.map((label) => label.name),
+        labels: Arr.map(issue.labels.nodes, (label) => label.name),
         action: "created",
       })
     }

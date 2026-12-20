@@ -1,4 +1,4 @@
-import { Result, Schema } from "effect"
+import { Array as Arr, Result, Schema, String as Str } from "effect"
 import { createHash } from "node:crypto"
 
 import { TrackerError } from "@/domain/error"
@@ -58,8 +58,11 @@ const publishUuid = (input: PublishUuidInput): string => {
   const bytes = Uint8Array.from(hash.digest().subarray(0, 16))
   bytes[6] = ((bytes[6] ?? 0) % 16) + 64
   bytes[8] = ((bytes[8] ?? 0) % 64) + 128
-  const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("")
-  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`
+  const hex = Arr.join(
+    Array.from(bytes, (byte) => Str.padStart(2, "0")(byte.toString(16))),
+    "",
+  )
+  return `${Str.slice(0, 8)(hex)}-${Str.slice(8, 12)(hex)}-${Str.slice(12, 16)(hex)}-${Str.slice(16, 20)(hex)}-${Str.slice(20)(hex)}`
 }
 
 const duplicateKey = (nodes: readonly PublishNode[]): string | undefined => {
@@ -121,7 +124,7 @@ const publishOrder = (
       ),
     )
   }
-  const keys = new Set(nodes.map((node) => node.key))
+  const keys = new Set(Arr.map(nodes, (node) => node.key))
   const missing = checkMissingKeys(nodes, keys)
   if (missing !== undefined) {
     return Result.fail(missing)
@@ -129,13 +132,18 @@ const publishOrder = (
   const dependents = new Map<string, string[]>()
   const indegree = new Map<string, number>()
   for (const node of nodes) {
-    const internal = new Set(nodeDependencies(node).filter((dependency) => keys.has(dependency)))
+    const internal = new Set(
+      Arr.filter(nodeDependencies(node), (dependency) => keys.has(dependency)),
+    )
     indegree.set(node.key, internal.size)
     for (const dependency of internal) {
       dependents.set(dependency, [...(dependents.get(dependency) ?? []), node.key])
     }
   }
-  const queue = nodes.filter((node) => indegree.get(node.key) === 0).map((node) => node.key)
+  const queue = Arr.map(
+    Arr.filter(nodes, (node) => indegree.get(node.key) === 0),
+    (node) => node.key,
+  )
   const ordered: string[] = []
   let cursor = 0
   while (cursor < queue.length) {
@@ -155,10 +163,13 @@ const publishOrder = (
   }
   if (ordered.length !== nodes.length) {
     const visited = new Set(ordered)
-    const cycle = nodes.filter((node) => !visited.has(node.key)).map((node) => node.key)
+    const cycle = Arr.map(
+      Arr.filter(nodes, (node) => !visited.has(node.key)),
+      (node) => node.key,
+    )
     return Result.fail(
       validationError(
-        `The publish graph has a cycle among: ${cycle.join(", ")}.`,
+        `The publish graph has a cycle among: ${Arr.join(cycle, ", ")}.`,
         "Remove one parent or blockedBy edge between the nodes.",
       ),
     )

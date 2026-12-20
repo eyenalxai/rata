@@ -145,12 +145,6 @@ const disabledEffectRules: RuleConfig = {
   // Effect v4 marks the modules that rata exports in its types as unstable as a
   // whole, so their public surfaces trip this maintainer rule.
   "effecttsgo/api-stability-leak": "off",
-  // These rules are enabled with their code migrations in the stacked lint
-  // changes. The collection rules wait for the Effect API migration.
-  "effecttsgo/prefer-effect-array": "off",
-  "effecttsgo/prefer-effect-number": "off",
-  "effecttsgo/prefer-effect-record": "off",
-  "effecttsgo/prefer-effect-string": "off",
   // These wait for the schema brand and error payload fixes.
   "effecttsgo/schema-class-missing-brand": "off",
   "effecttsgo/error-payload-shadows-name": "off",

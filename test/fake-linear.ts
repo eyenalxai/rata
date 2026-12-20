@@ -19,6 +19,7 @@ import {
 } from "@test/fake-linear/model"
 import { handleMutation } from "@test/fake-linear/mutation"
 import { handleProjectQuery } from "@test/fake-linear/project"
+import { Array as Arr, Option, Record as Rec, String as Str } from "effect"
 
 const handleQuery = (
   graphql: GraphQLRequest,
@@ -26,91 +27,100 @@ const handleQuery = (
   viewer: FakeViewer,
 ): Response | undefined => {
   const query = graphql.query
-  if (query.includes("query Viewer")) {
+  if (Str.includes("query Viewer")(query)) {
     return jsonResponse({ data: { viewer } })
   }
-  if (query.includes("query TeamById")) {
+  if (Str.includes("query TeamById")(query)) {
     const id = graphql.variables.id
     return jsonResponse({
       data: {
         teams: paginate(
-          state.teams.filter((item) => item.id === id),
+          Arr.filter(state.teams, (item) => item.id === id),
           graphql.variables,
         ),
       },
     })
   }
-  if (query.includes("query TeamByKey")) {
+  if (Str.includes("query TeamByKey")(query)) {
     const key = graphql.variables.key
     return jsonResponse({
       data: {
         teams: paginate(
-          state.teams.filter((item) => item.key === key),
+          Arr.filter(state.teams, (item) => item.key === key),
           graphql.variables,
         ),
       },
     })
   }
-  if (query.includes("query TeamByName")) {
+  if (Str.includes("query TeamByName")(query)) {
     const name = graphql.variables.name
     return jsonResponse({
       data: {
         teams: paginate(
-          state.teams.filter(
-            (item) => typeof name === "string" && item.name.toLowerCase() === name.toLowerCase(),
+          Arr.filter(
+            state.teams,
+            (item) =>
+              typeof name === "string" && Str.toLowerCase(item.name) === Str.toLowerCase(name),
           ),
           graphql.variables,
         ),
       },
     })
   }
-  if (query.includes("query Teams")) {
+  if (Str.includes("query Teams")(query)) {
     return jsonResponse({ data: { teams: paginate(state.teams, graphql.variables) } })
   }
-  if (query.includes("query TeamStates")) {
-    const team = state.teams.find((item) => item.id === graphql.variables.teamId)
+  if (Str.includes("query TeamStates")(query)) {
+    const team = Option.getOrUndefined(
+      Arr.findFirst(state.teams, (item) => item.id === graphql.variables.teamId),
+    )
     return jsonResponse({
       data: { team: { states: paginate(team?.states ?? [], graphql.variables) } },
     })
   }
-  if (query.includes("query TeamMembers")) {
-    const team = state.teams.find((item) => item.id === graphql.variables.teamId)
+  if (Str.includes("query TeamMembers")(query)) {
+    const team = Option.getOrUndefined(
+      Arr.findFirst(state.teams, (item) => item.id === graphql.variables.teamId),
+    )
     return jsonResponse({
       data: { team: { members: paginate(team?.members ?? [], graphql.variables) } },
     })
   }
-  if (query.includes("query TeamLabels")) {
+  if (Str.includes("query TeamLabels")(query)) {
     const teamId = graphql.variables.teamId
-    const labels = state.labels
-      .filter((label) => label.teamId === teamId || label.teamId === null)
-      .map((label) => ({
+    const labels = Arr.map(
+      Arr.filter(state.labels, (label) => label.teamId === teamId || label.teamId === null),
+      (label) => ({
         id: label.id,
         name: label.name,
         color: label.color,
         team: label.teamId === null ? null : { id: label.teamId },
-      }))
+      }),
+    )
     return jsonResponse({ data: { issueLabels: paginate(labels, graphql.variables) } })
   }
-  if (query.includes("query IssuePriorityValues")) {
+  if (Str.includes("query IssuePriorityValues")(query)) {
     return jsonResponse({ data: { issuePriorityValues: state.priorities } })
   }
-  if (query.includes("query UserById")) {
+  if (Str.includes("query UserById")(query)) {
     const id = graphql.variables.id
     const users = id === defaultViewer.id ? [{ id: defaultViewer.id }] : []
     return jsonResponse({ data: { users: { nodes: users } } })
   }
-  if (query.includes("query AvailableLabels")) {
+  if (Str.includes("query AvailableLabels")(query)) {
     const teamId = graphql.variables.teamId
-    const available = state.labels
-      .filter((label) => label.teamId === teamId || label.teamId === null)
-      .map(({ id, name, color }) => ({ id, name, color }))
+    const available = Arr.map(
+      Arr.filter(state.labels, (label) => label.teamId === teamId || label.teamId === null),
+      ({ id, name, color }) => ({ id, name, color }),
+    )
     return jsonResponse({ data: { issueLabels: paginate(available, graphql.variables) } })
   }
-  if (query.includes("query Labels")) {
+  if (Str.includes("query Labels")(query)) {
     const teamId = graphql.variables.teamId
-    const teamLabels = state.labels
-      .filter((label) => label.teamId === teamId)
-      .map(({ id, name, color }) => ({ id, name, color }))
+    const teamLabels = Arr.map(
+      Arr.filter(state.labels, (label) => label.teamId === teamId),
+      ({ id, name, color }) => ({ id, name, color }),
+    )
     return jsonResponse({ data: { issueLabels: paginate(teamLabels, graphql.variables) } })
   }
   return handleProjectQuery(graphql, state.projects)
@@ -129,15 +139,26 @@ const makeFakeLinear = (seed: {
   const projects = [...(seed.projects ?? [])]
   const priorities = [...(seed.priorities ?? defaultPriorities)]
   const workspaces = new Map(
-    Object.entries(seed.workspaces ?? {}).map(([apiKey, workspace]) => [
-      apiKey,
-      {
-        viewer: workspace.viewer,
-        teams: [...workspace.teams],
-        labels: [...(workspace.labels ?? [])],
-        priorities: [...(workspace.priorities ?? priorities)],
-      },
-    ]),
+    Arr.map(
+      Rec.toEntries(seed.workspaces ?? {}),
+      ([apiKey, workspace]): readonly [
+        string,
+        {
+          readonly viewer: FakeViewer
+          readonly teams: FakeTeam[]
+          readonly labels: FakeLabel[]
+          readonly priorities: FakePriority[]
+        },
+      ] => [
+        apiKey,
+        {
+          viewer: workspace.viewer,
+          teams: [...workspace.teams],
+          labels: [...(workspace.labels ?? [])],
+          priorities: [...(workspace.priorities ?? priorities)],
+        },
+      ],
+    ),
   )
   const rejectedKeys = new Set(seed.rejectedKeys)
   const requests: GraphQLRequest[] = []

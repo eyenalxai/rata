@@ -5,7 +5,7 @@ import { issueChild, makeIssue, seed, viewer } from "@test/apply/fixtures"
 import { lastJson, runIssueMemory } from "@test/cli-harness"
 import { makeMemoryGateway } from "@test/fake-linear/gateway/memory"
 import { describe, expect, test } from "bun:test"
-import { Effect, Option, Redacted, Schema, Stream } from "effect"
+import { Array as Arr, Effect, Option, Redacted, Schema, Stream } from "effect"
 import { HttpClient, HttpClientResponse } from "effect/http"
 
 import type { LinearGatewayShape } from "@/linear/gateway"
@@ -22,7 +22,7 @@ const resultOf = (lines: readonly string[]): Record<string, unknown> =>
 const errorOf = (lines: readonly string[]): Record<string, unknown> =>
   recordOf(recordOf(lastJson(lines)).error)
 
-const firstOf = (value: unknown): unknown => (Array.isArray(value) ? value[0] : undefined)
+const firstOf = (value: unknown): unknown => (Arr.isArray(value) ? value[0] : undefined)
 
 const run = async (
   seedValue: MemorySeed,

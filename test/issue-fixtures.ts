@@ -5,7 +5,7 @@ import type { Effect } from "effect"
 import type { HttpClientRequest } from "effect/http"
 
 import { runTest } from "@test/app"
-import { Result, Schema } from "effect"
+import { Array as Arr, Result, Schema, String as Str } from "effect"
 
 import { attachmentId, issueId, labelId, projectId, userId } from "@/domain/id"
 
@@ -100,37 +100,37 @@ const withTeamLookup =
   (handler: Handler) =>
   (request: HttpClientRequest.HttpClientRequest): Response => {
     const body = readBody(request)
-    if (body.query.includes("query Viewer")) {
+    if (Str.includes("query Viewer")(body.query)) {
       return jsonResponse({ data: { viewer } })
     }
-    if (body.query.includes("query TeamByKey")) {
+    if (Str.includes("query TeamByKey")(body.query)) {
       const key = body.variables.key
-      const nodes = typeof key === "string" ? teams.filter((team) => team.key === key) : []
+      const nodes = typeof key === "string" ? Arr.filter(teams, (team) => team.key === key) : []
       return jsonResponse({ data: { teams: { nodes, pageInfo } } })
     }
-    if (body.query.includes("query TeamById")) {
+    if (Str.includes("query TeamById")(body.query)) {
       const id = body.variables.id
-      const nodes = typeof id === "string" ? teams.filter((team) => team.id === id) : []
+      const nodes = typeof id === "string" ? Arr.filter(teams, (team) => team.id === id) : []
       return jsonResponse({ data: { teams: { nodes, pageInfo } } })
     }
-    if (body.query.includes("query TeamByName")) {
+    if (Str.includes("query TeamByName")(body.query)) {
       const name = body.variables.name
       const nodes =
         typeof name === "string"
-          ? teams.filter((team) => team.name.toLowerCase() === name.toLowerCase())
+          ? Arr.filter(teams, (team) => Str.toLowerCase(team.name) === Str.toLowerCase(name))
           : []
       return jsonResponse({ data: { teams: { nodes, pageInfo } } })
     }
-    if (body.query.includes("query TeamStates")) {
+    if (Str.includes("query TeamStates")(body.query)) {
       return jsonResponse({ data: { team: { states: { nodes: [], pageInfo } } } })
     }
-    if (body.query.includes("query TeamLabels")) {
+    if (Str.includes("query TeamLabels")(body.query)) {
       return jsonResponse({ data: { issueLabels: { nodes: [], pageInfo } } })
     }
-    if (body.query.includes("query TeamMembers")) {
+    if (Str.includes("query TeamMembers")(body.query)) {
       return jsonResponse({ data: { team: { members: { nodes: [], pageInfo } } } })
     }
-    if (body.query.includes("query IssuePriorityValues")) {
+    if (Str.includes("query IssuePriorityValues")(body.query)) {
       return jsonResponse({ data: { issuePriorityValues: [] } })
     }
     return handler(request)

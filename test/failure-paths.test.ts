@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test"
+import { Array as Arr, String as Str } from "effect"
 import { mkdtemp, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import path from "node:path"
@@ -32,7 +33,7 @@ const run = async (
     new Response(child.stderr).text(),
     child.exited,
   ])
-  return { exitCode, output: `${stdout}${stderr}`.trim() }
+  return { exitCode, output: Str.trim(`${stdout}${stderr}`) }
 }
 
 const errorCode = (output: string): unknown => {
@@ -46,7 +47,7 @@ const errorCode = (output: string): unknown => {
 
 afterEach(async () => {
   await Promise.all(
-    directories.splice(0).map((directory) => rm(directory, { recursive: true, force: true })),
+    Arr.map(directories.splice(0), (directory) => rm(directory, { recursive: true, force: true })),
   )
 })
 

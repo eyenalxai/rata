@@ -1,4 +1,4 @@
-import { Effect, Option } from "effect"
+import { Array as Arr, Effect, Option } from "effect"
 import { Argument, Flag } from "effect/cli"
 import { EOL } from "node:os"
 
@@ -63,12 +63,13 @@ const projectListSpec = defineCommand("list", {
         page.nodes.length === 0
           ? ["No projects."]
           : [
-              page.nodes
-                .map((project) => {
+              Arr.join(
+                Arr.map(page.nodes, (project) => {
                   const marker = project.trashed ? " (deleted)" : ""
                   return `${project.name}${marker}\t${project.status.name}\t${formatProgress(project.progress)}\t${project.id}`
-                })
-                .join(EOL) + hint,
+                }),
+                EOL,
+              ) + hint,
             ]
       return {
         kind: "collection",

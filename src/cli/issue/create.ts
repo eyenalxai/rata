@@ -1,4 +1,4 @@
-import { Effect, Option } from "effect"
+import { Array as Arr, Effect, Option } from "effect"
 import { Flag } from "effect/cli"
 
 import type { WriteAction } from "@/domain/plan"
@@ -69,7 +69,7 @@ const issueAction = (issue: IssueSummary): WriteAction => ({
     title: issue.title,
     state: issue.state.name,
     priority: issue.priority,
-    labels: issue.labels.map((label) => label.name),
+    labels: Arr.map(issue.labels, (label) => label.name),
     assignee: issue.assignee?.name ?? null,
   },
 })
@@ -85,13 +85,13 @@ const resultOf = (actions: readonly WriteAction[], dryRun: boolean): CreateResul
 
 const resultLines = (result: CreateResult): readonly string[] => [
   `result: ${result.status}${result.dryRun ? " (dry run)" : ""}`,
-  `changed: ${result.changed.join(", ")}`,
+  `changed: ${Arr.join(result.changed, ", ")}`,
 ]
 
 const describePlan = (plan: IssueCreatePlan): string => {
   const details: string[] = []
   if (plan.labels.length > 0) {
-    details.push(`labels ${plan.labels.join(", ")}`)
+    details.push(`labels ${Arr.join(plan.labels, ", ")}`)
   }
   if (plan.assignee !== null) {
     details.push(`assignee ${plan.assignee}`)
@@ -99,7 +99,7 @@ const describePlan = (plan: IssueCreatePlan): string => {
   if (plan.priority !== null) {
     details.push(`priority ${plan.priority}`)
   }
-  const suffix = details.length === 0 ? "" : ` with ${details.join(", ")}`
+  const suffix = details.length === 0 ? "" : ` with ${Arr.join(details, ", ")}`
   return `Would create "${plan.title}" in ${plan.team}${suffix}.`
 }
 

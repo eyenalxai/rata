@@ -1,6 +1,8 @@
 import type { MemoryIssue } from "@test/fake-linear/gateway/model"
 
-import type { IssueChild, IssueSummaryNode } from "@/linear/decode/issue"
+import { Array as Arr, Option, Order, String as Str } from "effect"
+
+import type { IssueChild, IssueComment, IssueSummaryNode } from "@/linear/decode/issue"
 import type {
   IssueFullWorkingNode,
   IssueWorkingChildFullNode,
@@ -30,17 +32,22 @@ const matchesTeam = (issue: MemoryIssue, options: IssueListOptions): boolean =>
 
 const matchesState = (issue: MemoryIssue, options: IssueListOptions): boolean =>
   (options.state === undefined ||
-    issue.summary.state.name.toLowerCase() === options.state.toLowerCase()) &&
+    Str.toLowerCase(issue.summary.state.name) === Str.toLowerCase(options.state)) &&
   (options.stateType === undefined || issue.summary.state.type === options.stateType)
 
 const matchesPriority = (issue: MemoryIssue, options: IssueListOptions): boolean =>
   options.priority === undefined || issue.summary.priority === options.priority
 
-const matchesLabel = (issue: MemoryIssue, options: IssueListOptions): boolean =>
-  options.label === undefined ||
-  issue.summary.labels.nodes.some(
-    (label) => label.name.toLowerCase() === options.label?.toLowerCase(),
+const matchesLabel = (issue: MemoryIssue, options: IssueListOptions): boolean => {
+  if (options.label === undefined) {
+    return true
+  }
+  const label = Str.toLowerCase(options.label)
+  return Arr.some(
+    issue.summary.labels.nodes,
+    (candidate) => Str.toLowerCase(candidate.name) === label,
   )
+}
 
 const matchesAssignee = (issue: MemoryIssue, options: IssueListOptions): boolean =>
   (options.assigneeId === undefined || issue.summary.assignee?.id === options.assigneeId) &&
@@ -56,7 +63,7 @@ const matchesProject = (issue: MemoryIssue, options: IssueListOptions): boolean 
   }
   return isUuid(options.project)
     ? project.id === options.project
-    : project.name.toLowerCase() === options.project.toLowerCase()
+    : Str.toLowerCase(project.name) === Str.toLowerCase(options.project)
 }
 
 const matchesParent = (issue: MemoryIssue, options: IssueListOptions): boolean =>
@@ -66,10 +73,10 @@ const matchesText = (issue: MemoryIssue, options: IssueListOptions): boolean => 
   if (options.text === undefined) {
     return true
   }
-  const text = options.text.toLowerCase()
+  const text = Str.toLowerCase(options.text)
   return (
-    issue.summary.title.toLowerCase().includes(text) ||
-    (issue.description ?? "").toLowerCase().includes(text)
+    Str.includes(text)(Str.toLowerCase(issue.summary.title)) ||
+    Str.includes(text)(Str.toLowerCase(issue.description ?? ""))
   )
 }
 
@@ -77,7 +84,7 @@ const matchesUnblocked = (issue: MemoryIssue, options: IssueListOptions): boolea
   if (options.unblocked !== true) {
     return true
   }
-  const blocked = (issue.inverseRelations ?? []).some((relation) => relation.type === "blocks")
+  const blocked = Arr.some(issue.inverseRelations ?? [], (relation) => relation.type === "blocks")
   return !blocked && !isClosedState(issue.summary.state.type)
 }
 
@@ -85,7 +92,7 @@ const matchesIds = (issue: MemoryIssue, options: IssueListOptions): boolean => {
   if (options.ids === undefined) {
     return true
   }
-  const refs = new Set(options.ids.map(String))
+  const refs = new Set(Arr.map(options.ids, String))
   return refs.has(String(issue.summary.id)) || refs.has(issue.summary.identifier)
 }
 
@@ -110,7 +117,7 @@ const withRelations = (issue: MemoryIssue, include: "relations" | undefined): Is
   return {
     ...issue.summary,
     relations: {
-      nodes: relations.map((relation, index) => ({
+      nodes: Arr.map(relations, (relation, index) => ({
         id: relationId(`relation-${issue.summary.identifier}-${index}`),
         type: relation.type,
         relatedIssue: relation.relatedIssue,
@@ -118,7 +125,7 @@ const withRelations = (issue: MemoryIssue, include: "relations" | undefined): Is
       pageInfo: { hasNextPage: false, endCursor: null },
     },
     inverseRelations: {
-      nodes: inverseRelations.map((relation, index) => ({
+      nodes: Arr.map(inverseRelations, (relation, index) => ({
         id: relationId(`inverse-relation-${issue.summary.identifier}-${index}`),
         type: relation.type,
         issue: relation.issue,
@@ -130,7 +137,7 @@ const withRelations = (issue: MemoryIssue, include: "relations" | undefined): Is
 
 const relationConnections = (issue: MemoryIssue) => ({
   relations: {
-    nodes: (issue.relations ?? []).map((relation, index) => ({
+    nodes: Arr.map(issue.relations ?? [], (relation, index) => ({
       id: relationId(`relation-${issue.summary.identifier}-${index}`),
       type: relation.type,
       relatedIssue: relation.relatedIssue,
@@ -138,7 +145,7 @@ const relationConnections = (issue: MemoryIssue) => ({
     pageInfo: { hasNextPage: false, endCursor: null },
   },
   inverseRelations: {
-    nodes: (issue.inverseRelations ?? []).map((relation, index) => ({
+    nodes: Arr.map(issue.inverseRelations ?? [], (relation, index) => ({
       id: relationId(`inverse-relation-${issue.summary.identifier}-${index}`),
       type: relation.type,
       issue: relation.issue,
@@ -148,10 +155,13 @@ const relationConnections = (issue: MemoryIssue) => ({
 })
 
 const childSummary = (child: IssueChild, issues: readonly MemoryIssue[]): IssueSummaryNode => {
-  const issue = issues.find(
-    (candidate) =>
-      String(candidate.summary.id) === String(child.id) ||
-      candidate.summary.identifier === child.identifier,
+  const issue = Option.getOrUndefined(
+    Arr.findFirst(
+      issues,
+      (candidate) =>
+        String(candidate.summary.id) === String(child.id) ||
+        candidate.summary.identifier === child.identifier,
+    ),
   )
   if (issue === undefined) {
     return {
@@ -210,8 +220,11 @@ const commentsOf = (issue: MemoryIssue, requested: boolean) =>
   requested
     ? {
         comments: {
-          nodes: [...(issue.comments ?? [])].toSorted((left, right) =>
-            left.createdAt < right.createdAt ? -1 : left.createdAt > right.createdAt ? 1 : 0,
+          nodes: Arr.sort(
+            issue.comments ?? [],
+            Order.make<IssueComment>((left, right) =>
+              left.createdAt < right.createdAt ? -1 : left.createdAt > right.createdAt ? 1 : 0,
+            ),
           ),
           pageInfo: { hasNextPage: false, endCursor: null },
         },
@@ -226,7 +239,7 @@ const toWorking = (
   ...summaryNode(issue),
   description: issue.description,
   children: {
-    nodes: (issue.children ?? []).map((item) => leanChildNode(childSummary(item, issues))),
+    nodes: Arr.map(issue.children ?? [], (item) => leanChildNode(childSummary(item, issues))),
     pageInfo: { hasNextPage: false, endCursor: null },
   },
   inverseRelations: relationConnections(issue).inverseRelations,
@@ -245,7 +258,7 @@ const toFullWorking = (
   ...summaryNode(issue),
   description: issue.description,
   children: {
-    nodes: (issue.children ?? []).map((item) => fullChildNode(childSummary(item, issues))),
+    nodes: Arr.map(issue.children ?? [], (item) => fullChildNode(childSummary(item, issues))),
     pageInfo: { hasNextPage: false, endCursor: null },
   },
   ...relationConnections(issue),

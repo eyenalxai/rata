@@ -1,4 +1,4 @@
-import { Effect } from "effect"
+import { Array as Arr, Effect } from "effect"
 
 import type { LinearClientShape } from "@/linear/client"
 import type { Connection } from "@/linear/connection"
@@ -48,14 +48,14 @@ const makeWorkingSetFetchers = (execute: LinearClientShape["execute"]) => ({
         workingLabelsPageQuery(pending.length, first),
         aliasVariables(pending),
         WorkingLabelsPageResponse,
-      ).pipe(Effect.map((data) => pending.map((_, index) => data[`issue${index}`]?.labels))),
+      ).pipe(Effect.map((data) => Arr.map(pending, (_, index) => data[`issue${index}`]?.labels))),
 
   relations: (pending: readonly PendingConnection[]): ReturnType<AliasFetch<IssueRelation>> =>
     execute(
       workingRelationsPageQuery(pending.length, workingLimits.relations),
       aliasVariables(pending),
       WorkingRelationsPageResponse,
-    ).pipe(Effect.map((data) => pending.map((_, index) => data[`issue${index}`]?.relations))),
+    ).pipe(Effect.map((data) => Arr.map(pending, (_, index) => data[`issue${index}`]?.relations))),
 
   inverseRelations:
     (first: number): AliasFetch<IssueInverseRelation> =>
@@ -65,7 +65,9 @@ const makeWorkingSetFetchers = (execute: LinearClientShape["execute"]) => ({
         aliasVariables(pending),
         WorkingInverseRelationsPageResponse,
       ).pipe(
-        Effect.map((data) => pending.map((_, index) => data[`issue${index}`]?.inverseRelations)),
+        Effect.map((data) =>
+          Arr.map(pending, (_, index) => data[`issue${index}`]?.inverseRelations),
+        ),
       ),
 
   children: (
@@ -75,7 +77,7 @@ const makeWorkingSetFetchers = (execute: LinearClientShape["execute"]) => ({
       workingChildrenPageQuery(pending.length, workingLimits.children, false),
       aliasVariables(pending),
       WorkingChildrenPageResponse,
-    ).pipe(Effect.map((data) => pending.map((_, index) => data[`issue${index}`]?.children))),
+    ).pipe(Effect.map((data) => Arr.map(pending, (_, index) => data[`issue${index}`]?.children))),
 
   fullChildren: (
     pending: readonly PendingConnection[],
@@ -84,21 +86,23 @@ const makeWorkingSetFetchers = (execute: LinearClientShape["execute"]) => ({
       workingChildrenPageQuery(pending.length, workingLimits.children, true),
       aliasVariables(pending),
       WorkingFullChildrenPageResponse,
-    ).pipe(Effect.map((data) => pending.map((_, index) => data[`issue${index}`]?.children))),
+    ).pipe(Effect.map((data) => Arr.map(pending, (_, index) => data[`issue${index}`]?.children))),
 
   attachments: (pending: readonly PendingConnection[]): ReturnType<AliasFetch<IssueAttachment>> =>
     execute(
       workingAttachmentsPageQuery(pending.length, workingLimits.attachments),
       aliasVariables(pending),
       WorkingAttachmentsPageResponse,
-    ).pipe(Effect.map((data) => pending.map((_, index) => data[`issue${index}`]?.attachments))),
+    ).pipe(
+      Effect.map((data) => Arr.map(pending, (_, index) => data[`issue${index}`]?.attachments)),
+    ),
 
   comments: (pending: readonly PendingConnection[]): ReturnType<AliasFetch<IssueComment>> =>
     execute(
       workingCommentsPageQuery(pending.length, workingLimits.comments),
       aliasVariables(pending),
       WorkingCommentsPageResponse,
-    ).pipe(Effect.map((data) => pending.map((_, index) => data[`issue${index}`]?.comments))),
+    ).pipe(Effect.map((data) => Arr.map(pending, (_, index) => data[`issue${index}`]?.comments))),
 })
 
 type WorkingSetFetchers = ReturnType<typeof makeWorkingSetFetchers>

@@ -1,4 +1,4 @@
-import { Duration, Effect, Option, Schema } from "effect"
+import { Array as Arr, Duration, Effect, Option, Schema } from "effect"
 
 import type { CommentId, IssueId } from "@/domain/id"
 import type { LinearClientShape } from "@/linear/client"
@@ -48,7 +48,7 @@ const verifyVisible = <A extends { readonly id: string }>(
         // The check is advisory, so a failed read cannot fail the write.
         Effect.orElseSucceed((): readonly A[] => []),
       )
-      if (nodes.some((node) => node.id === id)) {
+      if (Arr.some(nodes, (node) => node.id === id)) {
         return true
       }
       yield* Effect.sleep(pollInterval)

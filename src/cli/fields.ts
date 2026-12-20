@@ -1,4 +1,4 @@
-import { Effect, Option, Result } from "effect"
+import { Array as Arr, Effect, Option, Result, String as Str } from "effect"
 import { Flag, GlobalFlag } from "effect/cli"
 
 import type { FieldPath, FieldShape } from "@/cli/field/shape"
@@ -16,15 +16,17 @@ const OutputFields = GlobalFlag.Setting("fields")({
 const parseFieldPaths = (
   value: string,
 ): Result.Result<readonly FieldPath[], FieldSelectionError> => {
-  const paths = value
-    .split(",")
-    .map((part) => part.trim())
-    .filter((part) => part.length > 0)
-    .map((part) => part.split("."))
+  const paths = Arr.map(
+    Arr.filter(
+      Arr.map(Str.split(",")(value), (part) => Str.trim(part)),
+      (part) => part.length > 0,
+    ),
+    (part) => Str.split(".")(part),
+  )
   if (paths.length === 0) {
     return Result.fail(new FieldSelectionError({ message: "--fields needs at least one path." }))
   }
-  if (paths.some((path) => path.some((segment) => segment.length === 0))) {
+  if (Arr.some(paths, (path) => Arr.some(path, (segment) => segment.length === 0))) {
     return Result.fail(
       new FieldSelectionError({ message: "Each --fields path needs a name between the dots." }),
     )

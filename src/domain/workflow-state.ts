@@ -1,4 +1,4 @@
-import { Schema } from "effect"
+import { Array as Arr, Option, Schema, String as Str } from "effect"
 
 import { WorkflowStateId } from "@/domain/id"
 
@@ -31,18 +31,21 @@ const WorkflowStateNode = Schema.Struct({
 type WorkflowStateNode = typeof WorkflowStateNode.Type
 
 const isClosedState = (type: StateType): boolean =>
-  closedStateTypes.some((closed) => closed === type)
+  Arr.some(closedStateTypes, (closed) => closed === type)
 
 const stateByName = (
   states: readonly WorkflowStateNode[],
   name: string,
 ): WorkflowStateNode | undefined =>
-  states.find((state) => state.name.toLowerCase() === name.toLowerCase())
+  Option.getOrUndefined(
+    Arr.findFirst(states, (state) => Str.toLowerCase(state.name) === Str.toLowerCase(name)),
+  )
 
 const stateByType = (
   states: readonly WorkflowStateNode[],
   type: StateType,
-): WorkflowStateNode | undefined => states.find((state) => state.type === type)
+): WorkflowStateNode | undefined =>
+  Option.getOrUndefined(Arr.findFirst(states, (state) => state.type === type))
 
 export {
   closedStateTypes,

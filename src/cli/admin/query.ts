@@ -1,12 +1,17 @@
+import { Option, String as Str } from "effect"
+
 type WriteOperation = "mutation" | "subscription"
 
 const identifierStart = /[A-Za-z_]/u
 const identifierPart = /[A-Za-z0-9_]/u
 
 const skipString = (source: string, start: number): number => {
-  if (source.startsWith('"""', start)) {
-    const end = source.indexOf('"""', start + 3)
-    return end === -1 ? source.length : end + 3
+  if (Str.startsWith('"""', start)(source)) {
+    const end = Str.indexOf('"""')(Str.slice(start + 3)(source))
+    return Option.match(end, {
+      onNone: () => source.length,
+      onSome: (index) => start + 6 + index,
+    })
   }
   let index = start + 1
   while (index < source.length) {
@@ -29,8 +34,9 @@ const stripStringsAndComments = (source: string): string => {
   while (index < source.length) {
     const char = source[index]
     if (char === "#") {
-      const end = source.indexOf("\n", index)
-      index = end === -1 ? source.length : end
+      const end = Str.indexOf("\n")(Str.slice(index)(source))
+      const offset = Option.getOrElse(end, () => -1)
+      index = offset === -1 ? source.length : index + offset
       result += " "
       continue
     }
@@ -107,7 +113,7 @@ const readWord = (
   while (index < source.length && identifierPart.test(source[index] ?? "")) {
     index += 1
   }
-  return { word: source.slice(start, index), end: index }
+  return { word: Str.slice(start, index)(source), end: index }
 }
 
 const findWriteOperation = (query: string): WriteOperation | null => {

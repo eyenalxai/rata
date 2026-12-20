@@ -1,4 +1,4 @@
-import { Effect, Result, Schema } from "effect"
+import { Array as Arr, Effect, Result, Schema, String as Str } from "effect"
 
 import { uuidPattern } from "@/domain/id"
 
@@ -34,10 +34,10 @@ class InvalidIssueRef extends Schema.TaggedError<InvalidIssueRef>()("InvalidIssu
 const decodeIssueRef = Schema.decodeUnknownResult(IssueRef)
 
 const isLinearUrl = (hostname: string): boolean =>
-  hostname === "linear.app" || hostname.endsWith(".linear.app")
+  hostname === "linear.app" || Str.endsWith(".linear.app")(hostname)
 
 const fromLinearUrl = (value: string): string | undefined => {
-  if (!value.startsWith("http://") && !value.startsWith("https://")) {
+  if (!Str.startsWith("http://")(value) && !Str.startsWith("https://")(value)) {
     return undefined
   }
 
@@ -46,7 +46,7 @@ const fromLinearUrl = (value: string): string | undefined => {
     return undefined
   }
 
-  const segments = url.pathname.split("/").filter((segment) => segment.length > 0)
+  const segments = Arr.filter(Str.split("/")(url.pathname), (segment) => segment.length > 0)
   const issueIndex = segments.indexOf("issue")
   if (issueIndex === -1) {
     return undefined
@@ -63,13 +63,13 @@ const invalidRef = (input: string): InvalidIssueRef =>
   })
 
 const parseIssueRef = (input: string): Result.Result<IssueRef, InvalidIssueRef> => {
-  const trimmed = input.trim()
+  const trimmed = Str.trim(input)
   const candidate = fromLinearUrl(trimmed) ?? trimmed
 
   const decode = (value: string): Result.Result<IssueRef, InvalidIssueRef> =>
     Result.mapError(decodeIssueRef(value), () => invalidRef(input))
 
-  return Result.orElse(decode(candidate), () => decode(candidate.toUpperCase()))
+  return Result.orElse(decode(candidate), () => decode(Str.toUpperCase(candidate)))
 }
 
 const parseRefOrFail = (input: string): Effect.Effect<IssueRef, InvalidIssueRef> =>

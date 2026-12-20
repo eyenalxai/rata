@@ -1,6 +1,7 @@
 import { runRecorded } from "@test/linear/contracts/recorded"
 import labelsResponse from "@test/linear/contracts/responses/labels.json"
 import { describe, expect, test } from "bun:test"
+import { Array as Arr } from "effect"
 
 import { teamId } from "@/domain/id"
 import { makeLabelOperations } from "@/linear/operations/label"
@@ -17,7 +18,7 @@ describe("the label list contract", () => {
   test("decodes the recorded response", async () => {
     const labels = await readLabels()
 
-    expect(labels.nodes.map((label) => label.name)).toEqual(["ready-for-agent", "bug"])
+    expect(Arr.map(labels.nodes, (label) => label.name)).toEqual(["ready-for-agent", "bug"])
     expect(labels.nodes[0]?.color).toBe("#5E6AD2")
     expect(labels.pageInfo).toEqual({ hasNextPage: false, endCursor: null })
   })

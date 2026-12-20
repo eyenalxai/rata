@@ -1,3 +1,5 @@
+import { Array as Arr } from "effect"
+
 import type { CommandOutput } from "@/cli/spec"
 import type { PublishEdgeResult, PublishNodeResult, PublishResult } from "@/tracker/publish/model"
 
@@ -63,7 +65,7 @@ const publicResult = (result: PublishResult) => {
 
 const nodeLine = (node: PublishNodeResult): string =>
   `  ${node.key}  ${node.identifier ?? "-"}  ${node.action}  ${node.title}${
-    node.changed ? `  changed: ${node.changes.join(", ")}` : ""
+    node.changed ? `  changed: ${Arr.join(node.changes, ", ")}` : ""
   }`
 
 const edgeLine = (edge: PublishEdgeResult): string => `  ${edge.from} -> ${edge.to}  ${edge.action}`
@@ -72,7 +74,7 @@ const resultLines = (result: PublishResult): readonly string[] => {
   const report = result.cause
   return [
     `result: ${result.status}${result.dryRun ? " (dry run)" : ""}`,
-    `changed: ${result.changed.length === 0 ? "none" : result.changed.join(", ")}`,
+    `changed: ${result.changed.length === 0 ? "none" : Arr.join(result.changed, ", ")}`,
     ...(result.warning === null ? [] : [`warning: ${result.warning}`]),
     ...(result.failed === undefined || report === undefined
       ? []
@@ -94,12 +96,17 @@ const publishOutput = (result: PublishResult): CommandOutput => {
       result: publicResult(result),
     },
     text: [
-      ...(result.order.length === 0 ? [] : [`order: ${result.order.join(" -> ")}`]),
+      ...(result.order.length === 0 ? [] : [`order: ${Arr.join(result.order, " -> ")}`]),
       ...(result.batches.length === 0
         ? []
-        : [`batches: ${result.batches.map((batch) => batch.join(", ")).join(" | ")}`]),
-      ...(result.nodes.length === 0 ? [] : ["nodes:", ...result.nodes.map(nodeLine)]),
-      ...(result.edges.length === 0 ? [] : ["edges:", ...result.edges.map(edgeLine)]),
+        : [
+            `batches: ${Arr.join(
+              Arr.map(result.batches, (batch) => Arr.join(batch, ", ")),
+              " | ",
+            )}`,
+          ]),
+      ...(result.nodes.length === 0 ? [] : ["nodes:", ...Arr.map(result.nodes, nodeLine)]),
+      ...(result.edges.length === 0 ? [] : ["edges:", ...Arr.map(result.edges, edgeLine)]),
       "",
       ...resultLines(result),
     ],

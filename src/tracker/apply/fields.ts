@@ -1,5 +1,5 @@
 /* oxlint-disable complexity -- the planner is a flat list of optional fields, not nested control flow. */
-import { Effect } from "effect"
+import { Array as Arr, Effect, Record as Rec, String as Str } from "effect"
 
 import type { ResolvedContext } from "@/context/model"
 import type { ContextResolver } from "@/context/resolve"
@@ -52,7 +52,7 @@ const planTitle = (title: string | undefined, snapshot: IssueWorkingSetFull) => 
   if (title === undefined) {
     return Effect.succeed<FieldPlan | null>(null)
   }
-  const next = title.trim()
+  const next = Str.trim(title)
   return next.length === 0
     ? Effect.fail(validationError("The title must not be empty."))
     : Effect.succeed(
@@ -71,7 +71,7 @@ const planState = (
   if (state === undefined) {
     return Effect.succeed<FieldPlan | null>(null)
   }
-  if (snapshot.state.name.toLowerCase() === state.toLowerCase()) {
+  if (Str.toLowerCase(snapshot.state.name) === Str.toLowerCase(state)) {
     return Effect.succeed(unchanged("state", state))
   }
   return dependencies.resolvers
@@ -95,7 +95,7 @@ const planAssignee = (
         : changed("assignee", null, { assigneeId: null }),
     )
   }
-  if (assignee.toLowerCase() === "me") {
+  if (Str.toLowerCase(assignee) === "me") {
     return dependencies.contexts
       .viewer(context)
       .pipe(
@@ -204,7 +204,7 @@ const planFields = Effect.fn("IssueApply.planFields")(function* planIssueFields(
     yield* planProject(dependencies, snapshot, document.project),
     yield* planParent(dependencies, snapshot, document.parent),
   ]
-  return candidates.filter((plan): plan is FieldPlan => plan !== null)
+  return Arr.filter(candidates, (plan): plan is FieldPlan => plan !== null)
 })
 
 const fieldAction = (ref: string, plan: FieldPlan): WriteAction => ({
@@ -215,8 +215,8 @@ const fieldAction = (ref: string, plan: FieldPlan): WriteAction => ({
 })
 
 const inputOfPlans = (plans: readonly FieldPlan[]): Readonly<Record<string, unknown>> =>
-  Object.fromEntries(
-    plans.flatMap((plan) => (plan.input === undefined ? [] : Object.entries(plan.input))),
+  Rec.fromEntries(
+    Arr.flatMap(plans, (plan) => (plan.input === undefined ? [] : Rec.toEntries(plan.input))),
   )
 
 const planFieldStep = Effect.fn("IssueApply.planFieldStep")(function* planFieldWrite(
@@ -230,15 +230,17 @@ const planFieldStep = Effect.fn("IssueApply.planFieldStep")(function* planFieldW
   if (plans.length === 0) {
     return null
   }
-  const updated = plans.filter((plan) => plan.status === "updated")
+  const updated = Arr.filter(plans, (plan) => plan.status === "updated")
   const status = updated.length === 0 ? "skipped" : "updated"
   return {
     action: "update-fields",
     target: ref,
     status,
-    changes: Object.fromEntries(updated.map((plan) => [plan.name, plan.value])),
-    changed: updated.map((plan) => plan.name),
-    actions: plans.map((plan) => fieldAction(ref, plan)),
+    changes: Rec.fromEntries(
+      Arr.map(updated, (plan): readonly [string, unknown] => [plan.name, plan.value]),
+    ),
+    changed: Arr.map(updated, (plan) => plan.name),
+    actions: Arr.map(plans, (plan) => fieldAction(ref, plan)),
     execute:
       status === "skipped"
         ? Effect.void

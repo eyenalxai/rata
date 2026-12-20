@@ -2,7 +2,7 @@ import type { MemoryIssue, MemorySeed, MemoryTeam } from "@test/fake-linear/gate
 
 import { lastJson } from "@test/cli-harness"
 import { defaultPriorities, defaultViewer } from "@test/fake-linear/model"
-import { Option, Schema } from "effect"
+import { Array as Arr, Option, Schema } from "effect"
 
 import {
   attachmentId,
@@ -98,7 +98,7 @@ const done = makeIssue({
 
 const withBlockers = (issue: MemoryIssue, blockedBy: readonly MemoryIssue[]): MemoryIssue => ({
   ...issue,
-  inverseRelations: blockedBy.map((each) => ({ type: "blocks", issue: child(each) })),
+  inverseRelations: Arr.map(blockedBy, (each) => ({ type: "blocks", issue: child(each) })),
 })
 
 const comment = {
@@ -135,7 +135,7 @@ const map: MemoryIssue = {
   },
   description: "# Destination\nShip the read.\n\n## Notes\nA note.",
   team,
-  children: [ready, nextReady, blocked, claimed, done].map(child),
+  children: Arr.map([ready, nextReady, blocked, claimed, done], child),
   relations: [{ type: "blocks", relatedIssue: child(nextReady) }],
   inverseRelations: [{ type: "blocks", issue: child(blocker) }],
   attachments: [pullRequest],

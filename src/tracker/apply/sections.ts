@@ -1,4 +1,4 @@
-import { Effect } from "effect"
+import { Array as Arr, Effect, String as Str } from "effect"
 
 import type { ApplyDocument } from "@/domain/apply"
 import type { WriteAction } from "@/domain/plan"
@@ -35,23 +35,28 @@ const planSectionStep = Effect.fn("IssueApply.planSectionStep")(function* planSe
   }
   const edited = yield* Effect.fromResult(editSections(snapshot.description ?? "", sections))
   const contentByHeading = new Map(
-    sections.map((section) => [section.heading.trim(), section.content]),
+    Arr.map(sections, (section): readonly [string, string] => [
+      Str.trim(section.heading),
+      section.content,
+    ]),
   )
-  const actions = edited.sections.map((action) =>
+  const actions = Arr.map(edited.sections, (action) =>
     sectionAction(ref, action, contentByHeading.get(action.heading) ?? ""),
   )
-  const changed = edited.sections
-    .filter((action) => action.action !== "skipped")
-    .map((action) => `section:${action.heading}`)
+  const changed = Arr.map(
+    Arr.filter(edited.sections, (action) => action.action !== "skipped"),
+    (action) => `section:${action.heading}`,
+  )
   const status = changed.length === 0 ? "skipped" : "updated"
   return {
     action: "update-sections",
     target: ref,
     status,
     changes: {
-      sections: edited.sections
-        .filter((action) => action.action !== "skipped")
-        .map((action) => ({ heading: action.heading, mode: action.mode })),
+      sections: Arr.map(
+        Arr.filter(edited.sections, (action) => action.action !== "skipped"),
+        (action) => ({ heading: action.heading, mode: action.mode }),
+      ),
     },
     changed,
     actions,

@@ -1,4 +1,4 @@
-import { Effect, Schema } from "effect"
+import { Array as Arr, Effect, Schema, String as Str } from "effect"
 
 import type { MutationRunner } from "@/linear/mutation"
 import type { IssueWorkingSetFull } from "@/tracker/model"
@@ -25,7 +25,7 @@ const planPrStep = (
   snapshot: IssueWorkingSetFull,
   url: string,
 ): Effect.Effect<ApplyStep, ApplyPlanError> => {
-  const trimmed = url.trim()
+  const trimmed = Str.trim(url)
   if (trimmed.length === 0) {
     return Effect.fail(
       new TrackerError({
@@ -35,7 +35,7 @@ const planPrStep = (
       }),
     )
   }
-  const exists = snapshot.prs.some((pr) => pr.url === trimmed)
+  const exists = Arr.some(snapshot.prs, (pr) => pr.url === trimmed)
   const status = exists ? "skipped" : "updated"
   return Effect.succeed({
     action: "pr-attach",

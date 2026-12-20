@@ -1,7 +1,7 @@
 import { lastJson, runRoot } from "@test/cli-harness"
 import { makeFakeLinear } from "@test/fake-linear"
 import { describe, expect, test } from "bun:test"
-import { Effect } from "effect"
+import { Array as Arr, Effect } from "effect"
 import { Command, Param } from "effect/cli"
 
 import { createRoot } from "@/cli/registry"
@@ -57,7 +57,7 @@ describe("the surface value", () => {
 
 describe("the removed roots", () => {
   for (const args of removed) {
-    test(`rata ${args.join(" ")} exits 2 as an unknown subcommand`, async () => {
+    test(`rata ${Arr.join(args, " ")} exits 2 as an unknown subcommand`, async () => {
       const exit = await runRoot(
         () => {
           throw new Error("a removed root must not call the API")

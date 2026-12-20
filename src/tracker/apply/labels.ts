@@ -1,4 +1,4 @@
-import { Effect } from "effect"
+import { Array as Arr, Effect, Option } from "effect"
 
 import type { ResolvedContext } from "@/context/model"
 import type { ApplyDocument } from "@/domain/apply"
@@ -28,7 +28,7 @@ const uniqueResolved = (
   values: readonly { readonly id: LabelId; readonly name: string }[],
 ): readonly { readonly id: LabelId; readonly name: string }[] => {
   const seen = new Set<string>()
-  return values.filter((value) => {
+  return Arr.filter(values, (value) => {
     if (seen.has(value.id)) {
       return false
     }
@@ -58,23 +58,25 @@ const planLabels = Effect.fn("IssueApply.planLabels")(function* planIssueLabels(
       : uniqueResolved(
           yield* dependencies.resolvers.resolveIssueLabels(context, snapshot.id, remove),
         )
-  const removed = new Set(resolvedRemove.map((label) => label.id))
-  const conflict = resolvedAdd.find((label) => removed.has(label.id))
+  const removed = new Set(Arr.map(resolvedRemove, (label) => label.id))
+  const conflict = Option.getOrUndefined(
+    Arr.findFirst(resolvedAdd, (label) => removed.has(label.id)),
+  )
   if (conflict !== undefined) {
     return yield* validationError(
       `The label ${conflict.name} cannot be added and removed in one document.`,
       "Remove it from one list.",
     )
   }
-  const current = new Set(snapshot.labels.map((label) => label.id))
+  const current = new Set(Arr.map(snapshot.labels, (label) => label.id))
   return [
-    ...resolvedAdd.map((label): LabelPlan => ({
+    ...Arr.map(resolvedAdd, (label): LabelPlan => ({
       action: "add-label",
       status: current.has(label.id) ? "skipped" : "updated",
       name: label.name,
       id: label.id,
     })),
-    ...resolvedRemove.map((label): LabelPlan => ({
+    ...Arr.map(resolvedRemove, (label): LabelPlan => ({
       action: "remove-label",
       status: current.has(label.id) ? "updated" : "skipped",
       name: label.name,
@@ -98,7 +100,7 @@ const planLabelSteps = Effect.fn("IssueApply.planLabelSteps")(function* planLabe
   document: ApplyDocument,
 ): Effect.fn.Return<readonly ApplyStep[], ApplyPlanError> {
   const plans = yield* planLabels(dependencies, context, snapshot, document)
-  return plans.map((plan) => ({
+  return Arr.map(plans, (plan) => ({
     action: plan.action,
     target: ref,
     status: plan.status,

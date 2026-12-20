@@ -1,3 +1,5 @@
+import { Array as Arr } from "effect"
+
 import type { IssueId, RelationId } from "@/domain/id"
 import type { RelationKind } from "@/domain/relation"
 import type { IssueInverseRelation, IssueRelation } from "@/linear/decode/issue"
@@ -17,28 +19,48 @@ const matchingRelationIds = (
   incoming: readonly IssueInverseRelation[],
 ): readonly RelationId[] => {
   if (kind === "blockedBy") {
-    return incoming
-      .filter((relation) => relation.type === "blocks" && relation.issue.id === targetId)
-      .map((relation) => relation.id)
+    return Arr.map(
+      Arr.filter(
+        incoming,
+        (relation) => relation.type === "blocks" && relation.issue.id === targetId,
+      ),
+      (relation) => relation.id,
+    )
   }
   if (kind === "related") {
     return [
-      ...outgoing
-        .filter((relation) => relation.type === "related" && relation.relatedIssue.id === targetId)
-        .map((relation) => relation.id),
-      ...incoming
-        .filter((relation) => relation.type === "related" && relation.issue.id === targetId)
-        .map((relation) => relation.id),
+      ...Arr.map(
+        Arr.filter(
+          outgoing,
+          (relation) => relation.type === "related" && relation.relatedIssue.id === targetId,
+        ),
+        (relation) => relation.id,
+      ),
+      ...Arr.map(
+        Arr.filter(
+          incoming,
+          (relation) => relation.type === "related" && relation.issue.id === targetId,
+        ),
+        (relation) => relation.id,
+      ),
     ]
   }
   if (kind === "duplicate") {
-    return outgoing
-      .filter((relation) => relation.type === "duplicate" && relation.relatedIssue.id === targetId)
-      .map((relation) => relation.id)
+    return Arr.map(
+      Arr.filter(
+        outgoing,
+        (relation) => relation.type === "duplicate" && relation.relatedIssue.id === targetId,
+      ),
+      (relation) => relation.id,
+    )
   }
-  return outgoing
-    .filter((relation) => relation.type === "blocks" && relation.relatedIssue.id === targetId)
-    .map((relation) => relation.id)
+  return Arr.map(
+    Arr.filter(
+      outgoing,
+      (relation) => relation.type === "blocks" && relation.relatedIssue.id === targetId,
+    ),
+    (relation) => relation.id,
+  )
 }
 
 const planRelationUnlinks = (
@@ -46,7 +68,7 @@ const planRelationUnlinks = (
   outgoing: readonly IssueRelation[],
   incoming: readonly IssueInverseRelation[],
 ): readonly PlannedRelationUnlink[] =>
-  targets.map((entry) => {
+  Arr.map(targets, (entry) => {
     const relationIds = matchingRelationIds(entry.kind, entry.targetId, outgoing, incoming)
     return {
       kind: entry.kind,

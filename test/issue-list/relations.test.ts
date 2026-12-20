@@ -3,7 +3,7 @@ import type { MemoryIssue, MemorySeed } from "@test/fake-linear/gateway/model"
 import { lastJson, runIssueMemory } from "@test/cli-harness"
 import { defaultViewer } from "@test/fake-linear/model"
 import { describe, expect, test } from "bun:test"
-import { Option, Schema } from "effect"
+import { Array as Arr, Option, Schema } from "effect"
 
 import { issueId, projectId, teamId, userId } from "@/domain/id"
 import { Viewer } from "@/linear/decode/viewer"
@@ -187,7 +187,7 @@ describe("issue list --relations", () => {
     )
 
     const page = pageOf(lines)
-    expect(page.issues.map((issue) => issue.identifier)).toEqual(["RAT-1"])
+    expect(Arr.map(page.issues, (issue) => issue.identifier)).toEqual(["RAT-1"])
     expect(page.issues[0]?.relations).toEqual(relationsOf())
   })
 
@@ -221,7 +221,7 @@ describe("issue list --relations", () => {
     )
 
     const page = pageOf(lines)
-    expect(page.issues.map((issue) => issue.identifier)).toEqual(["RAT-1", "RAT-2"])
-    expect(page.issues.every((issue) => issue.relations !== undefined)).toBe(true)
+    expect(Arr.map(page.issues, (issue) => issue.identifier)).toEqual(["RAT-1", "RAT-2"])
+    expect(Arr.every(page.issues, (issue) => issue.relations !== undefined)).toBe(true)
   })
 })

@@ -1,5 +1,5 @@
 import { eq, inArray } from "drizzle-orm"
-import { Context, Effect, Layer, Option, Result, Schema } from "effect"
+import { Array as Arr, Context, Effect, Layer, Option, Result, Schema } from "effect"
 
 import type { RepositoryLocation } from "@/config/repo-identity"
 import type { RepoConfig } from "@/config/repo/model"
@@ -66,11 +66,9 @@ class RepoConfigService extends Context.Service<RepoConfigService, RepoConfigSha
           .where(inArray(repositories.key, location.lookup))
           .all()
           .pipe(Effect.mapError(describeQueryFailure("read")))
-        const stored = new Set(rows.map((row) => row.key))
+        const stored = new Set(Arr.map(rows, (row) => row.key))
         const key = firstStoredKey(location, stored)
-        return Option.flatMap(key, (value) =>
-          Option.fromUndefinedOr(rows.find((row) => row.key === value)),
-        )
+        return Option.flatMap(key, (value) => Arr.findFirst(rows, (row) => row.key === value))
       })
 
       const upsert = Effect.fn("RepoConfig.upsert")(function* upsertRow(

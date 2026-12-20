@@ -1,6 +1,6 @@
 import type { Stdio } from "effect"
 
-import { Effect, Option, Schema } from "effect"
+import { Array as Arr, Effect, Option, Schema } from "effect"
 import { Prompt } from "effect/cli"
 
 import type { TeamOperations } from "@/api/team"
@@ -69,7 +69,7 @@ const promptForTeam = Effect.fn("LinkTeam.promptForTeam")(function* promptForTea
   return yield* runPrompt(
     Prompt.Select({
       message: "Select a team",
-      choices: all.map((team) => ({ title: `${team.key}  ${team.name}`, value: team })),
+      choices: Arr.map(all, (team) => ({ title: `${team.key}  ${team.name}`, value: team })),
     }),
   )
 })

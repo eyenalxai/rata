@@ -12,7 +12,7 @@ import {
   requestOf,
 } from "@test/linear/working-set/fixtures"
 import { describe, expect, test } from "bun:test"
-import { Effect } from "effect"
+import { Array as Arr, Effect, String as Str } from "effect"
 
 import { IssueReader } from "@/tracker/read"
 
@@ -68,7 +68,7 @@ describe("the working-set drain", () => {
       const body = readBody(request)
       requests.push(body)
       const query = requestOf(body)
-      if (query.includes("query IssueWorkingLabels")) {
+      if (Str.includes("query IssueWorkingLabels")(query)) {
         return jsonResponse({
           data: {
             issue0: {
@@ -80,7 +80,7 @@ describe("the working-set drain", () => {
           },
         })
       }
-      if (query.includes("query IssueWorkingInverseRelations")) {
+      if (Str.includes("query IssueWorkingInverseRelations")(query)) {
         return jsonResponse({
           data: {
             issue0: {
@@ -92,7 +92,7 @@ describe("the working-set drain", () => {
           },
         })
       }
-      if (query.includes("query IssueWorkingChildren")) {
+      if (Str.includes("query IssueWorkingChildren")(query)) {
         return jsonResponse({
           data: {
             issue0: {
@@ -125,8 +125,8 @@ describe("the working-set drain", () => {
     expect(item.labels).toHaveLength(30)
     expect(item.blocked).toBe(true)
     expect(item.blockedBy).toHaveLength(26)
-    expect(item.blockedBy.map((blocker) => blocker.identifier)).toContain("RAT-299")
-    expect(item.frontier.map((child) => child.identifier)).toEqual(["RAT-99"])
+    expect(Arr.map(item.blockedBy, (blocker) => blocker.identifier)).toContain("RAT-299")
+    expect(Arr.map(item.frontier, (child) => child.identifier)).toEqual(["RAT-99"])
     expect(item.nextChild?.identifier).toBe("RAT-99")
   })
 
@@ -152,7 +152,7 @@ describe("the working-set drain", () => {
       const body = readBody(request)
       requests.push(body)
       const query = requestOf(body)
-      if (query.includes("query IssueWorkingLabels")) {
+      if (Str.includes("query IssueWorkingLabels")(query)) {
         const childLabels = body.variables.after0 === "child-labels-1"
         return jsonResponse({
           data: {
@@ -167,7 +167,7 @@ describe("the working-set drain", () => {
           },
         })
       }
-      if (query.includes("query IssueWorkingRelations")) {
+      if (Str.includes("query IssueWorkingRelations")(query)) {
         return jsonResponse({
           data: {
             issue0: {
@@ -229,7 +229,7 @@ describe("the working-set drain", () => {
     const handler = (request: Parameters<typeof readBody>[0]): Response => {
       const body = readBody(request)
       requests.push(body)
-      if (requestOf(body).includes("query IssueWorkingInverseRelations")) {
+      if (Str.includes("query IssueWorkingInverseRelations")(requestOf(body))) {
         return jsonResponse({
           data: {
             issue0: {

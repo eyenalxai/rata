@@ -1,4 +1,4 @@
-import { Effect, Schema } from "effect"
+import { Array as Arr, Effect, Schema } from "effect"
 
 import type { IssueRef } from "@/domain/issue-ref"
 
@@ -32,13 +32,14 @@ const requireBatchRefs = (
   requested: readonly IssueRef[],
   issues: readonly IssueIdentity[],
 ): Effect.Effect<void, IssueRefNotFoundError> => {
-  const missing = requested.filter(
-    (ref) => !issues.some((issue) => issue.id === ref || issue.identifier === ref),
+  const missing = Arr.filter(
+    requested,
+    (ref) => !Arr.some(issues, (issue) => issue.id === ref || issue.identifier === ref),
   )
   if (missing.length === 0) {
     return Effect.void
   }
-  const names = missing.join(", ")
+  const names = Arr.join(missing, ", ")
   return Effect.fail(
     new IssueRefNotFoundError({
       refs: missing,

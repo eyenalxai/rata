@@ -1,4 +1,4 @@
-import { Effect } from "effect"
+import { Array as Arr, Effect, String as Str } from "effect"
 
 import type { ResolvedContext } from "@/context/model"
 import type { IssueId } from "@/domain/id"
@@ -47,7 +47,8 @@ const resolveLabelMap = (
         .resolveLabels(context, names)
         .pipe(
           Effect.map(
-            (labels) => new Map(labels.map((label) => [label.name.toLowerCase(), label] as const)),
+            (labels) =>
+              new Map(Arr.map(labels, (label) => [Str.toLowerCase(label.name), label] as const)),
           ),
         )
 
@@ -58,7 +59,7 @@ const resolveStateMap = (
 ): Effect.Effect<ReadonlyMap<string, string>, PublishPlanError> =>
   Effect.forEach(uniqueNames(names), (name) =>
     resolveStateName(dependencies.contexts, context, name).pipe(
-      Effect.map((state) => [name.toLowerCase(), String(state.id)] as const),
+      Effect.map((state) => [Str.toLowerCase(name), String(state.id)] as const),
     ),
   ).pipe(Effect.map((entries) => new Map(entries)))
 

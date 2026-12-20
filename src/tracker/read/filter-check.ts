@@ -1,4 +1,4 @@
-import { Effect } from "effect"
+import { Array as Arr, Effect, String as Str } from "effect"
 
 import type { TeamResolutionError } from "@/api/team"
 import type {
@@ -22,7 +22,7 @@ const uniqueNames = (names: readonly string[]): readonly string[] => {
   const seen = new Set<string>()
   const unique: string[] = []
   for (const name of names) {
-    const key = name.toLowerCase()
+    const key = Str.toLowerCase(name)
     if (!seen.has(key)) {
       seen.add(key)
       unique.push(name)
@@ -36,7 +36,7 @@ const projectNames = (
 ): Effect.Effect<readonly string[], LinearApiError> =>
   gateway.project
     .list({ after: null, limit: pageSize, all: true })
-    .pipe(Effect.map((projects) => uniqueNames(projects.nodes.map((project) => project.name))))
+    .pipe(Effect.map((projects) => uniqueNames(Arr.map(projects.nodes, (project) => project.name))))
 
 const failMissing = (
   filter: FilterName,
@@ -57,7 +57,7 @@ const requireName = (
   value: string,
   names: readonly string[],
 ): Effect.Effect<void, FilterNameNotFoundError> =>
-  names.some((name) => name.toLowerCase() === value.toLowerCase())
+  Arr.some(names, (name) => Str.toLowerCase(name) === Str.toLowerCase(value))
     ? Effect.void
     : failMissing(filter, value, names)
 

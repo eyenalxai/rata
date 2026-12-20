@@ -1,4 +1,4 @@
-import { Effect } from "effect"
+import { Array as Arr, Effect, Record as Rec } from "effect"
 
 import type { IssueId } from "@/domain/id"
 import type { Connection } from "@/linear/connection"
@@ -19,8 +19,8 @@ const malformedPayload = (): LinearApiError =>
   })
 
 const aliasVariables = (pending: readonly PendingConnection[]): Record<string, string> =>
-  Object.fromEntries(
-    pending.flatMap((item, index) => [
+  Rec.fromEntries(
+    Arr.flatMap(pending, (item, index): readonly (readonly [string, string])[] => [
       [`id${index}`, item.id],
       [`after${index}`, item.cursor],
     ]),
@@ -77,7 +77,7 @@ const drainNodeConnection = <Node, Item>(input: {
 }): Effect.Effect<readonly Node[], LinearApiError> =>
   Effect.gen(function* drainWorkingNodeConnection() {
     const collected = yield* drainAliasPages(
-      input.nodes.map((node) => {
+      Arr.map(input.nodes, (node) => {
         const connection = input.connectionOf(node)
         return {
           id: input.idOf(node),
@@ -103,7 +103,7 @@ const rebuildChildren = <
   nodes: readonly Node[],
   drained: readonly Item[],
 ): Effect.Effect<readonly Node[], LinearApiError> => {
-  const byId = new Map(drained.map((child) => [child.id, child]))
+  const byId = new Map(Arr.map(drained, (child): readonly [IssueId, Item] => [child.id, child]))
   return Effect.forEach(nodes, (node) =>
     Effect.forEach(node.children.nodes, (child) => {
       const found = byId.get(child.id)

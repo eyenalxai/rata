@@ -1,4 +1,4 @@
-import { Result, Schema } from "effect"
+import { Array as Arr, Option, Result, Schema, String as Str } from "effect"
 
 import { LabelId } from "@/domain/id"
 
@@ -21,13 +21,16 @@ const parseLabelColor = (value: string): Result.Result<string, string> => {
   if (!labelColorPattern.test(value)) {
     return Result.fail(`Expected a 6-digit hex color like #EB5757, got ${value}.`)
   }
-  return Result.succeed(value.startsWith("#") ? value : `#${value}`)
+  return Result.succeed(Str.startsWith("#")(value) ? value : `#${value}`)
 }
 
 const findLabelByName = <A extends { readonly name: string }>(
   labels: readonly A[],
   name: string,
-): A | undefined => labels.find((label) => label.name.toLowerCase() === name.toLowerCase())
+): A | undefined =>
+  Option.getOrUndefined(
+    Arr.findFirst(labels, (label) => Str.toLowerCase(label.name) === Str.toLowerCase(name)),
+  )
 
 type LabelMode = "add" | "remove"
 

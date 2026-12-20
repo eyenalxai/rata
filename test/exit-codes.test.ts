@@ -6,7 +6,7 @@ import { makeFakeLinear } from "@test/fake-linear"
 import { rat } from "@test/fixtures/link"
 import { jsonResponse } from "@test/issue-fixtures"
 import { describe, expect, test } from "bun:test"
-import { Effect, Layer } from "effect"
+import { Array as Arr, Effect, Layer } from "effect"
 import { CliError } from "effect/cli"
 
 import type { CodedError, ErrorCode } from "@/domain/error"
@@ -97,7 +97,7 @@ describe("the exit code map", () => {
   })
 
   test("writes the exit code of every code", async () => {
-    const results = await Promise.all(errorCodes.map((code) => report(samples[code])))
+    const results = await Promise.all(Arr.map(errorCodes, (code) => report(samples[code])))
     for (const [index, code] of errorCodes.entries()) {
       const result = results[index]
       expect(result?.exit.code).toBe(expectedExitCodes[code])

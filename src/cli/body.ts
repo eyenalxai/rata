@@ -1,4 +1,4 @@
-import { Effect, FileSystem, Option, Schema, Stdio, Stream } from "effect"
+import { Effect, FileSystem, Option, Schema, Stdio, Stream, String as Str } from "effect"
 
 class BodyInputError extends Schema.TaggedError<BodyInputError>()("BodyInputError", {
   code: Schema.tag("validation"),
@@ -13,7 +13,7 @@ const readStandardInput = Effect.fn("Cli.Body.readStandardInput")(function* read
     Stream.mkString,
     Effect.mapError(() => new BodyInputError({ message: "Could not read standard input." })),
   )
-  return text.trim()
+  return Str.trim(text)
 })
 
 type BodyFlags = {

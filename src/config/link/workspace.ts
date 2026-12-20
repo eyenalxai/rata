@@ -1,6 +1,6 @@
 import type { FileSystem, Path, Stdio, Terminal } from "effect"
 
-import { Effect, Option, Redacted, Result } from "effect"
+import { Array as Arr, Effect, Option, Redacted, Result } from "effect"
 import { Prompt } from "effect/cli"
 
 import type { TeamService } from "@/api/team"
@@ -77,7 +77,7 @@ const promptForWorkspace = Effect.fn("LinkWorkspace.promptForWorkspace")(
     return yield* runPrompt(
       Prompt.Select({
         message: "Select a workspace",
-        choices: choices.map((choice) => ({
+        choices: Arr.map(choices, (choice) => ({
           title: formatWorkspace(choice),
           value: choice,
           selected: choice.isDefault,
@@ -135,7 +135,9 @@ const resolveExplicitWorkspace = Effect.fn("LinkWorkspace.resolveExplicit")(
     options: LinkTargetOptions,
     deps: ResolvedTargetDependencies,
   ) {
-    const profile = deps.profiles.find((entry) => entry.name === name)
+    const profile = Option.getOrUndefined(
+      Arr.findFirst(deps.profiles, (entry) => entry.name === name),
+    )
     if (profile === undefined) {
       return yield* new LinkError({
         message: `No workspace named "${name}" in the stored profiles. Run \`rata admin workspace list\` to see the profiles.`,
@@ -154,9 +156,10 @@ const resolveAcrossProfiles = Effect.fn("LinkWorkspace.resolveAcrossProfiles")(
     const matches = yield* searchTeam(key, { profiles: deps.profiles, teams: deps.teams })
     if (matches.length > 1) {
       return yield* new LinkError({
-        message: `Team ${key} exists in several workspaces: ${matches
-          .map((match) => match.profile.name)
-          .join(", ")}. Pass --workspace <name> to choose one.`,
+        message: `Team ${key} exists in several workspaces: ${Arr.join(
+          Arr.map(matches, (match) => match.profile.name),
+          ", ",
+        )}. Pass --workspace <name> to choose one.`,
       })
     }
     const match = matches[0]
@@ -170,11 +173,10 @@ const resolveAcrossProfiles = Effect.fn("LinkWorkspace.resolveAcrossProfiles")(
     if (!options.create) {
       return yield* new TeamNotFoundError({
         key,
-        message: `No team with key ${key} in the stored workspaces: ${deps.profiles
-          .map((profile) => profile.name)
-          .join(
-            ", ",
-          )}. Pass --workspace <name> to search one workspace, or add --create --name <name>.`,
+        message: `No team with key ${key} in the stored workspaces: ${Arr.join(
+          Arr.map(deps.profiles, (profile) => profile.name),
+          ", ",
+        )}. Pass --workspace <name> to search one workspace, or add --create --name <name>.`,
       })
     }
     const resolved = yield* deps.auth.require

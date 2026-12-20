@@ -7,7 +7,7 @@ import { makeFakeLinear } from "@test/fake-linear"
 import { defaultPriorities, defaultViewer } from "@test/fake-linear/model"
 import { fakeTerminal } from "@test/terminal-harness"
 import { describe, expect, test } from "bun:test"
-import { Clock, Effect, Option, Schema } from "effect"
+import { Array as Arr, Clock, Effect, Option, Schema } from "effect"
 
 import type { StateType } from "@/domain/workflow-state"
 
@@ -59,13 +59,16 @@ const detail: TeamDetail = Option.getOrThrow(
     name: team.name,
     timezone: team.timezone,
     states,
-    labels: labels.map((label): { id: string; name: string; color: string; scope: "team" } => ({
-      id: label.id,
-      name: label.name,
-      color: label.color,
-      scope: "team",
-    })),
-    members: members.map(({ id, name, displayName, email }) => ({
+    labels: Arr.map(
+      labels,
+      (label): { id: string; name: string; color: string; scope: "team" } => ({
+        id: label.id,
+        name: label.name,
+        color: label.color,
+        scope: "team",
+      }),
+    ),
+    members: Arr.map(members, ({ id, name, displayName, email }) => ({
       id,
       name,
       displayName,

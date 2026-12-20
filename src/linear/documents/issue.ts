@@ -1,3 +1,5 @@
+import { Array as Arr } from "effect"
+
 import {
   attachmentFields,
   childFields,
@@ -91,7 +93,8 @@ const workingSummaryQuery = `query IssueWorkingSummary($filter: IssueFilter, $fi
 }`
 
 const aliasVariables = (count: number): string =>
-  Array.from({ length: count }, (_, index) => `$id${index}: String!, $after${index}: String`).join(
+  Arr.join(
+    Array.from({ length: count }, (_, index) => `$id${index}: String!, $after${index}: String`),
     ", ",
   )
 
@@ -105,11 +108,14 @@ const aliasConnectionPageQuery = (input: {
 }): string => {
   const extra = input.arguments === undefined ? "" : `, ${input.arguments}`
   return `query ${input.name}(${aliasVariables(input.count)}) {
-${Array.from(
-  { length: input.count },
-  (_, index) =>
-    `  issue${index}: issue(id: $id${index}) { ${input.field}(first: ${input.first}, after: $after${index}${extra}) { ${input.selection} pageInfo { hasNextPage endCursor } } }`,
-).join("\n")}
+${Arr.join(
+  Array.from(
+    { length: input.count },
+    (_, index) =>
+      `  issue${index}: issue(id: $id${index}) { ${input.field}(first: ${input.first}, after: $after${index}${extra}) { ${input.selection} pageInfo { hasNextPage endCursor } } }`,
+  ),
+  "\n",
+)}
 }`
 }
 

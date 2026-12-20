@@ -27,7 +27,16 @@ import {
   deleteRelation,
   updateIssue,
 } from "@test/fake-linear/gateway/write"
-import { Effect, Predicate, Redacted, Schema } from "effect"
+import {
+  Array as Arr,
+  Effect,
+  Option,
+  Order,
+  Predicate,
+  Redacted,
+  Schema,
+  String as Str,
+} from "effect"
 
 import type { Connection } from "@/linear/connection"
 import type { TeamDetail } from "@/linear/decode/team"
@@ -45,7 +54,12 @@ const paginate = <A extends { readonly id: string }>(
   },
 ): Connection<A> => {
   const start =
-    options.after === null ? 0 : nodes.findIndex((node) => node.id === options.after) + 1
+    options.after === null
+      ? 0
+      : Option.getOrElse(
+          Arr.findFirstIndex(nodes, (node) => node.id === options.after),
+          () => -1,
+        ) + 1
   if (options.all === true) {
     return { nodes: nodes.slice(start), pageInfo: { hasNextPage: false, endCursor: null } }
   }
@@ -59,6 +73,11 @@ const paginate = <A extends { readonly id: string }>(
   }
 }
 
+const byPriorityOrder = Order.make<MemoryIssue>((left, right) => {
+  const comparison = byPriority(left.summary, right.summary)
+  return comparison < 0 ? -1 : comparison > 0 ? 1 : 0
+})
+
 const labelView = (label: MemoryLabel) => ({
   id: label.id,
   name: label.name,
@@ -68,7 +87,7 @@ const labelView = (label: MemoryLabel) => ({
 const projectVisible = (project: MemoryProject, teamId: string | undefined): boolean =>
   teamId === undefined ||
   project.teams === undefined ||
-  project.teams.some((team) => team === teamId)
+  Arr.some(project.teams, (team) => team === teamId)
 
 const unsupported = (
   message = "The in-memory Linear gateway does not execute raw GraphQL documents.",
@@ -79,22 +98,28 @@ const teamDetail = (team: MemoryTeam, labels: readonly MemoryLabel[]): TeamDetai
   key: team.key,
   name: team.name,
   timezone: team.timezone,
-  states: [...(team.states ?? [])].toSorted((left, right) => left.position - right.position),
+  states: Arr.sort(
+    team.states ?? [],
+    Order.mapInput(Order.Number, (state: { readonly position: number }) => state.position),
+  ),
   labels:
     team.labels ??
-    labels
-      .filter((label) => label.teamId === team.id || label.teamId === null)
-      .map((label) => ({
+    Arr.map(
+      Arr.filter(labels, (label) => label.teamId === team.id || label.teamId === null),
+      (label) => ({
         id: label.id,
         name: label.name,
         color: label.color,
         scope: label.teamId === null ? ("workspace" as const) : ("team" as const),
-      })),
-  members: (team.members ?? [])
-    .filter((member) => member.active !== false)
-    .map(({ active: _active, ...member }) => member),
-  priorities: [...(team.priorities ?? defaultPriorities)].toSorted(
-    (left, right) => left.priority - right.priority,
+      }),
+    ),
+  members: Arr.map(
+    Arr.filter(team.members ?? [], (member) => member.active !== false),
+    ({ active: _active, ...member }) => member,
+  ),
+  priorities: Arr.sort(
+    team.priorities ?? defaultPriorities,
+    Order.mapInput(Order.Number, (priority: { readonly priority: number }) => priority.priority),
   ),
 })
 
@@ -114,7 +139,12 @@ const makeMemoryGateway = (seed: MemorySeed): LinearGatewayShape => {
   const projects = [...(seed.projects ?? [])]
 
   const findIssue = (ref: string): MemoryIssue | undefined =>
-    issues.find((issue) => String(issue.summary.id) === ref || issue.summary.identifier === ref)
+    Option.getOrUndefined(
+      Arr.findFirst(
+        issues,
+        (issue) => String(issue.summary.id) === ref || issue.summary.identifier === ref,
+      ),
+    )
 
   const requireIssue = (ref: string): Effect.Effect<MemoryIssue, LinearGraphQLError> => {
     const issue = findIssue(ref)
@@ -155,9 +185,12 @@ const makeMemoryGateway = (seed: MemorySeed): LinearGatewayShape => {
     const filter = Reflect.get(variables, "filter")
     const filterId = Predicate.isObject(filter) ? Reflect.get(filter, "id") : undefined
     const id = Predicate.isObject(filterId) ? Reflect.get(filterId, "eq") : undefined
-    const comment = issues
-      .flatMap((issue) => issue.comments ?? [])
-      .find((candidate) => String(candidate.id) === id)
+    const comment = Option.getOrUndefined(
+      Arr.findFirst(
+        Arr.flatMap(issues, (issue) => issue.comments ?? []),
+        (candidate) => String(candidate.id) === id,
+      ),
+    )
     return {
       comments: { nodes: comment === undefined ? [] : [comment], pageInfo },
     }
@@ -167,10 +200,14 @@ const makeMemoryGateway = (seed: MemorySeed): LinearGatewayShape => {
     const filter = variables.filter as
       | { readonly id?: { readonly in?: readonly string[] } }
       | undefined
-    const refs = new Set((filter?.id?.in ?? []).map(String))
-    const nodes = issues
-      .filter((issue) => refs.has(String(issue.summary.id)) || refs.has(issue.summary.identifier))
-      .map((issue) => ({ id: issue.summary.id, identifier: issue.summary.identifier }))
+    const refs = new Set(Arr.map(filter?.id?.in ?? [], String))
+    const nodes = Arr.map(
+      Arr.filter(
+        issues,
+        (issue) => refs.has(String(issue.summary.id)) || refs.has(issue.summary.identifier),
+      ),
+      (issue) => ({ id: issue.summary.id, identifier: issue.summary.identifier }),
+    )
     return { issues: { nodes, pageInfo } }
   }
 
@@ -187,7 +224,9 @@ const makeMemoryGateway = (seed: MemorySeed): LinearGatewayShape => {
   }
 
   const execute = ((query: string, variables: Record<string, unknown>) => {
-    const failure = seed.failOn?.find((fragment) => query.includes(fragment))
+    const failure = Option.getOrUndefined(
+      Arr.findFirst(seed.failOn ?? [], (fragment) => Str.includes(fragment)(query)),
+    )
     if (failure !== undefined) {
       return Effect.fail(
         new LinearGraphQLError({
@@ -197,7 +236,7 @@ const makeMemoryGateway = (seed: MemorySeed): LinearGatewayShape => {
         }),
       )
     }
-    if (query.includes("query IssueRelationsWithInverse")) {
+    if (Str.includes("query IssueRelationsWithInverse")(query)) {
       const issue = findIssue(String(variables.id))
       return Effect.succeed(
         issue === undefined
@@ -210,7 +249,7 @@ const makeMemoryGateway = (seed: MemorySeed): LinearGatewayShape => {
           : { issue: relationConnections(issue) },
       )
     }
-    if (query.includes("query IssueRelations")) {
+    if (Str.includes("query IssueRelations")(query)) {
       const issue = findIssue(String(variables.id))
       return Effect.succeed({
         issue: {
@@ -219,7 +258,7 @@ const makeMemoryGateway = (seed: MemorySeed): LinearGatewayShape => {
         },
       })
     }
-    if (query.includes("query IssueInverseRelations")) {
+    if (Str.includes("query IssueInverseRelations")(query)) {
       const issue = findIssue(String(variables.id))
       return Effect.succeed({
         issue: {
@@ -230,41 +269,41 @@ const makeMemoryGateway = (seed: MemorySeed): LinearGatewayShape => {
         },
       })
     }
-    if (query.includes("query IssueRefs")) {
+    if (Str.includes("query IssueRefs")(query)) {
       return Effect.succeed(queryIssueRefs(variables))
     }
-    if (query.includes("query CommentById")) {
+    if (Str.includes("query CommentById")(query)) {
       return Effect.succeed(queryCommentById(variables))
     }
-    if (query.includes("query IssueBody")) {
+    if (Str.includes("query IssueBody")(query)) {
       return runWrite(() => queryIssueBody(variables))
     }
-    if (query.includes("mutation IssueBatchCreate")) {
+    if (Str.includes("mutation IssueBatchCreate")(query)) {
       return runWrite(() => createIssues(writeState, variables))
     }
-    if (query.includes("mutation UpdateIssue")) {
+    if (Str.includes("mutation UpdateIssue")(query)) {
       return runWrite(() => updateIssue(writeState, variables))
     }
-    if (query.includes("mutation AddLabel")) {
+    if (Str.includes("mutation AddLabel")(query)) {
       return runWrite(() => changeLabel(writeState, variables, "add"))
     }
-    if (query.includes("mutation RemoveLabel")) {
+    if (Str.includes("mutation RemoveLabel")(query)) {
       return runWrite(() => changeLabel(writeState, variables, "remove"))
     }
-    if (query.includes("mutation CreateComment")) {
+    if (Str.includes("mutation CreateComment")(query)) {
       return runWrite(() => createComment(writeState, variables))
     }
-    if (query.includes("mutation IssueRelationCreate")) {
+    if (Str.includes("mutation IssueRelationCreate")(query)) {
       return runWrite(() => createRelation(writeState, variables))
     }
-    if (query.includes("mutation IssueRelationDelete")) {
+    if (Str.includes("mutation IssueRelationDelete")(query)) {
       return runWrite(() => deleteRelation(writeState, variables))
     }
-    if (query.includes("mutation AttachGitHubPr")) {
+    if (Str.includes("mutation AttachGitHubPr")(query)) {
       return runWrite(() => attachPullRequest(writeState, variables))
     }
     return Effect.fail(
-      unsupported(`The in-memory Linear gateway does not execute ${query.slice(0, 60)}.`),
+      unsupported(`The in-memory Linear gateway does not execute ${Str.slice(0, 60)(query)}.`),
     )
   }) as LinearGatewayShape["client"]["execute"]
   const executeWithKey = (() =>
@@ -308,36 +347,35 @@ const makeMemoryGateway = (seed: MemorySeed): LinearGatewayShape => {
         requireIssue(String(ref)).pipe(Effect.map((issue) => issue.summary.labels.nodes)),
       teamId: (issueId) => requireIssue(String(issueId)).pipe(Effect.map((issue) => issue.team.id)),
       list: (options) => {
-        const matching = issues.filter((issue) => matchesIssue(issue, options))
-        const sorted =
-          options.sort === "priority"
-            ? matching.toSorted((left, right) => byPriority(left.summary, right.summary))
-            : matching
+        const matching = Arr.filter(issues, (issue) => matchesIssue(issue, options))
+        const sorted = options.sort === "priority" ? Arr.sort(matching, byPriorityOrder) : matching
         return Effect.succeed(
           paginate(
-            sorted.map((issue) => withRelations(issue, options.include)),
+            Arr.map(sorted, (issue) => withRelations(issue, options.include)),
             options,
           ),
         )
       },
       search: (term, options) => {
-        const text = term.toLowerCase()
-        const matching = issues.filter(
+        const text = Str.toLowerCase(term)
+        const matching = Arr.filter(
+          issues,
           (issue) =>
             issue.team.id === options.teamId &&
-            (issue.summary.title.toLowerCase().includes(text) ||
-              (issue.description ?? "").toLowerCase().includes(text)),
+            (Str.includes(text)(Str.toLowerCase(issue.summary.title)) ||
+              Str.includes(text)(Str.toLowerCase(issue.description ?? ""))),
         )
         return Effect.succeed(
           paginate(
-            matching.map((issue) => issue.summary),
+            Arr.map(matching, (issue) => issue.summary),
             options,
           ),
         )
       },
       workingSet: (refs, options) => {
-        const requested = new Set(refs.map(String))
-        const matching = issues.filter(
+        const requested = new Set(Arr.map(refs, String))
+        const matching = Arr.filter(
+          issues,
           (issue) =>
             requested.has(String(issue.summary.id)) || requested.has(issue.summary.identifier),
         )
@@ -346,18 +384,18 @@ const makeMemoryGateway = (seed: MemorySeed): LinearGatewayShape => {
           options.mode === "summary"
             ? {
                 mode: "summary" as const,
-                nodes: matching.map(summaryNode),
+                nodes: Arr.map(matching, summaryNode),
                 pageInfo: workingPageInfo,
               }
             : options.mode === "full"
               ? {
                   mode: "full" as const,
-                  nodes: matching.map((issue) => toFullWorking(issue, issues, options)),
+                  nodes: Arr.map(matching, (issue) => toFullWorking(issue, issues, options)),
                   pageInfo: workingPageInfo,
                 }
               : {
                   mode: "working" as const,
-                  nodes: matching.map((issue) => toWorking(issue, issues, options)),
+                  nodes: Arr.map(matching, (issue) => toWorking(issue, issues, options)),
                   pageInfo: workingPageInfo,
                 },
         )
@@ -366,12 +404,23 @@ const makeMemoryGateway = (seed: MemorySeed): LinearGatewayShape => {
     team: {
       list: (options) => Effect.succeed(paginate(teams, options)),
       byKey: (ref) =>
-        Effect.succeed(teams.find((team) => (isUuid(ref) ? team.id === ref : team.key === ref))),
+        Effect.succeed(
+          Option.getOrUndefined(
+            Arr.findFirst(teams, (team) => (isUuid(ref) ? team.id === ref : team.key === ref)),
+          ),
+        ),
       byName: (name) =>
-        Effect.succeed(teams.find((team) => team.name.toLowerCase() === name.toLowerCase())),
-      byId: (id) => Effect.succeed(teams.find((team) => team.id === id)),
+        Effect.succeed(
+          Option.getOrUndefined(
+            Arr.findFirst(teams, (team) => Str.toLowerCase(team.name) === Str.toLowerCase(name)),
+          ),
+        ),
+      byId: (id) =>
+        Effect.succeed(Option.getOrUndefined(Arr.findFirst(teams, (team) => team.id === id))),
       details: (team) => {
-        const found = teams.find((candidate) => candidate.id === team.id)
+        const found = Option.getOrUndefined(
+          Arr.findFirst(teams, (candidate) => candidate.id === team.id),
+        )
         return found === undefined
           ? Effect.fail(
               new LinearGraphQLError({
@@ -386,14 +435,21 @@ const makeMemoryGateway = (seed: MemorySeed): LinearGatewayShape => {
     label: {
       list: (teamId, options) =>
         Effect.succeed(
-          paginate(labels.filter((label) => label.teamId === teamId).map(labelView), options),
+          paginate(
+            Arr.map(
+              Arr.filter(labels, (label) => label.teamId === teamId),
+              labelView,
+            ),
+            options,
+          ),
         ),
       listAvailable: (teamId, options) =>
         Effect.succeed(
           paginate(
-            labels
-              .filter((label) => label.teamId === teamId || label.teamId === null)
-              .map(labelView),
+            Arr.map(
+              Arr.filter(labels, (label) => label.teamId === teamId || label.teamId === null),
+              labelView,
+            ),
             options,
           ),
         ),
@@ -402,7 +458,8 @@ const makeMemoryGateway = (seed: MemorySeed): LinearGatewayShape => {
       list: (options) =>
         Effect.succeed(
           paginate(
-            projects.filter(
+            Arr.filter(
+              projects,
               (project) =>
                 (options.includeArchived === true || !project.trashed) &&
                 projectVisible(project, options.teamId),
@@ -410,14 +467,17 @@ const makeMemoryGateway = (seed: MemorySeed): LinearGatewayShape => {
             options,
           ),
         ),
-      byId: (id) => Effect.succeed(projects.find((project) => project.id === id)),
+      byId: (id) =>
+        Effect.succeed(
+          Option.getOrUndefined(Arr.findFirst(projects, (project) => project.id === id)),
+        ),
     },
     user: {
       byId: (id) => {
         const known =
           id === seed.viewer.id ||
-          issues.some((issue) => issue.summary.assignee?.id === id) ||
-          teams.some((team) => (team.members ?? []).some((member) => member.id === id))
+          Arr.some(issues, (issue) => issue.summary.assignee?.id === id) ||
+          Arr.some(teams, (team) => Arr.some(team.members ?? [], (member) => member.id === id))
         return Effect.succeed(known ? id : undefined)
       },
     },

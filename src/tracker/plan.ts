@@ -1,4 +1,4 @@
-import { Effect, Result } from "effect"
+import { Array as Arr, Effect, Result } from "effect"
 
 import type { TrackerError } from "@/domain/error"
 import type { PlanStatus, WriteAction, WriteActionName } from "@/domain/plan"
@@ -59,7 +59,7 @@ type ApplyOptions = {
 }
 
 const planStatus = (steps: readonly ApplyStep[]): PlanStatus =>
-  steps.some((step) => step.status === "updated") ? "updated" : "skipped"
+  Arr.some(steps, (step) => step.status === "updated") ? "updated" : "skipped"
 
 const checkSnapshot = (plan: ApplyPlan, ifUnchanged?: string): Effect.Effect<void, ConflictError> =>
   ifUnchanged === undefined || ifUnchanged === plan.snapshot
@@ -75,10 +75,10 @@ const checkSnapshot = (plan: ApplyPlan, ifUnchanged?: string): Effect.Effect<voi
 const dryRunPlan = (plan: ApplyPlan): ApplyResult => ({
   action: plan.action,
   status: planStatus(plan.steps),
-  changed: plan.steps.flatMap((step) => (step.status === "updated" ? step.changed : [])),
+  changed: Arr.flatMap(plan.steps, (step) => (step.status === "updated" ? step.changed : [])),
   dryRun: true,
   snapshot: plan.snapshot,
-  actions: plan.steps.flatMap((step) => step.actions),
+  actions: Arr.flatMap(plan.steps, (step) => step.actions),
 })
 
 const applyPlan = Effect.fn("ApplyPlan.run")(function* applyIssuePlan(
@@ -116,7 +116,7 @@ const applyPlan = Effect.fn("ApplyPlan.run")(function* applyIssuePlan(
   }
   return {
     action: plan.action,
-    status: actions.some((action) => action.status === "updated") ? "updated" : "skipped",
+    status: Arr.some(actions, (action) => action.status === "updated") ? "updated" : "skipped",
     changed,
     dryRun: false,
     snapshot: plan.snapshot,

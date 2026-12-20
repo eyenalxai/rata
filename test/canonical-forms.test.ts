@@ -1,7 +1,7 @@
 import { lastJson, runRoot } from "@test/cli-harness"
 import { makeRecorder } from "@test/issue-write/fixtures"
 import { describe, expect, test } from "bun:test"
-import { Effect } from "effect"
+import { Array as Arr, Effect } from "effect"
 
 const unusedRecorder = () =>
   makeRecorder(() => {
@@ -14,7 +14,7 @@ const run = (args: readonly string[], lines: string[]) =>
 const helpOf = async (args: readonly string[]): Promise<string> => {
   const lines: string[] = []
   await run(args, lines)
-  return lines.join("\n")
+  return Arr.join(lines, "\n")
 }
 
 describe("the issue help advertises the working surface", () => {
@@ -54,7 +54,7 @@ describe("explicit action flags bypass the invalid-form detection", () => {
   test("the help flag after a removed read prints the issue help", async () => {
     const lines: string[] = []
     const exit = await run(["issue", "show", "RAT-1", "--help"], lines)
-    const help = lines.join("\n")
+    const help = Arr.join(lines, "\n")
     expect(help).toContain("<ref...>")
     expect(help).not.toContain("The issue show command does not exist.")
     expect(exit.code).toBe(0)
@@ -63,7 +63,7 @@ describe("explicit action flags bypass the invalid-form detection", () => {
   test("the completions action before the issue form prints the completion script", async () => {
     const lines: string[] = []
     const exit = await run(["--completions", "zsh", "issue", "RAT-1"], lines)
-    const script = lines.join("\n")
+    const script = Arr.join(lines, "\n")
     expect(script).toContain("#compdef rata")
     expect(script).not.toContain("The issue show command does not exist.")
     expect(exit.code).toBe(0)

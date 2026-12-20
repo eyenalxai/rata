@@ -1,4 +1,4 @@
-import { Effect, Option } from "effect"
+import { Array as Arr, Effect, Option, String as Str } from "effect"
 import { Flag } from "effect/cli"
 
 import { objectField, scalarField } from "@/cli/field/shape"
@@ -47,7 +47,7 @@ const loginSpec = defineCommand("login", {
           hint: null,
         })
       }
-      const apiKey = (yield* readStandardInput()).trim()
+      const apiKey = Str.trim(yield* readStandardInput())
       if (apiKey.length === 0) {
         return yield* new TrackerError({
           code: "validation",
@@ -101,15 +101,15 @@ const statusSpec = defineCommand("status", {
       if (Option.isSome(input.workspace)) {
         const name = input.workspace.value
         const profiles = yield* auth.profiles
-        const profile = profiles.find((entry) => entry.name === name)
-        if (profile === undefined) {
+        const profile = Arr.findFirst(profiles, (entry) => entry.name === name)
+        if (Option.isNone(profile)) {
           return yield* new TrackerError({
             code: "validation",
             message: `No workspace named "${name}". Run \`rata admin auth login --workspace ${name} --with-token\` to add it.`,
             hint: null,
           })
         }
-        const viewer = yield* gateway.viewerWithKey(profile.apiKey)
+        const viewer = yield* gateway.viewerWithKey(profile.value.apiKey)
         return {
           kind: "resource",
           value: {

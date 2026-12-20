@@ -5,7 +5,7 @@ import { runTest } from "@test/app"
 import { makeMemoryGateway } from "@test/fake-linear/gateway/memory"
 import { defaultViewer } from "@test/fake-linear/model"
 import { describe, expect, test } from "bun:test"
-import { Effect, Option, Schema } from "effect"
+import { Array as Arr, Effect, Option, Schema } from "effect"
 
 import { ProjectService } from "@/api/project"
 import { projectId } from "@/domain/id"
@@ -25,7 +25,7 @@ const memorySeed = (
   viewer: memoryViewer,
   teams: [],
   labels: [],
-  projects: projects.map((project) => ({ ...project, trashed: project.trashed ?? false })),
+  projects: Arr.map(projects, (project) => ({ ...project, trashed: project.trashed ?? false })),
 })
 
 const runMemory = <A, E>(

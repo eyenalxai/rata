@@ -1,3 +1,5 @@
+import { Array as Arr, Order } from "effect"
+
 import type { IssueChild, IssueComment } from "@/linear/decode/issue"
 import type {
   IssueFullWorkingNode,
@@ -51,7 +53,8 @@ const fullChild = (node: IssueWorkingChildFullNode): IssueWorkingChildFull => {
 const frontierOf = <Child extends IssueWorkingChild>(
   children: readonly Child[],
 ): readonly Child[] =>
-  children.filter(
+  Arr.filter(
+    children,
     (child) => !isClosedState(child.state.type) && !child.blocked && child.assignee === null,
   )
 
@@ -59,13 +62,23 @@ const sortedChildren = <
   Child extends { readonly priority: IssueSummary["priority"]; readonly createdAt: string },
 >(
   children: readonly Child[],
-): readonly Child[] => [...children].toSorted(byPriority)
+): readonly Child[] =>
+  Arr.sort(
+    children,
+    Order.make((left: Child, right: Child): -1 | 0 | 1 => {
+      const order = byPriority(left, right)
+      return order < 0 ? -1 : order > 0 ? 1 : 0
+    }),
+  )
 
 const commentsOf = (node: WorkingNode): readonly IssueComment[] | null =>
   node.comments === undefined
     ? null
-    : [...node.comments.nodes].toSorted((left, right) =>
-        left.createdAt < right.createdAt ? -1 : left.createdAt > right.createdAt ? 1 : 0,
+    : Arr.sort(
+        node.comments.nodes,
+        Order.make((left: IssueComment, right: IssueComment): -1 | 0 | 1 =>
+          left.createdAt < right.createdAt ? -1 : left.createdAt > right.createdAt ? 1 : 0,
+        ),
       )
 
 const workingBase = (node: WorkingNode) => {
@@ -74,7 +87,7 @@ const workingBase = (node: WorkingNode) => {
   return {
     ...summaryFieldsOf(node),
     description,
-    sections: description === null ? [] : parseBody(description).sections.map(publicSection),
+    sections: description === null ? [] : Arr.map(parseBody(description).sections, publicSection),
     blocked: isBlocked(blockedBy),
     blockedBy,
     prs: pullRequests(node.attachments.nodes),
@@ -82,7 +95,7 @@ const workingBase = (node: WorkingNode) => {
 }
 
 const toWorkingSet = (node: IssueWorkingNode, comments: boolean): IssueWorkingSet => {
-  const children = sortedChildren(node.children.nodes).map(leanChild)
+  const children = Arr.map(sortedChildren(node.children.nodes), leanChild)
   const frontier = frontierOf(children)
   return {
     ...workingBase(node),
@@ -94,7 +107,7 @@ const toWorkingSet = (node: IssueWorkingNode, comments: boolean): IssueWorkingSe
 }
 
 const toFullWorkingSet = (node: IssueFullWorkingNode, comments: boolean): IssueWorkingSetFull => {
-  const children = sortedChildren(node.children.nodes).map(fullChild)
+  const children = Arr.map(sortedChildren(node.children.nodes), fullChild)
   const frontier = frontierOf(children)
   return {
     ...workingBase(node),

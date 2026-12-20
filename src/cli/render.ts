@@ -1,4 +1,4 @@
-import { Effect, Option, Predicate } from "effect"
+import { Array as Arr, Effect, Option, Predicate } from "effect"
 
 import type { FieldPath, FieldShape } from "@/cli/field/shape"
 import type { CliExit, CommandOutput, OutputFormat, OutputSpec, OutputSpecs } from "@/cli/spec"
@@ -16,11 +16,11 @@ type RenderOptions = {
 const internalError = (message: string): TrackerError =>
   new TrackerError({ code: "internal", message, hint: null })
 
-const isSpecList = (spec: OutputSpecs): spec is readonly OutputSpec[] => Array.isArray(spec)
+const isSpecList = (spec: OutputSpecs): spec is readonly OutputSpec[] => Arr.isArray(spec)
 
 const specFor = (spec: OutputSpecs, kind: OutputSpec["kind"]): OutputSpec | undefined => {
   const specs = isSpecList(spec) ? spec : [spec]
-  return specs.find((item) => item.kind === kind)
+  return Option.getOrUndefined(Arr.findFirst(specs, (item) => item.kind === kind))
 }
 
 const writeLines = (lines: readonly string[]): Effect.Effect<void> =>
@@ -60,7 +60,7 @@ const selectResource = (
     }
     const target = valueAt(value, at)
     if (target === undefined) {
-      return yield* internalError(`The output has no value at ${at.join(".")}.`)
+      return yield* internalError(`The output has no value at ${Arr.join(at, ".")}.`)
     }
     const selected = yield* selectObject(fields, shape, target).pipe(
       Effect.mapError(toTrackerError),

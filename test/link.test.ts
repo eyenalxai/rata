@@ -11,7 +11,7 @@ import {
   scratch,
 } from "@test/fixtures/link"
 import { describe, expect, test } from "bun:test"
-import { Option } from "effect"
+import { Array as Arr, Option, String as Str } from "effect"
 
 import { labelId, teamId } from "@/domain/id"
 
@@ -69,15 +69,17 @@ describe("LinkService.link", () => {
     )
     expect(result.team.key).toBe("LINKZ")
     expect(result.team.name).toBe("Link Test")
-    const create = fake.requests.find((request) => request.query.includes("mutation TeamCreate"))
+    const create = Option.getOrUndefined(
+      Arr.findFirst(fake.requests, (request) => Str.includes("mutation TeamCreate")(request.query)),
+    )
     expect(create?.variables.input).toEqual({
       name: "Link Test",
       key: "LINKZ",
       timezone: "Europe/Amsterdam",
     })
-    expect(fake.requests.some((request) => request.query.includes("mutation TeamUpdate"))).toBe(
-      false,
-    )
+    expect(
+      Arr.some(fake.requests, (request) => Str.includes("mutation TeamUpdate")(request.query)),
+    ).toBe(false)
   })
 
   test("updates the team timezone when the machine timezone differs", async () => {
@@ -92,7 +94,9 @@ describe("LinkService.link", () => {
     expect(result.timezone).toEqual(
       Option.some({ previous: "America/Los_Angeles", current: "Europe/Amsterdam" }),
     )
-    const update = fake.requests.find((request) => request.query.includes("mutation TeamUpdate"))
+    const update = Option.getOrUndefined(
+      Arr.findFirst(fake.requests, (request) => Str.includes("mutation TeamUpdate")(request.query)),
+    )
     expect(update?.variables).toEqual({
       id: "00000000-0000-0000-0000-000000000001",
       input: { timezone: "Europe/Amsterdam" },
@@ -108,9 +112,9 @@ describe("LinkService.link", () => {
       options({ timezone: Option.some(rat.timezone) }),
     )
     expect(Option.isNone(result.timezone)).toBe(true)
-    expect(fake.requests.some((request) => request.query.includes("mutation TeamUpdate"))).toBe(
-      false,
-    )
+    expect(
+      Arr.some(fake.requests, (request) => Str.includes("mutation TeamUpdate")(request.query)),
+    ).toBe(false)
   })
 
   test("rejects --create with a team id", async () => {

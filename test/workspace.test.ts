@@ -5,7 +5,7 @@ import type { Effect } from "effect"
 import { runTest } from "@test/app"
 import { makeMemoryGateway } from "@test/fake-linear/gateway/memory"
 import { describe, expect, test } from "bun:test"
-import { Option, Result, Schema } from "effect"
+import { Array as Arr, Option, Result, Schema } from "effect"
 
 import { collectWorkspaces } from "@/cli/workspace"
 import { Viewer } from "@/linear/decode/viewer"
@@ -44,9 +44,9 @@ const run = <A, E>(effect: Effect.Effect<A, E, TestAppServices>) =>
 describe("workspace list", () => {
   test("keeps the other profiles when one key is rejected", async () => {
     const entries = await run(collectWorkspaces())
-    expect(entries.map((entry) => entry.name)).toEqual(["bad", "good"])
-    const good = entries.find((entry) => entry.name === "good")
-    const bad = entries.find((entry) => entry.name === "bad")
+    expect(Arr.map(entries, (entry) => entry.name)).toEqual(["bad", "good"])
+    const good = Option.getOrUndefined(Arr.findFirst(entries, (entry) => entry.name === "good"))
+    const bad = Option.getOrUndefined(Arr.findFirst(entries, (entry) => entry.name === "bad"))
     if (good === undefined || bad === undefined) {
       throw new Error("Expected both stored profiles.")
     }

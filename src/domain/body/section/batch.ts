@@ -1,4 +1,4 @@
-import { Result, Schema } from "effect"
+import { Array as Arr, Order, Result, Schema, String as Str } from "effect"
 
 import type { ParsedSection } from "@/domain/body/section/model"
 import type { SectionEdit, SectionEditAction, SectionEditMode } from "@/domain/section"
@@ -67,6 +67,10 @@ type ResolvedEdit = {
   readonly section: ParsedSection | undefined
 }
 
+type ResolvedExisting = ResolvedEdit & { readonly section: ParsedSection }
+
+const orderByStart = Order.mapInput(Order.Number, (edit: ResolvedExisting) => edit.section.start)
+
 const resolveEdits = (
   sections: readonly ParsedSection[],
   edits: readonly SectionEdit[],
@@ -74,7 +78,7 @@ const resolveEdits = (
   const seen = new Set<string>()
   const resolved: ResolvedEdit[] = []
   for (const edit of edits) {
-    const heading = edit.heading.trim()
+    const heading = Str.trim(edit.heading)
     if (heading.length === 0) {
       return Result.fail(batchError("empty", heading, sections))
     }
@@ -91,13 +95,16 @@ const resolveEdits = (
     seen.add(heading)
     const matches = findMatches(sections, heading)
     if (matches.length > 1) {
-      const lines = matches.map((section) => section.line)
+      const lines = Arr.map(matches, (section) => section.line)
       return Result.fail(
         batchError(
           "duplicate",
           heading,
           sections,
-          `Heading "${heading}" appears on lines ${lines.join(", ")}.`,
+          `Heading "${heading}" appears on lines ${Arr.join(
+            Arr.map(lines, (line) => `${line}`),
+            ", ",
+          )}.`,
           lines,
         ),
       )
@@ -108,12 +115,10 @@ const resolveEdits = (
     }
     resolved.push({ heading, mode: edit.mode, content: edit.content, section })
   }
-  const ordered = resolved
-    .filter(
-      (edit): edit is ResolvedEdit & { readonly section: ParsedSection } =>
-        edit.section !== undefined,
-    )
-    .toSorted((left, right) => left.section.start - right.section.start)
+  const ordered = Arr.sort(
+    Arr.filter(resolved, (edit): edit is ResolvedExisting => edit.section !== undefined),
+    orderByStart,
+  )
   for (const [index, edit] of ordered.entries()) {
     const previous = ordered[index - 1]
     if (previous !== undefined && edit.section.start < previous.section.end) {
@@ -152,14 +157,12 @@ const editSections = (
   }
   const outcomes = new Map<string, SectionEditAction["action"]>()
   let next = normalized
-  const existing = resolved.success
-    .filter(
-      (edit): edit is ResolvedEdit & { readonly section: ParsedSection } =>
-        edit.section !== undefined,
-    )
-    .toSorted((left, right) => right.section.start - left.section.start)
+  const existing = Arr.sort(
+    Arr.filter(resolved.success, (edit): edit is ResolvedExisting => edit.section !== undefined),
+    Order.flip(orderByStart),
+  )
   for (const edit of existing) {
-    const candidate = editExisting(next.split("\n"), edit)
+    const candidate = editExisting(Str.split("\n")(next), edit)
     if (candidate === next) {
       outcomes.set(edit.heading, "skipped")
       continue
@@ -167,13 +170,19 @@ const editSections = (
     next = candidate
     outcomes.set(edit.heading, edit.mode === "replace" ? "replaced" : "appended")
   }
-  for (const edit of resolved.success.filter((item) => item.section === undefined)) {
-    next = insertNewSection(next, next.split("\n"), edit.heading, contentLinesOf(edit.content), 2)
+  for (const edit of Arr.filter(resolved.success, (item) => item.section === undefined)) {
+    next = insertNewSection(
+      next,
+      Str.split("\n")(next),
+      edit.heading,
+      contentLinesOf(edit.content),
+      2,
+    )
     outcomes.set(edit.heading, "appended")
   }
   return Result.succeed({
     body: next === normalized ? body : next,
-    sections: resolved.success.map((edit) => ({
+    sections: Arr.map(resolved.success, (edit) => ({
       heading: edit.heading,
       mode: edit.mode,
       action: outcomes.get(edit.heading) ?? "skipped",

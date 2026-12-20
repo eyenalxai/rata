@@ -1,6 +1,6 @@
 import type { Command as CliCommand } from "effect/cli"
 
-import { Context, Effect, Option, Predicate, Schema } from "effect"
+import { Array as Arr, Context, Effect, Option, Predicate, Record as Rec, Schema } from "effect"
 import { Param, Primitive } from "effect/cli"
 
 type SurfaceParam = {
@@ -53,14 +53,14 @@ const collectParams = (config: CliCommand.Command.Config): readonly Param.Any[] 
       params.push(value)
       return
     }
-    if (Array.isArray(value)) {
+    if (Arr.isArray(value)) {
       for (const item of value) {
         visit(item)
       }
       return
     }
     if (Predicate.isObject(value)) {
-      for (const item of Object.values(value)) {
+      for (const item of Rec.values(value)) {
         visit(item)
       }
     }
@@ -108,10 +108,10 @@ const choiceKeysOf = (
   if (!Predicate.hasProperty("choiceKeys")(primitive)) {
     return Effect.succeed([])
   }
-  if (!Array.isArray(primitive.choiceKeys)) {
+  if (!Arr.isArray(primitive.choiceKeys)) {
     return Effect.fail(choicesError(single.name))
   }
-  const choices = primitive.choiceKeys.filter((key): key is string => typeof key === "string")
+  const choices = Arr.filter(primitive.choiceKeys, (key): key is string => typeof key === "string")
   return choices.length === 0 ? Effect.fail(choicesError(single.name)) : Effect.succeed(choices)
 }
 
@@ -136,7 +136,7 @@ const paramDocsOf = (
   Effect.forEach(params, (param) =>
     Effect.flatMap(shapeOf(param), (shape) =>
       Effect.forEach(
-        shape.singles.filter((single) => !single.hidden),
+        Arr.filter(shape.singles, (single) => !single.hidden),
         (single) => paramDocOf(shape, single),
       ),
     ),
@@ -154,7 +154,10 @@ const nodeOf = (
     const path = [...parent, command.name]
     const metadata = Option.getOrNull(Context.getOption(command.annotations, CommandMetadata))
     const children = yield* Effect.forEach(
-      command.subcommands.flatMap((group) => group.commands).filter((child) => !child.unlisted),
+      Arr.filter(
+        Arr.flatMap(command.subcommands, (group) => group.commands),
+        (child) => !child.unlisted,
+      ),
       (child) => nodeOf(child, path),
     )
     const params = metadata === null ? [] : yield* paramDocs(metadata.input)
@@ -175,7 +178,7 @@ const surfaceOf = (
 ): Effect.Effect<Surface, SurfaceError> =>
   Effect.gen(function* commandSurface() {
     const roots = yield* Effect.forEach(
-      commands.filter((command) => !command.unlisted),
+      Arr.filter(commands, (command) => !command.unlisted),
       (command) => nodeOf(command, []),
     )
     const params = yield* paramDocsOf(globalParams)

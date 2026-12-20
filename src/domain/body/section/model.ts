@@ -1,4 +1,4 @@
-import { Result, Schema } from "effect"
+import { Array as Arr, Option, Result, Schema, String as Str } from "effect"
 
 import type { Section } from "@/domain/section"
 
@@ -42,21 +42,23 @@ type Fence = {
   readonly length: number
 }
 
-const isBlank = (line: string): boolean => line.trim().length === 0
+const isBlank = (line: string): boolean => Str.trim(line).length === 0
 
-const trimLineEnd = (line: string): string => line.replace(/[ \t]+$/u, "")
+const trimLineEnd = (line: string): string => Str.replace(/[ \t]+$/u, "")(line)
 
 const fenceOpen = (line: string): Fence | undefined => {
   const marker = /^ {0,3}(?<marker>`{3,}|~{3,})/u.exec(line)?.groups?.marker
   if (marker === undefined) {
     return undefined
   }
-  return { marker: marker.startsWith("`") ? "`" : "~", length: marker.length }
+  return { marker: Str.startsWith("`")(marker) ? "`" : "~", length: marker.length }
 }
 
 const fenceClose = (line: string, fence: Fence): boolean => {
   const marker = /^ {0,3}(?<marker>`{3,}|~{3,})[ \t]*$/u.exec(line)?.groups?.marker
-  return marker !== undefined && marker.startsWith(fence.marker) && marker.length >= fence.length
+  return (
+    marker !== undefined && Str.startsWith(fence.marker)(marker) && marker.length >= fence.length
+  )
 }
 
 const headingPattern = /^ {0,3}(?<marks>#{1,6})[ \t]+(?<text>.*)$/u
@@ -74,7 +76,10 @@ const parseHeading = (line: string): HeadingMatch | undefined => {
   if (marks === undefined || text === undefined || !isSectionLevel(marks.length)) {
     return undefined
   }
-  return { heading: text.replace(closingPattern, "").trim(), level: marks.length }
+  return {
+    heading: Str.trim(Str.replace(closingPattern, "")(text)),
+    level: marks.length,
+  }
 }
 
 type Heading = HeadingMatch & {
@@ -117,15 +122,17 @@ const contentLines = (lines: readonly string[]): readonly string[] => {
 }
 
 const parseBody = (body: string): ParsedBody => {
-  const lines = normalizeLineEndings(body).split("\n")
+  const lines = Str.split("\n")(normalizeLineEndings(body))
   const headings = scanHeadings(lines)
-  const sections = headings.map((heading, index): ParsedSection => {
-    const next = headings.slice(index + 1).find((candidate) => candidate.level <= heading.level)
+  const sections = Arr.map(headings, (heading, index): ParsedSection => {
+    const next = Option.getOrUndefined(
+      Arr.findFirst(headings.slice(index + 1), (candidate) => candidate.level <= heading.level),
+    )
     const end = next?.index ?? lines.length
     return {
       heading: heading.heading,
       level: heading.level,
-      content: contentLines(lines.slice(heading.index + 1, end)).join("\n"),
+      content: Arr.join(contentLines(lines.slice(heading.index + 1, end)), "\n"),
       line: heading.index + 1,
       start: heading.index,
       end,
@@ -135,23 +142,26 @@ const parseBody = (body: string): ParsedBody => {
 }
 
 const availableHeadings = (sections: readonly ParsedSection[]): readonly string[] => [
-  ...new Set(sections.map((section) => section.heading)),
+  ...new Set(Arr.map(sections, (section) => section.heading)),
 ]
 
 const findMatches = (
   sections: readonly ParsedSection[],
   heading: string,
-): readonly ParsedSection[] => sections.filter((section) => section.heading === heading)
+): readonly ParsedSection[] => Arr.filter(sections, (section) => section.heading === heading)
 
 const ambiguousError = (
   heading: string,
   matches: readonly ParsedSection[],
 ): SectionAmbiguousError => {
-  const lines = matches.map((section) => section.line)
+  const lines = Arr.map(matches, (section) => section.line)
   return new SectionAmbiguousError({
     heading,
     lines,
-    message: `Heading "${heading}" appears on lines ${lines.join(", ")}.`,
+    message: `Heading "${heading}" appears on lines ${Arr.join(
+      Arr.map(lines, (line) => `${line}`),
+      ", ",
+    )}.`,
   })
 }
 

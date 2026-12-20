@@ -1,4 +1,4 @@
-import { Effect, Option } from "effect"
+import { Effect, Option, String as Str } from "effect"
 
 import type { ApplyDocument } from "@/domain/apply"
 import type { CommentId } from "@/domain/id"
@@ -38,7 +38,7 @@ const planCommentStep = Effect.fn("IssueApply.planCommentStep")(function* planCo
   if (comment === undefined) {
     return null
   }
-  if (comment.body.trim().length === 0) {
+  if (Str.trim(comment.body).length === 0) {
     return yield* validationError("The comment body is empty.")
   }
   const commentId =

@@ -3,7 +3,7 @@ import type { Handler } from "@test/fake-linear/model"
 import { makeFakeLinear } from "@test/fake-linear"
 import { lastJson, profiles, runStatus, statusViewer, team } from "@test/fixtures/status"
 import { describe, expect, test } from "bun:test"
-import { Option, Schema } from "effect"
+import { Array as Arr, Option, Schema } from "effect"
 
 const unusedHandler: Handler = () => {
   throw new Error("status must not call the Linear API without a key")
@@ -161,7 +161,7 @@ describe("status", () => {
     expect(stderr).toEqual([
       "warning: The stored team key GONE no longer exists. Run `rata admin team list` to see the team keys, then run `rata admin link --team <key>` to repair the link.",
     ])
-    const output = stdout.join("\n")
+    const output = Arr.join(stdout, "\n")
     expect(output).toContain("repo:")
     expect(output).toContain("team:      missing key GONE (run rata admin link --team GONE)")
     expect(output).toContain("project:   rata")

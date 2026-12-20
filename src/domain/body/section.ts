@@ -1,4 +1,4 @@
-import { Result } from "effect"
+import { Array as Arr, Result } from "effect"
 
 import type { SectionLookupError } from "@/domain/body/section/model"
 import type { Section } from "@/domain/section"
@@ -9,6 +9,6 @@ const readSection = (body: string, heading: string): Result.Result<Section, Sect
   Result.map(resolveSection(parseBody(body).sections, heading), publicSection)
 
 const parseSections = (body: string): readonly Section[] =>
-  parseBody(body).sections.map(publicSection)
+  Arr.map(parseBody(body).sections, publicSection)
 
 export { parseSections, readSection }

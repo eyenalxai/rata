@@ -5,9 +5,12 @@ import { makeFakeLinear } from "@test/fake-linear"
 import { runProject, tracker } from "@test/fixtures/project"
 import { typed } from "@test/terminal-harness"
 import { describe, expect, test } from "bun:test"
+import { Array as Arr, Option, String as Str } from "effect"
 
 const deleteMutation = (requests: readonly GraphQLRequest[]): GraphQLRequest | undefined =>
-  requests.find((request) => request.query.includes("mutation ProjectDelete"))
+  Option.getOrUndefined(
+    Arr.findFirst(requests, (request) => Str.includes("mutation ProjectDelete")(request.query)),
+  )
 
 describe("project delete", () => {
   test("prompts with the project name and deletes on yes", async () => {

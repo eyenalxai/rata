@@ -1,4 +1,4 @@
-import { Result } from "effect"
+import { Array as Arr, Order, Record as Rec, Result } from "effect"
 
 import type { FieldPath, FieldShape, FieldShapeFields } from "@/cli/field/shape"
 
@@ -6,14 +6,14 @@ import { FieldSelectionError } from "@/cli/field/error"
 import { scalarField } from "@/cli/field/shape"
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null && !Array.isArray(value)
+  typeof value === "object" && value !== null && !Arr.isArray(value)
 
 const unknownPath = (path: FieldPath, fields: FieldShapeFields): FieldSelectionError => {
-  const validPaths = Object.keys(fields).toSorted()
+  const validPaths = Arr.sort(Rec.keys(fields), Order.String)
   return new FieldSelectionError({
-    message: `Unknown field path: ${path.join(".")}.`,
-    ...(validPaths.length === 0 ? {} : { hint: `Valid paths: ${validPaths.join(", ")}.` }),
-    path: path.join("."),
+    message: `Unknown field path: ${Arr.join(path, ".")}.`,
+    ...(validPaths.length === 0 ? {} : { hint: `Valid paths: ${Arr.join(validPaths, ", ")}.` }),
+    path: Arr.join(path, "."),
     validPaths,
   })
 }
@@ -23,7 +23,7 @@ const scalarPath = (
   index: number,
   arrayPath: string | null,
 ): FieldSelectionError => {
-  const prefix = path.slice(0, index).join(".")
+  const prefix = Arr.join(path.slice(0, index), ".")
   return new FieldSelectionError({
     message:
       arrayPath === prefix
@@ -33,7 +33,7 @@ const scalarPath = (
       arrayPath === null
         ? `Stop the path at ${prefix}.`
         : `Stop the path at ${prefix}, or select ${arrayPath} as a whole.`,
-    path: path.join("."),
+    path: Arr.join(path, "."),
     validPaths: [],
   })
 }
@@ -51,7 +51,7 @@ const validateShapePath = (
       return Result.void
     }
     if (current.kind === "object") {
-      if (!Object.hasOwn(current.fields, segment)) {
+      if (!Rec.has(current.fields, segment)) {
         return Result.fail(unknownPath(path, current.fields))
       }
       current = current.fields[segment] ?? scalarField
@@ -59,7 +59,7 @@ const validateShapePath = (
       continue
     }
     if (current.kind === "array") {
-      arrayPath ??= path.slice(0, index).join(".")
+      arrayPath ??= Arr.join(path.slice(0, index), ".")
       current = current.items
       continue
     }
@@ -106,7 +106,7 @@ const crossesArray = (shape: FieldShape, path: FieldPath): boolean => {
     return false
   }
   const [segment, ...rest] = path
-  if (segment === undefined || !Object.hasOwn(shape.fields, segment)) {
+  if (segment === undefined || !Rec.has(shape.fields, segment)) {
     return false
   }
   return crossesArray(shape.fields[segment] ?? scalarField, rest)
@@ -115,7 +115,7 @@ const crossesArray = (shape: FieldShape, path: FieldPath): boolean => {
 const extractLeaf = (value: unknown, path: FieldPath): unknown => {
   let current = value
   for (const key of path) {
-    if (!isRecord(current) || !Object.hasOwn(current, key)) {
+    if (!isRecord(current) || !Rec.has(current, key)) {
       return null
     }
     current = current[key]
@@ -175,7 +175,7 @@ const selectObjectValue = (
   }
   const selected: Record<string, unknown> = {}
   for (const [key, tails] of groups) {
-    if (tails.some((tail) => tail.length === 0)) {
+    if (Arr.some(tails, (tail) => tail.length === 0)) {
       selected[key] = value[key]
       continue
     }
@@ -194,14 +194,14 @@ const selectObjectValue = (
 }
 
 const selectValue: Selector = (shape, value, paths) => {
-  if (paths.some((path) => path.length === 0)) {
+  if (Arr.some(paths, (path) => path.length === 0)) {
     return Result.succeed(value)
   }
   if (value === null || value === undefined) {
     return Result.succeed(null)
   }
   if (shape.kind === "array") {
-    return Array.isArray(value)
+    return Arr.isArray(value)
       ? selectArrayValue(shape.items, value, paths, selectValue)
       : Result.succeed(null)
   }

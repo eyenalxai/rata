@@ -1,4 +1,4 @@
-import { Context, Effect, Layer, Schema } from "effect"
+import { Array as Arr, Context, Effect, Layer, Schema, String as Str } from "effect"
 
 import type { ProjectAlreadyDeletedError, ProjectNotDeletedError } from "@/api/project/errors"
 import type { TeamNotFoundError, TeamResolutionError } from "@/api/team"
@@ -79,7 +79,7 @@ class ProjectService extends Context.Service<ProjectService, ProjectServiceShape
         const all = yield* collectConnection((after) =>
           list({ after, limit: pageSize, includeArchived: true }),
         )
-        return all.filter((project) => project.name.toLowerCase() === name.toLowerCase())
+        return Arr.filter(all, (project) => Str.toLowerCase(project.name) === Str.toLowerCase(name))
       })
 
       const resolveProject = Effect.fn("ProjectService.resolveProject")(function* resolveProject<E>(
@@ -105,7 +105,7 @@ class ProjectService extends Context.Service<ProjectService, ProjectServiceShape
           return project
         }
         const matches = yield* allByName(ref)
-        const wanted = matches.filter((project) => project.trashed === wantTrashed)
+        const wanted = Arr.filter(matches, (project) => project.trashed === wantTrashed)
         if (wanted.length > 1) {
           return yield* new ProjectNameAmbiguousError({
             name: ref,

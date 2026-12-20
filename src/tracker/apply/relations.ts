@@ -1,4 +1,4 @@
-import { Effect } from "effect"
+import { Array as Arr, Effect, Option } from "effect"
 
 import type { ApplyDocument, ApplyRelations } from "@/domain/apply"
 import type { IssueId } from "@/domain/id"
@@ -41,10 +41,10 @@ const relationGroups = (relations: ApplyRelations | undefined): RelationChanges 
 const relationTargets = (
   changes: RelationChanges,
 ): readonly { readonly kind: RelationKind; readonly target: string }[] => [
-  ...changes.blocks.map((target) => ({ kind: "blocks" as const, target })),
-  ...changes.blockedBy.map((target) => ({ kind: "blockedBy" as const, target })),
-  ...changes.related.map((target) => ({ kind: "related" as const, target })),
-  ...changes.duplicate.map((target) => ({ kind: "duplicate" as const, target })),
+  ...Arr.map(changes.blocks, (target) => ({ kind: "blocks" as const, target })),
+  ...Arr.map(changes.blockedBy, (target) => ({ kind: "blockedBy" as const, target })),
+  ...Arr.map(changes.related, (target) => ({ kind: "related" as const, target })),
+  ...Arr.map(changes.duplicate, (target) => ({ kind: "duplicate" as const, target })),
 ]
 
 const existsInSnapshot = (
@@ -55,15 +55,15 @@ const existsInSnapshot = (
   const matches = (child: { readonly id: IssueId }): boolean =>
     String(child.id) === String(targetId)
   if (kind === "blocks") {
-    return snapshot.relations.blocks.some(matches)
+    return Arr.some(snapshot.relations.blocks, matches)
   }
   if (kind === "blockedBy") {
-    return snapshot.relations.blockedBy.some(matches)
+    return Arr.some(snapshot.relations.blockedBy, matches)
   }
   if (kind === "duplicate") {
-    return snapshot.relations.duplicates.some(matches)
+    return Arr.some(snapshot.relations.duplicates, matches)
   }
-  return snapshot.relations.related.some(matches)
+  return Arr.some(snapshot.relations.related, matches)
 }
 
 const relationAction = (
@@ -102,7 +102,7 @@ const uniqueTargets = (
   }[],
 ) => {
   const seen = new Set<string>()
-  return targets.filter((target) => {
+  return Arr.filter(targets, (target) => {
     const key = `${target.kind}:${target.targetId}`
     if (seen.has(key)) {
       return false
@@ -125,9 +125,14 @@ const additionSteps = Effect.fn("IssueApply.planRelationAdditions")(function* pl
   const resolved = yield* dependencies.resolvers.resolveRelations(ref, changes)
   const targets = uniqueTargets(resolved.targets)
   const blocks = new Set(
-    targets.filter((target) => target.kind === "blocks").map((target) => target.targetId),
+    Arr.map(
+      Arr.filter(targets, (target) => target.kind === "blocks"),
+      (target) => target.targetId,
+    ),
   )
-  const cycle = targets.find((target) => target.kind === "blockedBy" && blocks.has(target.targetId))
+  const cycle = Option.getOrUndefined(
+    Arr.findFirst(targets, (target) => target.kind === "blockedBy" && blocks.has(target.targetId)),
+  )
   if (cycle !== undefined) {
     return yield* validationError(
       `The issue cannot block and be blocked by ${cycle.target} in one document.`,

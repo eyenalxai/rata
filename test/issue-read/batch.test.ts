@@ -1,7 +1,7 @@
 import { lastJson, lastJsonRecord, runIssueMemory } from "@test/cli-harness"
 import { seed, documentOf } from "@test/issue-read/fixtures"
 import { describe, expect, test } from "bun:test"
-import { Option, Schema } from "effect"
+import { Array as Arr, Option, Schema } from "effect"
 
 const ItemsDocument = Schema.Struct({
   items: Schema.Array(Schema.Struct({ identifier: Schema.String })),
@@ -18,7 +18,7 @@ describe("issue <ref>...", () => {
 
     const page = Option.getOrThrow(Schema.decodeUnknownOption(ItemsDocument)(lastJson(lines)))
     expect(lastJsonRecord(lines).pageInfo).toEqual({ hasNextPage: false, endCursor: null })
-    expect(page.items.map((item) => item.identifier)).toEqual(["RAT-1", "RAT-2", "RAT-3"])
+    expect(Arr.map(page.items, (item) => item.identifier)).toEqual(["RAT-1", "RAT-2", "RAT-3"])
   })
 
   test("selects fields through arrays", async () => {

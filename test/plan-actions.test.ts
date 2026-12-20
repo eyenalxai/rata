@@ -2,7 +2,7 @@ import { seed } from "@test/apply/fixtures"
 import { runIssueMemory, runRootMemory } from "@test/cli-harness"
 import { makeMemoryGateway } from "@test/fake-linear/gateway/memory"
 import { describe, expect, test } from "bun:test"
-import { Option, Schema, Stream } from "effect"
+import { Array as Arr, Option, Schema, Stream } from "effect"
 
 import type { WriteAction } from "@/domain/plan"
 
@@ -77,10 +77,10 @@ describe("the write-action vocabulary", () => {
       ...actionsOf(createLines),
       ...actionsOf(configLines),
     ]
-    expect(actions.some((action) => action.action === "update-fields")).toBe(true)
-    expect(actions.some((action) => action.action === "create")).toBe(true)
-    expect(actions.some((action) => action.action === "link")).toBe(true)
-    expect(actions.some((action) => action.action === "config-set")).toBe(true)
-    expect(actions.some((action) => action.action === "config-unset")).toBe(false)
+    expect(Arr.some(actions, (action) => action.action === "update-fields")).toBe(true)
+    expect(Arr.some(actions, (action) => action.action === "create")).toBe(true)
+    expect(Arr.some(actions, (action) => action.action === "link")).toBe(true)
+    expect(Arr.some(actions, (action) => action.action === "config-set")).toBe(true)
+    expect(Arr.some(actions, (action) => action.action === "config-unset")).toBe(false)
   })
 })

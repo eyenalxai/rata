@@ -1,6 +1,6 @@
 import { readRequest } from "@test/fake-linear/model"
 import { operationName, responseViolations } from "@test/linear/contracts/selection"
-import { Cause, Effect, Exit, Redacted } from "effect"
+import { Array as Arr, Cause, Effect, Exit, Record as Rec, Redacted } from "effect"
 import { HttpClient, HttpClientResponse } from "effect/http"
 
 import type { LinearClientShape } from "@/linear/client"
@@ -41,7 +41,7 @@ const makeRecordedHttp = (exchange: RecordedExchange): RecordedHttp => {
           `Expected the ${exchange.operation} operation, got ${name ?? "an unknown operation"}.`,
         )
       }
-      for (const [key, expected] of Object.entries(exchange.variables)) {
+      for (const [key, expected] of Rec.toEntries(exchange.variables)) {
         const actual = body.variables[key]
         if (!Bun.deepEquals(actual, expected)) {
           violations.push(`Expected variable ${key} to be ${show(expected)}, saw ${show(actual)}.`)
@@ -74,10 +74,12 @@ const runRecorded = async <A>(
     problems.push(`Expected one request, saw ${recorded.requests.length}.`)
   }
   if (Exit.isFailure(exit)) {
-    throw new Error([...problems, `The operation failed.\n${Cause.pretty(exit.cause)}`].join("\n"))
+    throw new Error(
+      Arr.join([...problems, `The operation failed.\n${Cause.pretty(exit.cause)}`], "\n"),
+    )
   }
   if (problems.length > 0) {
-    throw new Error(problems.join("\n"))
+    throw new Error(Arr.join(problems, "\n"))
   }
   return exit.value
 }
