@@ -1,6 +1,7 @@
 import type { Handler } from "@test/fake-linear/model"
 import type { CacheSeed, ProfileSeed, RepositorySeed } from "@test/fixtures/database"
 import type { MemoryTree } from "@test/memory-file-system"
+import type { Cause } from "effect"
 
 import { defaultEnv } from "@test/fake-linear/model"
 import { seededDatabaseLayer } from "@test/fixtures/database"
@@ -11,6 +12,7 @@ import {
   Effect,
   Layer as LayerModule,
   Path,
+  Queue,
   Stdio as StdioModule,
   Terminal as TerminalModule,
 } from "effect"
@@ -50,6 +52,11 @@ type TestOutput = {
 const defaultTerminal = TerminalModule.make({
   columns: Effect.succeed(80),
   rows: Effect.succeed(24),
+  size: Effect.gen(function* defaultTerminalSize() {
+    const queue = yield* Queue.make<TerminalModule.Size, Cause.Done>()
+    yield* Queue.offer(queue, { columns: 80, rows: 24 })
+    return queue
+  }),
   readInput: Effect.die("unused-terminal-input"),
   readLine: Effect.die("unused-terminal-line"),
   display: () => Effect.void,

@@ -25,6 +25,11 @@ const fakeTerminal = (
   return Terminal.make({
     columns: Effect.succeed(80),
     rows: Effect.succeed(24),
+    size: Effect.gen(function* terminalSize() {
+      const queue = yield* Queue.make<Terminal.Size, Cause.Done>()
+      yield* Queue.offer(queue, { columns: 80, rows: 24 })
+      return queue
+    }),
     readInput: Effect.gen(function* readInput() {
       if (Option.isSome(shared)) {
         return shared.value

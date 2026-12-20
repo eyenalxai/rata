@@ -21,21 +21,21 @@
     "prepare": "effect-tsgo patch --no-typescript --oxlint --tsrs"
   },
   "dependencies": {
-    "@effect/platform-bun": "4.0.0",
-    "@effect/sql-sqlite-bun": "4.0.0",
-    "drizzle-orm": "1.0.0-rc.5-5935859",
-    "effect": "4.0.0"
+    "@effect/platform-bun": "4.2.1",
+    "@effect/sql-sqlite-bun": "4.2.1",
+    "drizzle-orm": "1.0.0-rc.6",
+    "effect": "4.2.1"
   },
   "devDependencies": {
     "@effect/tsgo": "0.79.0",
-    "@types/bun": "1.4.5",
-    "drizzle-kit": "1.0.0-rc.5-5935859",
-    "oxfmt": "0.82.0",
+    "@types/bun": "1.5.0",
+    "drizzle-kit": "1.0.0-rc.6",
+    "oxfmt": "0.83.0",
     "oxlint": "1.98.0",
-    "tsrs": "7.1.0-rc.5"
+    "tsrs": "7.1.0"
   },
   "engines": {
-    "bun": "1.4.5"
+    "bun": "1.5.0"
   },
-  "packageManager": "bun@1.4.5"
+  "packageManager": "bun@1.5.0"
 }

@@ -108,6 +108,13 @@ const openDatabase = (
       SqliteClient.layer({ filename: file }),
       scope,
     ).pipe(
+      Effect.mapError(
+        (error) =>
+          new DatabaseError({
+            message: `Could not open the database at ${file}.`,
+            cause: error,
+          }),
+      ),
       Effect.catchDefect((defect) =>
         Effect.fail(
           new DatabaseError({
