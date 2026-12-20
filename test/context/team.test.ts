@@ -1,19 +1,20 @@
 import type { TestAppOptions, TestAppServices } from "@test/app"
 import type { FakeLabel, FakeTeam, FakeTeamMember, FakeTeamState } from "@test/fake-linear/model"
-import type { CacheSeed } from "@test/fixtures/database"
+import type { CacheSeed } from "@test/fixtures/cache"
 
 import { runTest } from "@test/app"
 import { makeFakeLinear } from "@test/fake-linear"
 import { defaultPriorities, defaultViewer } from "@test/fake-linear/model"
+import { cacheCredential } from "@test/fixtures/cache"
 import { fakeTerminal } from "@test/terminal-harness"
 import { describe, expect, test } from "bun:test"
 import { Array as Arr, Clock, Effect, Option, Schema } from "effect"
 
 import type { StateType } from "@/domain/workflow-state"
+import type { CacheCredential } from "@/local/context-cache"
 
 import { LinkService } from "@/config/link"
 import { currentDirectory, RepoConfigService } from "@/config/repo"
-import { hashApiKey } from "@/context/key-hash"
 import { ContextResolver } from "@/context/resolve"
 import { teamId } from "@/domain/id"
 import { TeamDetail } from "@/linear/decode/team"
@@ -84,7 +85,7 @@ const seed = { teams: [team], labels }
 
 const repository = [{ key: process.cwd(), teamId: team.id }]
 
-const keyHash = hashApiKey("test-key")
+const defaultCredential = cacheCredential("test-key")
 
 const runContext = <A, E>(
   fake: ReturnType<typeof makeFakeLinear>,
@@ -106,23 +107,22 @@ const runContext = <A, E>(
 const now = (): Promise<number> => Effect.runPromise(Clock.currentTimeMillis)
 
 const warmCache = async (overrides: {
-  readonly keyHash?: string
+  readonly credential?: CacheCredential
   readonly detail?: TeamDetail
   readonly fetchedAt?: number
 }): Promise<CacheSeed> => {
-  const hash = overrides.keyHash ?? keyHash
+  const credential = overrides.credential ?? defaultCredential
   const fetchedAt = overrides.fetchedAt ?? (await now())
   return {
     teams: [
       {
-        profile: "env",
+        credential,
         teamId: team.id,
-        keyHash: hash,
         detail: overrides.detail ?? detail,
         fetchedAt,
       },
     ],
-    viewers: [{ profile: "env", keyHash: hash, viewer, fetchedAt }],
+    viewers: [{ credential, viewer, fetchedAt }],
   }
 }
 
@@ -166,7 +166,7 @@ describe("ContextResolver resolution", () => {
 
   test("refreshes when the API key changed", async () => {
     const fake = makeFakeLinear(seed)
-    const oldCache = await warmCache({ keyHash: hashApiKey("old-key") })
+    const oldCache = await warmCache({ credential: cacheCredential("old-key") })
     const result = await runContext(
       fake,
       Effect.gen(function* readWithNewKey() {
@@ -357,16 +357,14 @@ describe("ContextResolver resolution", () => {
         cache: {
           teams: [
             {
-              profile: "env",
+              credential: cacheCredential("test-key"),
               teamId: teamUuid,
-              keyHash: hashApiKey("test-key"),
               detail: olderDetail,
               fetchedAt,
             },
             {
-              profile: "work",
+              credential: cacheCredential("work-key", "work"),
               teamId: teamUuid,
-              keyHash: hashApiKey("work-key"),
               detail: olderDetail,
               fetchedAt,
             },

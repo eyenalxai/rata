@@ -1,4 +1,4 @@
-import { Clock, Context, Effect, Layer, Option, Redacted, Ref } from "effect"
+import { Clock, Context, Effect, Layer, Option, Ref } from "effect"
 
 import type { RepoConfig } from "@/config/repo/model"
 import type { ResolvedContext } from "@/context/model"
@@ -10,14 +10,14 @@ import type {
 } from "@/context/resolve/model"
 import type { TeamId } from "@/domain/id"
 import type { Team } from "@/linear/decode/team"
+import type { CacheCredential } from "@/local/context-cache"
 
 import { TeamService } from "@/api/team"
 import { missingWarning, repairStoredLink, resolveLinkedTeam } from "@/api/team/link"
 import { Auth } from "@/config/auth"
 import { RepoConfigService } from "@/config/repo"
 import { RepositoryIdentity } from "@/config/repo-identity"
-import { hashApiKey } from "@/context/key-hash"
-import { profileKey, resolveKey } from "@/context/memo-key"
+import { resolveKey } from "@/context/memo-key"
 import { teamAge } from "@/context/model"
 import { makeNameResolution } from "@/context/resolve/names"
 import { makeContextSources } from "@/context/resolve/sources"
@@ -54,13 +54,12 @@ const layer = Layer.effect(
     const loadDetail = Effect.fn("ContextResolver.loadDetail")(function* loadTeamDetail(
       teamId: TeamId,
       team: Team | null,
-      profile: string,
-      keyHash: string,
+      credential: CacheCredential,
       refresh: boolean,
       now: number,
     ) {
       if (!refresh) {
-        const cached = yield* cache.readTeam(profile, teamId, keyHash, now)
+        const cached = yield* cache.readTeam(teamId, credential, now)
         if (Option.isSome(cached)) {
           return {
             identity: {
@@ -77,7 +76,7 @@ const layer = Layer.effect(
       }
       const resolved = team ?? (yield* teams.byId(teamId))
       const detail = yield* gateway.team.details(resolved)
-      yield* cache.writeTeam(profile, teamId, keyHash, detail, now)
+      yield* cache.writeTeam(teamId, credential, detail, now)
       return {
         identity: resolved,
         detail,
@@ -88,20 +87,18 @@ const layer = Layer.effect(
 
     const loadTeamByRef = Effect.fn("ContextResolver.loadTeamByRef")(function* loadTeamByReference(
       ref: string,
-      profile: string,
-      keyHash: string,
+      credential: CacheCredential,
       refresh: boolean,
       now: number,
     ) {
       const team = yield* teams.byKey(ref)
-      return yield* loadDetail(team.id, team, profile, keyHash, refresh, now)
+      return yield* loadDetail(team.id, team, credential, refresh, now)
     })
 
     const resolveLinked = Effect.fn("ContextResolver.resolveLinked")(
       function* resolveLinkedTeamContext(
         config: RepoConfig | undefined,
-        profile: string,
-        keyHash: string,
+        credential: CacheCredential,
         refresh: boolean,
         now: number,
       ): Effect.fn.Return<LinkedTeam, ContextResolveError> {
@@ -112,7 +109,7 @@ const layer = Layer.effect(
           config.teamId ??
           (config.team !== undefined && isUuid(config.team) ? config.team : undefined)
         if (!refresh && storedId !== undefined) {
-          const cached = yield* cache.readTeam(profile, storedId, keyHash, now)
+          const cached = yield* cache.readTeam(storedId, credential, now)
           if (Option.isSome(cached)) {
             const { id, key, name, timezone } = cached.value.detail
             const cachedIdentity = { id, key, name, timezone }
@@ -143,8 +140,7 @@ const layer = Layer.effect(
         const loaded = yield* loadDetail(
           linked.linked.team.id,
           linked.linked.team,
-          profile,
-          keyHash,
+          credential,
           true,
           now,
         ).pipe(Effect.catchTag("TeamNotFoundError", () => Effect.succeed(null)))
@@ -164,8 +160,7 @@ const layer = Layer.effect(
       function* resolveContextTeam(
         options: ResolveOptions,
         config: RepoConfig | undefined,
-        profile: string,
-        keyHash: string,
+        credential: CacheCredential,
         now: number,
       ) {
         if (options.withTeam === false) {
@@ -177,8 +172,7 @@ const layer = Layer.effect(
             team: yield* loadDetail(
               options.teamId,
               null,
-              profile,
-              keyHash,
+              credential,
               options.refresh === true,
               now,
             ),
@@ -186,11 +180,11 @@ const layer = Layer.effect(
           }
         }
         if (options.team === undefined) {
-          return yield* resolveLinked(config, profile, keyHash, options.refresh === true, now)
+          return yield* resolveLinked(config, credential, options.refresh === true, now)
         }
         return {
           missing: false,
-          team: yield* loadTeamByRef(options.team, profile, keyHash, options.refresh === true, now),
+          team: yield* loadTeamByRef(options.team, credential, options.refresh === true, now),
           warning: null,
         }
       },
@@ -202,19 +196,13 @@ const layer = Layer.effect(
       const resolvedAuth = yield* auth.require
       const now = yield* Clock.currentTimeMillis
       const profile = Option.getOrNull(resolvedAuth.profile)
-      const keyHash = hashApiKey(Redacted.value(resolvedAuth.key))
+      const credential: CacheCredential = { profile: resolvedAuth.profile, key: resolvedAuth.key }
       const root = yield* locateRoot()
       const withTeam = options.withTeam !== false
       const loadedConfig = yield* loadConfig(withTeam)
       const config = Option.getOrUndefined(loadedConfig)
-      const viewer = yield* loadViewerFor(options, profileKey(profile), keyHash, now)
-      const resolvedTeam = yield* resolveContextTeam(
-        options,
-        config,
-        profileKey(profile),
-        keyHash,
-        now,
-      )
+      const viewer = yield* loadViewerFor(options, credential, now)
+      const resolvedTeam = yield* resolveContextTeam(options, config, credential, now)
       if (options.requireTeam === true && resolvedTeam.team === null) {
         return yield* requireTeamError(resolvedTeam.missing, config?.team ?? config?.teamId ?? null)
       }
@@ -243,9 +231,8 @@ const layer = Layer.effect(
       }
       const resolvedAuth = yield* auth.require
       const now = yield* Clock.currentTimeMillis
-      const profile = Option.getOrNull(resolvedAuth.profile)
-      const keyHash = hashApiKey(Redacted.value(resolvedAuth.key))
-      return yield* loadViewer(profileKey(profile), keyHash, false, now)
+      const credential: CacheCredential = { profile: resolvedAuth.profile, key: resolvedAuth.key }
+      return yield* loadViewer(credential, false, now)
     })
 
     const nameResolution = yield* makeNameResolution()

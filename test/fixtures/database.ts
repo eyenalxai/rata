@@ -4,11 +4,8 @@ import { migrate } from "drizzle-orm/effect-sqlite-bun/migrator"
 import { Effect, Layer } from "effect"
 import path from "node:path"
 
-import type { TeamDetail } from "@/linear/decode/team"
-import type { Viewer } from "@/linear/decode/viewer"
-
 import { Database } from "@/db/database"
-import { contextCache, profiles, repositories, viewerCache } from "@/db/schema"
+import { profiles, repositories } from "@/db/schema"
 
 type RepositorySeed = {
   readonly key: string
@@ -27,32 +24,11 @@ type ProfileSeed = {
   readonly isDefault?: boolean | undefined
 }
 
-type ContextCacheSeed = {
-  readonly profile: string
-  readonly teamId: string
-  readonly keyHash: string
-  readonly detail: TeamDetail
-  readonly fetchedAt: number
-}
-
-type ViewerCacheSeed = {
-  readonly profile: string
-  readonly keyHash: string
-  readonly viewer: Viewer
-  readonly fetchedAt: number
-}
-
-type CacheSeed = {
-  readonly teams?: readonly ContextCacheSeed[] | undefined
-  readonly viewers?: readonly ViewerCacheSeed[] | undefined
-}
-
 const migrationsFolder = path.resolve(import.meta.dir, "../../drizzle")
 
 const seededDatabaseLayer = (
   seed: readonly RepositorySeed[] = [],
   profileSeed: readonly ProfileSeed[] = [],
-  cacheSeed: CacheSeed = {},
 ) =>
   Layer.effect(
     Database,
@@ -93,44 +69,8 @@ const seededDatabaseLayer = (
             .run(),
         { concurrency: 1 },
       )
-      yield* Effect.forEach(
-        cacheSeed.teams ?? [],
-        (row) =>
-          drizzle
-            .insert(contextCache)
-            .values({
-              profile: row.profile,
-              teamId: row.teamId,
-              keyHash: row.keyHash,
-              detail: JSON.stringify(row.detail),
-              fetchedAt: row.fetchedAt,
-            })
-            .run(),
-        { concurrency: 1 },
-      )
-      yield* Effect.forEach(
-        cacheSeed.viewers ?? [],
-        (row) =>
-          drizzle
-            .insert(viewerCache)
-            .values({
-              profile: row.profile,
-              keyHash: row.keyHash,
-              viewer: JSON.stringify(row.viewer),
-              fetchedAt: row.fetchedAt,
-            })
-            .run(),
-        { concurrency: 1 },
-      )
       return Database.of({ open: Effect.succeed({ drizzle, file: ":memory:" }) })
     }),
   ).pipe(Layer.provide(SqliteClient.layer({ filename: ":memory:" })), Layer.orDie)
 
-export {
-  type CacheSeed,
-  type ContextCacheSeed,
-  type ProfileSeed,
-  type RepositorySeed,
-  seededDatabaseLayer,
-  type ViewerCacheSeed,
-}
+export { type ProfileSeed, type RepositorySeed, seededDatabaseLayer }

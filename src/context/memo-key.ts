@@ -2,8 +2,6 @@ import { Array as Arr } from "effect"
 
 import type { ResolveOptions } from "@/context/resolve/model"
 
-const profileKey = (profile: string | null): string => profile ?? "env"
-
 const resolveKey = (options: ResolveOptions): string =>
   Arr.join(
     [
@@ -15,4 +13,4 @@ const resolveKey = (options: ResolveOptions): string =>
     "|",
   )
 
-export { profileKey, resolveKey }
+export { resolveKey }

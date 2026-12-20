@@ -3,7 +3,7 @@ import { runTest } from "@test/app"
 import { defaultViewer } from "@test/fake-linear/model"
 import { describe, expect, test } from "bun:test"
 import { makeWithDefaults } from "drizzle-orm/effect-sqlite-bun"
-import { Effect, Layer, Option, Schema } from "effect"
+import { Effect, Layer, Option, Redacted, Schema } from "effect"
 
 import { Database } from "@/db/database"
 import { TeamDetail } from "@/linear/decode/team"
@@ -42,9 +42,13 @@ describe("ContextCache advisory writes", () => {
       { database: databaseWithoutMigrations },
       Effect.gen(function* writeWithoutTables() {
         const cache = yield* ContextCache
-        yield* cache.writeTeam("env", teamUuid, "key-hash", detail, 1)
-        yield* cache.writeViewer("env", "key-hash", viewer, 1)
-        yield* cache.invalidateTeam("env", teamUuid, "key-hash")
+        const credential = {
+          profile: Option.none<string>(),
+          key: Redacted.make("test-key"),
+        }
+        yield* cache.writeTeam(teamUuid, credential, detail, 1)
+        yield* cache.writeViewer(credential, viewer, 1)
+        yield* cache.invalidateTeam(teamUuid, credential)
       }),
       { lines: [], errors },
     )
