@@ -131,11 +131,6 @@ const IssueSummaryNode = Schema.Struct({
 })
 type IssueSummaryNode = typeof IssueSummaryNode.Type
 
-const BulkTargetNode = Schema.Struct({
-  ...IssueSummaryNode.fields,
-  team: Schema.Struct({ id: TeamId }),
-})
-
 const IssueIdResponse = Schema.Struct({ issue: Schema.Struct({ id: IssueId }) })
 
 const IssueSummaryResponse = Schema.Struct({ issue: IssueSummaryNode })
@@ -144,27 +139,11 @@ const IssueTeamResponse = Schema.Struct({
   issue: Schema.Struct({ team: Schema.Struct({ id: TeamId }) }),
 })
 
-const BulkTargetsResponse = Schema.Struct({
-  issue: Schema.Struct({
-    children: Schema.Struct({
-      nodes: Schema.Array(BulkTargetNode),
-      pageInfo: PageInfo,
-    }),
-  }),
-})
-
 const LabelsResponse = Schema.Struct({
   issue: Schema.Struct({ labels: IssueLabelConnection }),
 })
 
-const CommentsResponse = Schema.Struct({
-  issue: Schema.Struct({ comments: IssueCommentConnection }),
-})
 const CommentByIdResponse = Schema.Struct({ comments: IssueCommentConnection })
-
-const AttachmentsResponse = Schema.Struct({
-  issue: Schema.Struct({ attachments: IssueAttachmentConnection }),
-})
 
 const WorkflowState = WorkflowStateNode
 type WorkflowState = typeof WorkflowState.Type
@@ -195,10 +174,6 @@ const AddLabelResponse = Schema.Struct({ issueAddLabel: IssueMutationPayload })
 const RemoveLabelResponse = Schema.Struct({ issueRemoveLabel: IssueMutationPayload })
 
 const CreateCommentResponse = Schema.Struct({ commentCreate: CommentMutationPayload })
-const UpdateCommentResponse = Schema.Struct({ commentUpdate: CommentMutationPayload })
-const DeleteCommentResponse = Schema.Struct({
-  commentDelete: Schema.Struct({ success: Schema.Boolean, entityId: Schema.String }),
-})
 
 const RelationPayload = Schema.Struct({ success: Schema.Boolean })
 
@@ -208,14 +183,10 @@ const DeleteRelationResponse = Schema.Struct({ issueRelationDelete: RelationPayl
 
 export {
   AddLabelResponse,
-  AttachmentsResponse,
-  BulkTargetsResponse,
   CommentByIdResponse,
-  CommentsResponse,
   CreateCommentResponse,
   CreateIssueResponse,
   CreateRelationResponse,
-  DeleteCommentResponse,
   DeleteRelationResponse,
   IssueAttachmentConnection,
   type IssueAttachment,
@@ -240,7 +211,6 @@ export {
   type IssueUser,
   LabelsResponse,
   RemoveLabelResponse,
-  UpdateCommentResponse,
   UpdateIssueResponse,
   type WorkflowState,
 }

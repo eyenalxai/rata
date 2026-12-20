@@ -18,7 +18,6 @@ import { planSectionStep } from "@/tracker/apply/sections"
 import { IssueReader } from "@/tracker/read"
 import { makeCommentWrites } from "@/tracker/write/comments"
 import { makeIssueWriteResolvers } from "@/tracker/write/resolvers"
-import { makeVisibilityChecks } from "@/tracker/write/visibility"
 
 type IssueApplyShape = {
   readonly plan: (
@@ -89,12 +88,7 @@ const layer = Layer.effect(
     const client = gateway.client
     const mutations = makeMutationRunner(client)
     const resolvers = makeIssueWriteResolvers({ client, mutations, contexts, gateway })
-    const comments = makeCommentWrites({
-      client,
-      mutations,
-      resolvers,
-      visibility: makeVisibilityChecks({ client }),
-    })
+    const comments = makeCommentWrites({ client, mutations, resolvers })
     const dependencies: ApplyDependencies = {
       mutations,
       gateway,

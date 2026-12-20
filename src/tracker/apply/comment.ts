@@ -60,10 +60,11 @@ const planCommentStep = Effect.fn("IssueApply.planCommentStep")(function* planCo
       status === "skipped"
         ? Effect.void
         : dependencies.comments
-            .commentCreate(ref, comment.body, {
-              ...(comment.dedupeKey === undefined ? {} : { dedupeKey: comment.dedupeKey }),
-              waitSeconds: 0,
-            })
+            .commentCreate(
+              ref,
+              comment.body,
+              comment.dedupeKey === undefined ? {} : { dedupeKey: comment.dedupeKey },
+            )
             .pipe(Effect.asVoid),
   }
 })

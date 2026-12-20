@@ -7,7 +7,6 @@ import { LinearGateway } from "@/linear/gateway"
 import { makeMutationRunner } from "@/linear/mutation"
 import { makeCreateWrites } from "@/tracker/write/create"
 import { makeIssueWriteResolvers } from "@/tracker/write/resolvers"
-import { makeVisibilityChecks } from "@/tracker/write/visibility"
 
 class IssueWriter extends Context.Service<IssueWriter, IssueWriterShape>()(
   "rata-cli/tracker/write/IssueWriter",
@@ -22,9 +21,8 @@ const layer = Layer.effect(
     const mutations = makeMutationRunner(client)
     const contexts = yield* ContextResolver
     const resolvers = makeIssueWriteResolvers({ client, mutations, contexts, gateway })
-    const visibility = makeVisibilityChecks({ client })
 
-    return IssueWriter.of(makeCreateWrites({ mutations, contexts, resolvers, visibility }))
+    return IssueWriter.of(makeCreateWrites({ mutations, contexts, resolvers }))
   }),
 )
 

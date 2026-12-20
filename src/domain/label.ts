@@ -32,29 +32,4 @@ const findLabelByName = <A extends { readonly name: string }>(
     Arr.findFirst(labels, (label) => Str.toLowerCase(label.name) === Str.toLowerCase(name)),
   )
 
-type LabelMode = "add" | "remove"
-
-const labelChanges = <A extends { readonly id: LabelId }>(
-  wanted: readonly A[],
-  present: ReadonlySet<LabelId>,
-  mode: LabelMode,
-): readonly A[] => {
-  const seen = new Set<string>()
-  const changes: A[] = []
-  for (const label of wanted) {
-    if (seen.has(label.id)) {
-      continue
-    }
-    seen.add(label.id)
-    const has = present.has(label.id)
-    if (mode === "add" && !has) {
-      changes.push(label)
-    }
-    if (mode === "remove" && has) {
-      changes.push(label)
-    }
-  }
-  return changes
-}
-
-export { findLabelByName, Label, labelChanges, type LabelMode, LabelValue, parseLabelColor }
+export { findLabelByName, Label, LabelValue, parseLabelColor }

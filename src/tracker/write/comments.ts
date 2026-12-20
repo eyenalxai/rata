@@ -6,7 +6,6 @@ import type { IssueComment } from "@/linear/decode/issue"
 import type { MutationRunner } from "@/linear/mutation"
 import type { IssueWriteFailure } from "@/tracker/write/model"
 import type { makeIssueWriteResolvers } from "@/tracker/write/resolvers"
-import type { makeVisibilityChecks } from "@/tracker/write/visibility"
 import type { CommentCreateOptions, CommentCreateResult } from "@/tracker/write/write-types"
 
 import { dedupeCommentId } from "@/domain/comment"
@@ -18,10 +17,9 @@ type CommentDependencies = {
   readonly client: LinearClientShape
   readonly mutations: MutationRunner
   readonly resolvers: ReturnType<typeof makeIssueWriteResolvers>
-  readonly visibility: ReturnType<typeof makeVisibilityChecks>
 }
 
-const makeCommentWrites = ({ client, mutations, resolvers, visibility }: CommentDependencies) => {
+const makeCommentWrites = ({ client, mutations, resolvers }: CommentDependencies) => {
   const findComment = Effect.fn("IssueWriter.findComment")(function* findComment(
     commentId: CommentId,
   ): Effect.fn.Return<Option.Option<IssueComment>, IssueWriteFailure> {
@@ -59,7 +57,7 @@ const makeCommentWrites = ({ client, mutations, resolvers, visibility }: Comment
   ): Effect.fn.Return<CommentCreateResult, IssueWriteFailure> {
     const resolved = yield* resolveCreate(ref, options)
     if (Option.isSome(resolved.existing)) {
-      return { status: "skipped", comment: resolved.existing.value, visible: null }
+      return { status: "skipped", comment: resolved.existing.value }
     }
     const attempt = yield* Effect.result(postComment(resolved.issueId, body, resolved.id))
     if (Result.isFailure(attempt)) {
@@ -70,16 +68,11 @@ const makeCommentWrites = ({ client, mutations, resolvers, visibility }: Comment
         Effect.orElseSucceed(() => Option.none<IssueComment>()),
       )
       if (Option.isSome(found)) {
-        return { status: "skipped", comment: found.value, visible: null }
+        return { status: "skipped", comment: found.value }
       }
       return yield* attempt.failure
     }
-    const visible = yield* visibility.waitForComment(
-      resolved.issueId,
-      attempt.success.id,
-      options.waitSeconds,
-    )
-    return { status: "created", comment: attempt.success, visible }
+    return { status: "created", comment: attempt.success }
   })
 
   return { commentCreate, findComment }

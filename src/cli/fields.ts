@@ -34,35 +34,6 @@ const parseFieldPaths = (
   return Result.succeed(paths)
 }
 
-const readFields = Effect.fn("Cli.Fields.read")(function* readFields(
-  json: boolean,
-  fields: Option.Option<string>,
-) {
-  if (Option.isNone(fields)) {
-    return Option.none<readonly FieldPath[]>()
-  }
-  if (!json) {
-    return yield* new FieldSelectionError({ message: "--fields requires --json." })
-  }
-  const parsed = parseFieldPaths(fields.value)
-  if (Result.isFailure(parsed)) {
-    return yield* parsed.failure
-  }
-  return Option.some(parsed.success)
-})
-
-const rejectFields = Effect.fn("Cli.Fields.reject")(function* rejectFields(
-  fields: Option.Option<string>,
-) {
-  if (Option.isSome(fields)) {
-    return yield* new FieldSelectionError({
-      message: "--fields is not supported by this command.",
-      hint: "--fields applies to reads only. Use --json and jq on the write result.",
-    })
-  }
-  return yield* Effect.void
-})
-
 const selectObject = Effect.fn("Cli.Fields.object")(function* selectObject(
   fields: Option.Option<readonly FieldPath[]>,
   shape: FieldShape,
@@ -93,4 +64,4 @@ const selectItems = Effect.fn("Cli.Fields.items")(function* selectItems(
   return selected.success
 })
 
-export { OutputFields, parseFieldPaths, readFields, rejectFields, selectItems, selectObject }
+export { OutputFields, parseFieldPaths, selectItems, selectObject }
