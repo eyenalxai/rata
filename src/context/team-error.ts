@@ -14,20 +14,20 @@ const missingTeamError = (stored = "the linked team"): TeamNotFoundError =>
 const requireTeamError = (
   missing: boolean,
   stored: string | null,
+  unlinkedMessage = "No team. Pass --team, or run `rata admin link`.",
 ): Effect.Effect<never, TeamNotFoundError | TeamResolutionError> => {
   if (missing) {
     return Effect.fail(missingTeamError(stored ?? undefined))
   }
-  return Effect.fail(
-    new TeamResolutionError({ message: "No team. Pass --team, or run `rata admin link`." }),
-  )
+  return Effect.fail(new TeamResolutionError({ message: unlinkedMessage }))
 }
 
 const requireTeam = (
   context: ResolvedContext,
+  unlinkedMessage?: string,
 ): Effect.Effect<ResolvedTeam, TeamNotFoundError | TeamResolutionError> =>
   context.team === null
-    ? requireTeamError(context.teamMissing, context.storedTeam)
+    ? requireTeamError(context.teamMissing, context.storedTeam, unlinkedMessage)
     : Effect.succeed(context.team)
 
 export { missingTeamError, requireTeam, requireTeamError }

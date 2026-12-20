@@ -233,7 +233,10 @@ const teamShowSpec = defineCommand("show", {
         Option.isSome(input.ref) ? { team: input.ref.value, viewer: false } : { viewer: false },
       )
       yield* reportWarning(context.warning)
-      const team = yield* requireTeam(context)
+      const team = yield* requireTeam(
+        context,
+        "No team is linked. Pass a team key or id, or run `rata admin link`.",
+      )
       const detail = team.detail
       return {
         kind: "resource",

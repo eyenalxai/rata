@@ -171,6 +171,9 @@ describe("team show", () => {
 
     const error = Option.getOrThrow(Schema.decodeUnknownOption(ErrorEnvelope)(lastJson(lines)))
     expect(error.error.code).toBe("not_linked")
+    expect(error.error.message).toBe(
+      "No team is linked. Pass a team key or id, or run `rata admin link`.",
+    )
     expect(exit.code).toBe(2)
   })
 })
