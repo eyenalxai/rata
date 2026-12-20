@@ -7,16 +7,15 @@ import type {
 } from "@/context/model"
 import type { ContextResolver } from "@/context/resolve"
 import type { ContextResolveError } from "@/context/resolve/model"
-import type { IssueId, TeamId, UserId } from "@/domain/id"
+import type { IssueId, TeamId } from "@/domain/id"
 import type { InvalidIssueRef, IssueRef } from "@/domain/issue-ref"
 import type { TeamLabel, TeamState } from "@/linear/decode/team"
 import type { LinearApiError } from "@/linear/errors"
 import type { LinearGatewayShape } from "@/linear/gateway"
 
 import { requireTeam } from "@/context/team-error"
-import { isUuid, issueId, userId } from "@/domain/id"
+import { isUuid, issueId } from "@/domain/id"
 import { parseRefOrFail } from "@/domain/issue-ref"
-import { AssigneeInputError, AssigneeNotFoundError } from "@/tracker/error"
 
 type ResolvedIssueRef = {
   readonly ref: IssueRef
@@ -39,35 +38,6 @@ const resolveIssueRef = (
   parseRefOrFail(input).pipe(
     Effect.flatMap((ref) => resolveIssueId(gateway, ref).pipe(Effect.map((id) => ({ ref, id })))),
   )
-
-const resolveAssigneeId = (
-  gateway: LinearGatewayShape,
-  resolver: ContextResolver["Service"],
-  context: ResolvedContext,
-  value: string,
-): Effect.Effect<
-  UserId,
-  ContextResolveError | LinearApiError | AssigneeInputError | AssigneeNotFoundError
-> => {
-  if (Str.toLowerCase(value) === "me") {
-    return resolver.viewer(context).pipe(Effect.map((viewer) => viewer.id))
-  }
-  if (!isUuid(value)) {
-    return Effect.fail(
-      new AssigneeInputError({ message: "The --assignee flag accepts `me` or a user UUID." }),
-    )
-  }
-  return gateway.user.byId(userId(value)).pipe(
-    Effect.filterOrFail(
-      (found): found is UserId => found !== undefined,
-      () =>
-        new AssigneeNotFoundError({
-          id: userId(value),
-          message: `No user with id ${value}.`,
-        }),
-    ),
-  )
-}
 
 const resolvedName = <A>(values: ReadonlyMap<string, A>, name: string): Effect.Effect<A> => {
   const found = values.get(Str.toLowerCase(name))
@@ -116,7 +86,6 @@ const resolveLabels = Effect.fn("Tracker.resolveLabels")(function* resolveTracke
 export {
   requireTeamId,
   type ResolvedIssueRef,
-  resolveAssigneeId,
   resolveIssueId,
   resolveIssueRef,
   resolveLabelName,

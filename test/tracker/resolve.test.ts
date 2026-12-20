@@ -16,9 +16,9 @@ import { issueId, labelId, teamId, userId, workflowStateId } from "@/domain/id"
 import { IssueSummaryNode } from "@/linear/decode/issue"
 import { Viewer } from "@/linear/decode/viewer"
 import { LinearGateway } from "@/linear/gateway"
+import { resolveAssignee } from "@/tracker/assignee"
 import {
   requireTeamId,
-  resolveAssigneeId,
   resolveIssueRef,
   resolveLabelName,
   resolveStateName,
@@ -146,30 +146,54 @@ describe("tracker ref resolution", () => {
         const resolver = yield* ContextResolver
         const linearGateway = yield* LinearGateway
         const context = yield* resolver.resolve({})
-        const me = yield* resolveAssigneeId(linearGateway, resolver, context, "me")
-        const uuid = yield* resolveAssigneeId(
-          linearGateway,
-          resolver,
-          context,
+        const me = yield* resolveAssignee(
+          { gateway: linearGateway, viewer: resolver.viewer(context) },
+          "me",
+        )
+        const uuid = yield* resolveAssignee(
+          { gateway: linearGateway, viewer: resolver.viewer(context) },
           "5f0c1f2a-3b4c-4d5e-8f90-1234567890ab",
         )
         return { me, uuid }
       }),
     )
 
-    expect(result.me).toBe(viewer.id)
-    expect(result.uuid).toBe(userId("5f0c1f2a-3b4c-4d5e-8f90-1234567890ab"))
+    expect(result.me).toEqual({ _tag: "Me", id: viewer.id })
+    expect(result.uuid).toEqual({
+      _tag: "User",
+      id: userId("5f0c1f2a-3b4c-4d5e-8f90-1234567890ab"),
+    })
   })
 
-  test("rejects an assignee that is not me or a user UUID", async () => {
+  test("resolves none to no assignee", async () => {
     const gateway = makeMemoryGateway(seed)
-    const error = await withLayer(
+    const result = await withLayer(
       gateway,
-      Effect.gen(function* resolveAssignee() {
+      Effect.gen(function* resolveNone() {
         const resolver = yield* ContextResolver
         const linearGateway = yield* LinearGateway
         const context = yield* resolver.resolve({})
-        return yield* Effect.flip(resolveAssigneeId(linearGateway, resolver, context, "ada"))
+        return yield* resolveAssignee(
+          { gateway: linearGateway, viewer: resolver.viewer(context) },
+          "none",
+        )
+      }),
+    )
+
+    expect(result).toEqual({ _tag: "None", id: null })
+  })
+
+  test("rejects an assignee that is not me, none or a user UUID", async () => {
+    const gateway = makeMemoryGateway(seed)
+    const error = await withLayer(
+      gateway,
+      Effect.gen(function* resolveAssigneeValue() {
+        const resolver = yield* ContextResolver
+        const linearGateway = yield* LinearGateway
+        const context = yield* resolver.resolve({})
+        return yield* Effect.flip(
+          resolveAssignee({ gateway: linearGateway, viewer: resolver.viewer(context) }, "ada"),
+        )
       }),
     )
 

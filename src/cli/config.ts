@@ -28,7 +28,7 @@ const changeShape = objectField({
   defaults: scalarField,
 })
 
-const assigneeFlag = optionalText("assignee", "Default assignee: `me`, a user id, or `none`")
+const assigneeFlag = optionalText("assignee", "Default assignee: `me`, a user UUID, or `none`")
 const labelFlag = Flag.String("label").pipe(
   Flag.atLeast(1),
   Flag.optional,

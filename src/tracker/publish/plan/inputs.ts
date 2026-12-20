@@ -4,13 +4,13 @@ import type { ResolvedContext } from "@/context/model"
 import type { IssueId, TeamId } from "@/domain/id"
 import type { Priority } from "@/domain/priority"
 import type { PublishDocument, PublishNode } from "@/domain/publish"
+import type { ResolvedAssignee } from "@/tracker/assignee"
 import type { IssueSummary } from "@/tracker/model"
 import type { PublishEdgePlan } from "@/tracker/publish/model"
 import type { DraftNode } from "@/tracker/publish/plan/graph"
 import type { ResolvedLabel } from "@/tracker/write/model"
 
 import { priorityValue } from "@/domain/priority"
-import { isNoneValue } from "@/tracker/write/model"
 
 const defaultLabels = (document: PublishDocument, context: ResolvedContext): readonly string[] =>
   document.defaults?.labels ?? context.defaults.labels
@@ -76,18 +76,12 @@ const sameNames = (left: readonly string[], right: readonly string[]): boolean =
   )
 }
 
-const expectedAssigneeId = (value: string, context: ResolvedContext): string | null | undefined => {
-  if (isNoneValue(value)) {
-    return null
-  }
-  return Str.toLowerCase(value) === "me" ? context.viewer?.id : value
-}
-
 const changedFields = (
   draft: DraftNode,
   document: PublishDocument,
   context: ResolvedContext,
   existing: IssueSummary,
+  assignee: ResolvedAssignee | undefined,
 ): readonly string[] => {
   const fields: string[] = []
   if (Str.trim(existing.title) !== Str.trim(draft.node.title)) {
@@ -112,10 +106,9 @@ const changedFields = (
   if (state !== undefined && Str.toLowerCase(existing.state.name) !== Str.toLowerCase(state)) {
     fields.push("state")
   }
-  const assignee = effectiveAssignee(draft.node, document, context)
   if (assignee !== undefined) {
-    const expected = assignee === null ? null : expectedAssigneeId(assignee, context)
-    if (expected !== undefined && (existing.assignee?.id ?? null) !== expected) {
+    const expected = assignee._tag === "None" ? null : assignee.id
+    if ((existing.assignee?.id ?? null) !== expected) {
       fields.push("assignee")
     }
   }
@@ -129,7 +122,7 @@ const createInput = Effect.fnUntraced(function* createPublishInput(
   teamId: TeamId,
   labels: readonly ResolvedLabel[],
   states: ReadonlyMap<string, string>,
-  assignees: ReadonlyMap<string, string>,
+  assignee: ResolvedAssignee | undefined,
 ): Effect.fn.Return<Readonly<Record<string, unknown>>> {
   const input: Record<string, unknown> = {
     id: draft.id,
@@ -153,15 +146,8 @@ const createInput = Effect.fnUntraced(function* createPublishInput(
     }
     input.stateId = stateId
   }
-  const assignee = effectiveAssignee(draft.node, document, context)
-  if (assignee === null || (assignee !== undefined && isNoneValue(assignee))) {
-    input.assigneeId = null
-  } else if (assignee !== undefined) {
-    const assigneeId = assignees.get(assignee)
-    if (assigneeId === undefined) {
-      return yield* Effect.die(`The assignee ${assignee} was not resolved before the publish plan.`)
-    }
-    input.assigneeId = assigneeId
+  if (assignee !== undefined) {
+    input.assigneeId = assignee.id
   }
   const priority = effectivePriority(draft.node, document, context)
   if (priority !== null) {

@@ -86,6 +86,11 @@ the document. `--dry-run` returns the plan and writes nothing.
 The post-write read returns the current issue. When the post-write read fails,
 `issue` is `null`, `warning` names the read error, and the write still succeeds.
 
+`--assignee` accepts `me`, a user UUID, or `none`; the apply document also
+accepts `null` or `none` to clear it. A malformed assignee is `validation` and an
+unknown user UUID is `not_found`; both fail before any write. The same rule
+applies to create, publish, list and the repository default assignee.
+
 `issue publish` takes one document with `team`, `parent`, `defaults` and `nodes`.
 Each node requires `key`, `kind` and `title`; `body`, `priority`, `labels`,
 `assignee`, `state`, `parent` and `blockedBy` are optional. Use a unique `key`

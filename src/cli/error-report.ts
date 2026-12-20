@@ -100,7 +100,7 @@ const staticHint =
 
 const hintBuilders: Readonly<Record<string, HintBuilder>> = {
   AssigneeInputError: staticHint(
-    "Use `me` or a user UUID. Run `rata admin team show --format json` to see the members.",
+    "Use `me`, `none`, or a user UUID. Run `rata admin team show --format json` to see the members.",
   ),
   AssigneeNotFoundError: staticHint("Run `rata admin team show --format json` to see the members."),
   AuthStoreError: staticHint(authHint),

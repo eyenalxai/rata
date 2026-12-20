@@ -45,7 +45,7 @@ const listSpec = defineCommand("list", {
     ),
     priority: optionalText("priority", "Priority: none, urgent, high, medium, low, or 0-4"),
     label: optionalText("label", "Filter by label name"),
-    assignee: optionalText("assignee", "Filter by assignee: `me` or a user id"),
+    assignee: optionalText("assignee", "Filter by assignee: `me`, a user UUID, or `none`"),
     project: optionalText("project", "Filter by project id or name"),
     parent: optionalText("parent", "Filter by parent issue reference"),
     text: optionalText("text", "Filter by text in the title or the description"),

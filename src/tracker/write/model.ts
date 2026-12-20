@@ -1,5 +1,3 @@
-import { String as Str } from "effect"
-
 import type { LabelNotFoundError } from "@/api/label"
 import type { ProjectNotFoundError } from "@/api/project/errors"
 import type { TeamNotFoundError, TeamResolutionError } from "@/api/team"
@@ -18,6 +16,7 @@ import type { LinearClientShape } from "@/linear/client"
 import type { LinearApiError } from "@/linear/errors"
 import type { LinearGatewayShape } from "@/linear/gateway"
 import type { MutationRunner } from "@/linear/mutation"
+import type { AssigneeInputError, AssigneeNotFoundError } from "@/tracker/error"
 import type { IssueSummary } from "@/tracker/model"
 import type { IssueRefNotFoundError } from "@/tracker/read/batch"
 
@@ -64,6 +63,8 @@ type ResolvedRelationTarget = {
 }
 
 type IssueWriteFailure =
+  | AssigneeInputError
+  | AssigneeNotFoundError
   | InvalidIssueRef
   | IssueRefNotFoundError
   | ConflictError
@@ -86,12 +87,9 @@ type IssueCreatePlan = {
   readonly priority: Priority | null
 }
 
-const isNoneValue = (value: string): boolean => Str.toLowerCase(value) === "none"
-
 export {
   type BulkWriteResult,
   type BulkWriteSuccess,
-  isNoneValue,
   type IssueCreatePlan,
   type IssueWriteDependencies,
   type IssueWriteFailure,

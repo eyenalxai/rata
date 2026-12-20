@@ -11,11 +11,9 @@ import type { ApplyPlanError, ApplyStep } from "@/tracker/plan"
 import type { makeIssueWriteResolvers } from "@/tracker/write/resolvers"
 
 import { TrackerError } from "@/domain/error"
-import { isUuid, userId } from "@/domain/id"
 import { parsePriority, priorityValue } from "@/domain/priority"
 import { UpdateIssueResponse } from "@/linear/decode/issue"
 import { mutationValue } from "@/linear/mutation"
-import { AssigneeInputError } from "@/tracker/error"
 import { updateIssueMutation } from "@/tracker/write/documents"
 
 type FieldName = "title" | "state" | "assignee" | "priority" | "project" | "parent"
@@ -79,6 +77,11 @@ const planState = (
     .pipe(Effect.map((stateId) => changed("state", state, { stateId })))
 }
 
+const clearAssignee = (snapshot: IssueWorkingSetFull): FieldPlan =>
+  snapshot.assignee === null
+    ? unchanged("assignee", null)
+    : changed("assignee", null, { assigneeId: null })
+
 const planAssignee = (
   dependencies: FieldDependencies,
   context: ResolvedContext,
@@ -89,33 +92,18 @@ const planAssignee = (
     return Effect.succeed<FieldPlan | null>(null)
   }
   if (assignee === null) {
-    return Effect.succeed(
-      snapshot.assignee === null
-        ? unchanged("assignee", null)
-        : changed("assignee", null, { assigneeId: null }),
-    )
+    return Effect.succeed(clearAssignee(snapshot))
   }
-  if (Str.toLowerCase(assignee) === "me") {
-    return dependencies.contexts
-      .viewer(context)
-      .pipe(
-        Effect.map((viewer) =>
-          snapshot.assignee?.id === viewer.id
-            ? unchanged("assignee", "me")
-            : changed("assignee", "me", { assigneeId: viewer.id }),
-        ),
-      )
-  }
-  if (!isUuid(assignee)) {
-    return Effect.fail(
-      new AssigneeInputError({ message: "The assignee accepts `me`, a user UUID, or null." }),
-    )
-  }
-  const id = userId(assignee)
-  return Effect.succeed(
-    snapshot.assignee?.id === id
-      ? unchanged("assignee", assignee)
-      : changed("assignee", assignee, { assigneeId: id }),
+  return dependencies.resolvers.resolveAssignee(context, assignee).pipe(
+    Effect.map((resolved) => {
+      if (resolved._tag === "None") {
+        return clearAssignee(snapshot)
+      }
+      const value = resolved._tag === "Me" ? "me" : String(resolved.id)
+      return snapshot.assignee?.id === resolved.id
+        ? unchanged("assignee", value)
+        : changed("assignee", value, { assigneeId: resolved.id })
+    }),
   )
 }
 

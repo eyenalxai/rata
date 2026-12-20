@@ -81,7 +81,7 @@ const appLayer = (adapters: AppAdapters) => {
   const publish = issuePublishLayer.pipe(Layer.provide(Layer.mergeAll(gateway, contextResolver)))
   const writer = issueWriterLayer.pipe(Layer.provide(Layer.mergeAll(gateway, contextResolver)))
   const defaults = issueDefaultsLayer.pipe(
-    Layer.provide(Layer.mergeAll(labels, repoConfig, repoTeam)),
+    Layer.provide(Layer.mergeAll(labels, repoConfig, repoTeam, contextResolver, gateway)),
   )
   const link = linkLayer.pipe(
     Layer.provide(
