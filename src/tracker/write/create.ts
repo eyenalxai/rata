@@ -1,4 +1,4 @@
-import { Effect } from "effect"
+import { Array as Arr, Effect } from "effect"
 
 import type { ResolvedContext } from "@/context/model"
 import type { ContextResolver } from "@/context/resolve"
@@ -70,7 +70,7 @@ const makeCreateWrites = ({ mutations, contexts, resolvers, visibility }: Create
       input.description = options.body
     }
     if (labels.length > 0) {
-      input.labelIds = labels.map((label) => label.id)
+      input.labelIds = Arr.map(labels, (label) => label.id)
     }
     if (options.state !== undefined) {
       const state = yield* resolveStateName(contexts, context, options.state)
@@ -100,7 +100,7 @@ const makeCreateWrites = ({ mutations, contexts, resolvers, visibility }: Create
       plan: {
         team: options.team ?? context.storedTeam ?? teamId,
         title: options.title,
-        labels: labels.map((label) => label.name),
+        labels: Arr.map(labels, (label) => label.name),
         assignee,
         priority,
       },

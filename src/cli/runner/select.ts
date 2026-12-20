@@ -1,4 +1,4 @@
-import { Effect, Option, Result } from "effect"
+import { Array as Arr, Effect, Option, Result } from "effect"
 
 import type { FieldPath } from "@/cli/field/shape"
 import type { OutputFormat, OutputSpec, OutputSpecs } from "@/cli/spec"
@@ -7,11 +7,12 @@ import { toTrackerError } from "@/cli/error-report"
 import { parseFieldPaths } from "@/cli/fields"
 import { TrackerError } from "@/domain/error"
 
-const isSpecList = (output: OutputSpecs): output is readonly OutputSpec[] => Array.isArray(output)
+const isSpecList = (output: OutputSpecs): output is readonly OutputSpec[] => Arr.isArray(output)
 
 const supportsSelect = (output: OutputSpecs): boolean => {
   const specs = isSpecList(output) ? output : [output]
-  return specs.some(
+  return Arr.some(
+    specs,
     (spec) => spec.kind === "collection" || (spec.kind === "resource" && spec.select !== undefined),
   )
 }

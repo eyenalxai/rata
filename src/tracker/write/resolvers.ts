@@ -1,4 +1,4 @@
-import { Effect } from "effect"
+import { Array as Arr, Effect, Option, String as Str } from "effect"
 
 import type { ResolvedContext } from "@/context/model"
 import type { IssueId, LabelId, ProjectId, UserId } from "@/domain/id"
@@ -76,7 +76,7 @@ const makeIssueWriteResolvers = ({
     context: ResolvedContext,
     value: string,
   ): Effect.fn.Return<UserId, IssueWriteFailure> {
-    if (value.toLowerCase() === "me") {
+    if (Str.toLowerCase(value) === "me") {
       return (yield* contexts.viewer(context)).id
     }
     return asUserId(value)
@@ -91,7 +91,9 @@ const makeIssueWriteResolvers = ({
     const all = yield* collectConnection((after) =>
       gateway.project.list({ after, limit: pageSize }),
     )
-    const match = all.find((project) => project.name.toLowerCase() === value.toLowerCase())
+    const match = Option.getOrUndefined(
+      Arr.findFirst(all, (project) => Str.toLowerCase(project.name) === Str.toLowerCase(value)),
+    )
     if (match === undefined) {
       return yield* new ProjectNotFoundError({
         ref: value,
@@ -114,7 +116,7 @@ const makeIssueWriteResolvers = ({
     names: readonly string[],
   ): Effect.fn.Return<readonly ResolvedLabel[], IssueWriteFailure> {
     const resolved = yield* resolveLabelNames(contexts, context, names)
-    return resolved.map((label) => ({ id: label.id, name: label.name }))
+    return Arr.map(resolved, (label) => ({ id: label.id, name: label.name }))
   })
 
   const resolveIssueLabels = Effect.fn("IssueWriter.resolveIssueLabels")(
@@ -125,7 +127,7 @@ const makeIssueWriteResolvers = ({
     ): Effect.fn.Return<readonly ResolvedLabel[], IssueWriteFailure> {
       const target = yield* issueTeamContext(context, issueId)
       const resolved = yield* resolveLabelNames(contexts, target, names)
-      return resolved.map((label) => ({ id: label.id, name: label.name }))
+      return Arr.map(resolved, (label) => ({ id: label.id, name: label.name }))
     },
   )
 

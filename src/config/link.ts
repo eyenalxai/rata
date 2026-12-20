@@ -1,6 +1,6 @@
 import type { FileSystem, Path, Terminal } from "effect"
 
-import { Context, Effect, Layer, Option, Redacted, Stdio } from "effect"
+import { Array as Arr, Context, Effect, Layer, Option, Redacted, Stdio } from "effect"
 
 import type { LabelOperations } from "@/api/label"
 import type { TeamNotFoundError } from "@/api/team"
@@ -114,12 +114,15 @@ class LinkService extends Context.Service<LinkService, LinkServiceShape>()(
           const available = yield* collectConnection((after) =>
             operations.listAvailable(team.id, { after, limit: pageSize }),
           )
-          const missing = names.filter((name) => findLabelByName(available, name) === undefined)
+          const missing = Arr.filter(
+            names,
+            (name) => findLabelByName(available, name) === undefined,
+          )
           if (missing.length === 0) {
             return yield* Effect.void
           }
           return yield* new LinkError({
-            message: `Team ${team.key} does not have these default labels: ${missing.join(", ")}. Run \`rata admin config unset --label\`, then link again.`,
+            message: `Team ${team.key} does not have these default labels: ${Arr.join(missing, ", ")}. Run \`rata admin config unset --label\`, then link again.`,
           })
         },
       )

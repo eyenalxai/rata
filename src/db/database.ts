@@ -4,6 +4,7 @@ import { SqliteClient } from "@effect/sql-sqlite-bun"
 import { makeWithDefaults } from "drizzle-orm/effect-sqlite-bun"
 import { migrate } from "drizzle-orm/effect-sqlite-bun/migrator"
 import {
+  Array as Arr,
   Config,
   Context,
   Effect,
@@ -81,7 +82,7 @@ const resolveMigrationsFolder = (fs: FileSystem.FileSystem, candidates: readonly
       }
     }
     return yield* new DatabaseError({
-      message: `Cannot find the Drizzle migrations folder. Looked in: ${candidates.join(", ")}.`,
+      message: `Cannot find the Drizzle migrations folder. Looked in: ${Arr.join(candidates, ", ")}.`,
     })
   })
 

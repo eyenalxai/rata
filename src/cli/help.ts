@@ -1,15 +1,18 @@
 import type { HelpDoc } from "effect/cli"
 
-import { Context } from "effect"
+import { Array as Arr, Context } from "effect"
 import { CliOutput, Command } from "effect/cli"
 
-const agentNotes = [
-  "AGENT NOTES",
-  "  Run `rata <command> --help` for the flags of this command.",
-  "  --dry-run prints the actions without writing.",
-  "  --body-file - reads the body from standard input.",
-  "  A list returns one page. Use --all to drain every page.",
-].join("\n")
+const agentNotes = Arr.join(
+  [
+    "AGENT NOTES",
+    "  Run `rata <command> --help` for the flags of this command.",
+    "  --dry-run prints the actions without writing.",
+    "  --body-file - reads the body from standard input.",
+    "  A list returns one page. Use --all to drain every page.",
+  ],
+  "\n",
+)
 
 const suppressedHelp = "\u0000rata.suppressedHelp\u0000"
 
@@ -41,18 +44,21 @@ const defaultFormatter = CliOutput.defaultFormatter()
 const filterGlobalFlags = (doc: HelpDoc.HelpDoc): HelpDoc.HelpDoc => {
   const modern = Context.get(doc.annotations, ModernOutput)
   const selectable = Context.get(doc.annotations, Selectable)
-  const globalFlags = doc.globalFlags?.filter((flag) => {
-    if (flag.name === "format") {
-      return modern
-    }
-    if (flag.name === "select") {
-      return modern && selectable
-    }
-    if (flag.name === "json" || flag.name === "fields") {
-      return !modern
-    }
-    return true
-  })
+  const globalFlags =
+    doc.globalFlags === undefined
+      ? undefined
+      : Arr.filter(doc.globalFlags, (flag) => {
+          if (flag.name === "format") {
+            return modern
+          }
+          if (flag.name === "select") {
+            return modern && selectable
+          }
+          if (flag.name === "json" || flag.name === "fields") {
+            return !modern
+          }
+          return true
+        })
   return { ...doc, ...(globalFlags === undefined ? {} : { globalFlags }) }
 }
 

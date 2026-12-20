@@ -1,4 +1,4 @@
-import { Config, Console, Effect, Option, Predicate, Result, Schema } from "effect"
+import { Config, Console, Effect, Option, Predicate, Record as Rec, Result, Schema } from "effect"
 import { Flag, GlobalFlag } from "effect/cli"
 
 import type { CliExit } from "@/cli/spec"
@@ -112,7 +112,7 @@ const writeTrackerError = (
   Effect.gen(function* writeErrorReport() {
     const lines = yield* Effect.sync(() => {
       if (json) {
-        const details = {
+        const details: Readonly<Record<string, unknown>> = {
           ...report.details,
           ...(options.debug === true ? { cause: encodeCause(options.cause ?? report) } : {}),
         }
@@ -126,7 +126,7 @@ const writeTrackerError = (
               ...(report.retryAfterSeconds === undefined
                 ? {}
                 : { retryAfterSeconds: report.retryAfterSeconds }),
-              ...(Object.keys(details).length === 0 ? {} : { details }),
+              ...(Rec.keys(details).length === 0 ? {} : { details }),
             },
           }),
         ]

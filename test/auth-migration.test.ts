@@ -10,7 +10,7 @@ import {
 import { describe, expect, test } from "bun:test"
 import { makeWithDefaults } from "drizzle-orm/effect-sqlite-bun"
 import { migrate } from "drizzle-orm/effect-sqlite-bun/migrator"
-import { Effect, Layer, Option, Redacted } from "effect"
+import { Array as Arr, Effect, Layer, Option, Redacted } from "effect"
 import { cp, mkdir, mkdtemp, readdir, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import path from "node:path"
@@ -26,11 +26,12 @@ const migrationsFolder = path.resolve(import.meta.dir, "../drizzle")
 const copyOldMigrations = async (root: string): Promise<string> => {
   const oldFolder = path.join(root, "old")
   await mkdir(oldFolder)
-  const oldMigrations = (await readdir(migrationsFolder)).filter(
+  const oldMigrations = Arr.filter(
+    await readdir(migrationsFolder),
     (entry) => entry < defaultProfileMigrations,
   )
   await Promise.all(
-    oldMigrations.map((entry) =>
+    Arr.map(oldMigrations, (entry) =>
       cp(path.join(migrationsFolder, entry), path.join(oldFolder, entry), { recursive: true }),
     ),
   )

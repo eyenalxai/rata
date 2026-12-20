@@ -1,3 +1,5 @@
+import { Array as Arr, Order } from "effect"
+
 import type { IssueId } from "@/domain/id"
 import type { PullRequest } from "@/domain/pr"
 import type { Priority } from "@/domain/priority"
@@ -28,7 +30,7 @@ const listIncludes = ["relations"] as const
 type ListInclude = (typeof listIncludes)[number]
 
 const isListInclude = (value: string): value is ListInclude =>
-  listIncludes.some((include) => include === value)
+  Arr.some(listIncludes, (include) => include === value)
 
 type IssueSummary = {
   readonly id: IssueId
@@ -142,7 +144,7 @@ const toSummary = (node: IssueSummaryNode): IssueSummary => {
 }
 
 const toBlockers = (relations: IssueRelations): readonly IssueBlocker[] =>
-  relations.blockedBy.map((blocker) => ({
+  Arr.map(relations.blockedBy, (blocker) => ({
     identifier: blocker.identifier,
     title: blocker.title,
     state: blocker.state,
@@ -150,7 +152,7 @@ const toBlockers = (relations: IssueRelations): readonly IssueBlocker[] =>
   }))
 
 const isBlocked = (blockers: readonly IssueBlocker[]): boolean =>
-  blockers.some((blocker) => !blocker.closed)
+  Arr.some(blockers, (blocker) => !blocker.closed)
 
 const byCreatedAt = (
   left: { readonly createdAt: string },
@@ -173,10 +175,11 @@ const byPriority = (
   return rank === 0 ? byCreatedAt(left, right) : rank
 }
 
-const sortComparators: Readonly<
-  Record<SortField, (left: IssueSummaryNode, right: IssueSummaryNode) => number>
-> = {
-  priority: byPriority,
+const sortOrders: Readonly<Record<SortField, Order.Order<IssueSummaryNode>>> = {
+  priority: Order.make((left, right) => {
+    const comparison = byPriority(left, right)
+    return comparison < 0 ? -1 : comparison > 0 ? 1 : 0
+  }),
 }
 
 const collectsAllPages = (options: IssueListOptions): boolean => options.all === true
@@ -185,7 +188,7 @@ const sortAndLimitNodes = (
   nodes: readonly IssueSummaryNode[],
   options: IssueListOptions,
 ): readonly IssueSummaryNode[] => {
-  const sorted = options.sort === undefined ? nodes : nodes.toSorted(sortComparators[options.sort])
+  const sorted = options.sort === undefined ? nodes : Arr.sort(nodes, sortOrders[options.sort])
   return options.all === true ? sorted : sorted.slice(0, options.limit)
 }
 

@@ -1,4 +1,4 @@
-import { Schema } from "effect"
+import { Array as Arr, Schema } from "effect"
 
 const sectionLevels = [1, 2, 3, 4, 5, 6] as const
 type SectionLevel = (typeof sectionLevels)[number]
@@ -37,7 +37,7 @@ const SectionEditAction = Schema.Struct({
 type SectionEditAction = typeof SectionEditAction.Type
 
 const isSectionLevel = (value: number): value is SectionLevel =>
-  sectionLevels.some((level) => level === value)
+  Arr.some(sectionLevels, (level) => level === value)
 
 export {
   isSectionLevel,

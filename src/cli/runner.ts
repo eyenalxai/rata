@@ -1,6 +1,14 @@
 import type { Command as CliCommand } from "effect/cli"
 
-import { Console, Effect, FileSystem, Option as OptionValue, Ref, Stdio } from "effect"
+import {
+  Array as Arr,
+  Console,
+  Effect,
+  FileSystem,
+  Option as OptionValue,
+  Ref,
+  Stdio,
+} from "effect"
 import { CliError, Command, Flag, GlobalFlag } from "effect/cli"
 
 import type {
@@ -62,7 +70,7 @@ const messageOf = (error: CliError.CliError): string =>
     : error.message
 
 const hintOf = (error: CliError.CliError): string => {
-  const path = error._tag === "ShowHelp" ? error.commandPath.join(" ") : "rata"
+  const path = error._tag === "ShowHelp" ? Arr.join(error.commandPath, " ") : "rata"
   return `Run \`${path} --help\` for usage.`
 }
 

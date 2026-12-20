@@ -1,4 +1,4 @@
-import { Effect } from "effect"
+import { Array as Arr, Effect } from "effect"
 
 import type { IssueId } from "@/domain/id"
 import type { Connection } from "@/linear/connection"
@@ -38,7 +38,7 @@ const makeWorkingSetDrains = (fetchers: WorkingSetFetchers) => {
     nodes: readonly Node[],
   ): Effect.Effect<readonly Node[], LinearApiError> =>
     Effect.gen(function* drainWorkingChildren() {
-      const children = nodes.flatMap((node) => node.children.nodes)
+      const children = Arr.flatMap(nodes, (node) => node.children.nodes)
       const inverseRelations = yield* drainNodeConnection<Child, IssueInverseRelation>({
         nodes: children,
         idOf: (child) => child.id,
@@ -179,7 +179,7 @@ const makeWorkingSetDrains = (fetchers: WorkingSetFetchers) => {
       })
       const withChildConnections = yield* drainChildConnections(withAttachments)
       const withChildLabels = yield* drainNodeConnection<IssueWorkingChildFullNode, IssueLabel>({
-        nodes: withChildConnections.flatMap((node) => node.children.nodes),
+        nodes: Arr.flatMap(withChildConnections, (node) => node.children.nodes),
         idOf: (child) => child.id,
         connectionOf: (child) => child.labels,
         update: (child, items) => ({

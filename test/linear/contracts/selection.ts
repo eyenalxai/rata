@@ -1,4 +1,4 @@
-import { Predicate } from "effect"
+import { Array as Arr, Predicate, Record as Rec, String as Str } from "effect"
 
 type Selection =
   | { readonly kind: "field" }
@@ -25,7 +25,7 @@ const isNameCharacter = (character: string): boolean => /[_0-9A-Za-z]/u.test(cha
 
 const skipIgnored = (document: string, start: number): number => {
   let index = start
-  while (index < document.length && ignoredCharacters.includes(document[index] ?? "")) {
+  while (index < document.length && Str.includes(document[index] ?? "")(ignoredCharacters)) {
     index += 1
   }
   return index
@@ -39,7 +39,7 @@ const readName = (
   while (index < document.length && isNameCharacter(document[index] ?? "")) {
     index += 1
   }
-  return { name: document.slice(start, index), next: index }
+  return { name: Str.slice(start, index)(document), next: index }
 }
 
 const skipString = (document: string, start: number): number => {
@@ -114,11 +114,11 @@ const skipArguments = (document: string, start: number): number => {
 }
 
 const unsupportedConstruct = (document: string): string | null => {
-  if (document.includes('"""')) {
+  if (Str.includes('"""')(document)) {
     return "The document contains a block string, which the contract guard does not support."
   }
   return scan(document, 0, ({ character, index }) => {
-    if (document.startsWith("...", index)) {
+    if (Str.startsWith("...", index)(document)) {
       return "The document contains a fragment spread or inline fragment, which the contract guard does not support."
     }
     if (character === "@") {
@@ -193,8 +193,10 @@ const selectionViolations = (
   if (value === null || value === undefined) {
     return []
   }
-  if (Array.isArray(value)) {
-    return value.flatMap((item, index) => selectionViolations(selection, item, `${path}[${index}]`))
+  if (Arr.isArray(value)) {
+    return Arr.flatMap(value, (item, index) =>
+      selectionViolations(selection, item, `${path}[${index}]`),
+    )
   }
   if (selection.kind === "field") {
     return []
@@ -202,7 +204,7 @@ const selectionViolations = (
   if (!Predicate.isObject(value)) {
     return [`${path} is not an object.`]
   }
-  return Object.entries(value).flatMap(([key, child]) => {
+  return Arr.flatMap(Rec.toEntries(value), ([key, child]) => {
     const nested = selection.fields.get(key)
     if (nested === undefined) {
       return [`${path}.${key} is not selected by the document.`]

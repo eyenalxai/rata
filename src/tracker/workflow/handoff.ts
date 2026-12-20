@@ -1,4 +1,4 @@
-import { Effect } from "effect"
+import { Effect, String as Str } from "effect"
 
 import type { ResolvedContext } from "@/context/model"
 import type { ApplyDocument } from "@/domain/apply"
@@ -14,7 +14,7 @@ const planHandoff = Effect.fn("IssueWorkflow.handoff")(function* planHandoffWork
   document: ApplyDocument,
   pr: string,
 ): Effect.fn.Return<ApplyPlan, ApplyPlanError> {
-  const url = pr.trim()
+  const url = Str.trim(pr)
   if (url.length === 0) {
     return yield* new TrackerError({
       code: "validation",

@@ -1,4 +1,4 @@
-import { Schema } from "effect"
+import { Array as Arr, Schema } from "effect"
 
 const relationTypes = ["blocks", "duplicate", "related", "similar"] as const
 type RelationType = (typeof relationTypes)[number]
@@ -44,29 +44,41 @@ const relationTargets = <A>(
   outgoing: readonly OutgoingRelation<A>[],
   incoming: readonly IncomingRelation<A>[],
 ): RelationTargets<A> => ({
-  blocks: outgoing
-    .filter((relation) => relation.type === "blocks")
-    .map((relation) => relation.relatedIssue),
-  blockedBy: incoming
-    .filter((relation) => relation.type === "blocks")
-    .map((relation) => relation.issue),
-  duplicates: outgoing
-    .filter((relation) => relation.type === "duplicate")
-    .map((relation) => relation.relatedIssue),
-  duplicatedBy: incoming
-    .filter((relation) => relation.type === "duplicate")
-    .map((relation) => relation.issue),
+  blocks: Arr.map(
+    Arr.filter(outgoing, (relation) => relation.type === "blocks"),
+    (relation) => relation.relatedIssue,
+  ),
+  blockedBy: Arr.map(
+    Arr.filter(incoming, (relation) => relation.type === "blocks"),
+    (relation) => relation.issue,
+  ),
+  duplicates: Arr.map(
+    Arr.filter(outgoing, (relation) => relation.type === "duplicate"),
+    (relation) => relation.relatedIssue,
+  ),
+  duplicatedBy: Arr.map(
+    Arr.filter(incoming, (relation) => relation.type === "duplicate"),
+    (relation) => relation.issue,
+  ),
   related: [
-    ...outgoing
-      .filter((relation) => relation.type === "related")
-      .map((relation) => relation.relatedIssue),
-    ...incoming.filter((relation) => relation.type === "related").map((relation) => relation.issue),
+    ...Arr.map(
+      Arr.filter(outgoing, (relation) => relation.type === "related"),
+      (relation) => relation.relatedIssue,
+    ),
+    ...Arr.map(
+      Arr.filter(incoming, (relation) => relation.type === "related"),
+      (relation) => relation.issue,
+    ),
   ],
   similar: [
-    ...outgoing
-      .filter((relation) => relation.type === "similar")
-      .map((relation) => relation.relatedIssue),
-    ...incoming.filter((relation) => relation.type === "similar").map((relation) => relation.issue),
+    ...Arr.map(
+      Arr.filter(outgoing, (relation) => relation.type === "similar"),
+      (relation) => relation.relatedIssue,
+    ),
+    ...Arr.map(
+      Arr.filter(incoming, (relation) => relation.type === "similar"),
+      (relation) => relation.issue,
+    ),
   ],
 })
 

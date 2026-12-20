@@ -1,4 +1,4 @@
-import { Effect } from "effect"
+import { Array as Arr, Effect, String as Str } from "effect"
 import { createHash } from "node:crypto"
 
 import type { ResolvedContext } from "@/context/model"
@@ -20,7 +20,7 @@ const planClose = Effect.fn("IssueWorkflow.close")(function* planCloseWork(
   options: CloseOptions,
 ): Effect.fn.Return<ApplyPlan, ApplyPlanError> {
   const snapshot = yield* readApplySnapshot(dependencies.reader, ref)
-  const comment = options.comment?.trim()
+  const comment = options.comment === undefined ? undefined : Str.trim(options.comment)
   if (comment !== undefined && comment.length === 0) {
     return yield* new TrackerError({
       code: "validation",
@@ -31,13 +31,14 @@ const planClose = Effect.fn("IssueWorkflow.close")(function* planCloseWork(
   const closed = isClosedState(snapshot.state.type)
   const openChildren = closed
     ? []
-    : snapshot.children.filter((child) => !isClosedState(child.state.type))
+    : Arr.filter(snapshot.children, (child) => !isClosedState(child.state.type))
   if (openChildren.length > 0 && options.force !== true) {
     return yield* new TrackerError({
       code: "conflict",
-      message: `${snapshot.identifier} has open children: ${openChildren
-        .map((child) => child.identifier)
-        .join(", ")}.`,
+      message: `${snapshot.identifier} has open children: ${Arr.join(
+        Arr.map(openChildren, (child) => child.identifier),
+        ", ",
+      )}.`,
       hint: "Close the children first, or pass --force.",
     })
   }

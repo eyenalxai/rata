@@ -1,6 +1,6 @@
 import { rootProgram, runCommand } from "@test/cli-harness"
 import { describe, expect, test } from "bun:test"
-import { Effect, Option } from "effect"
+import { Array as Arr, Effect, Option } from "effect"
 import { Command, Flag } from "effect/cli"
 
 import { arrayField, objectField, scalarField } from "@/cli/field/shape"
@@ -207,7 +207,7 @@ describe("the command runner", () => {
       errors,
     )
 
-    expect(errors.join("\n")).toContain("--select requires JSON output.")
+    expect(Arr.join(errors, "\n")).toContain("--select requires JSON output.")
     expect(exit.code).toBe(2)
   })
 

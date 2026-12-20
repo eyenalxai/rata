@@ -5,7 +5,7 @@ import { runTest } from "@test/app"
 import { makeFakeLinear } from "@test/fake-linear"
 import { inputOf } from "@test/fake-linear/model"
 import { describe, expect, test } from "bun:test"
-import { Effect } from "effect"
+import { Array as Arr, Effect, Option, String as Str } from "effect"
 
 import type { ProjectCreateOptions } from "@/linear/decode/project"
 
@@ -29,7 +29,8 @@ const run = <A, E>(
 const requestOf = (
   requests: readonly GraphQLRequest[],
   fragment: string,
-): GraphQLRequest | undefined => requests.find((request) => request.query.includes(fragment))
+): GraphQLRequest | undefined =>
+  Option.getOrUndefined(Arr.findFirst(requests, (request) => Str.includes(fragment)(request.query)))
 
 const configWithTeam = (key: string): TestAppOptions => ({
   repositories: [{ key: process.cwd(), team: key }],
@@ -64,8 +65,10 @@ describe("ProjectService.delete", () => {
       }),
     )
     expect(deleted).toEqual({ id: projectId("project-1"), name: "Tracker" })
-    const mutation = fake.requests.find((request) =>
-      request.query.includes("mutation ProjectDelete"),
+    const mutation = Option.getOrUndefined(
+      Arr.findFirst(fake.requests, (request) =>
+        Str.includes("mutation ProjectDelete")(request.query),
+      ),
     )
     expect(mutation?.variables).toEqual({ id: "project-1" })
   })

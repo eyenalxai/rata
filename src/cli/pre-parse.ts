@@ -1,4 +1,4 @@
-import { Effect, Result, Schema } from "effect"
+import { Array as Arr, Effect, Result, Schema, String as Str } from "effect"
 
 import type { CliExit } from "@/cli/spec"
 import type { ErrorCode } from "@/domain/error"
@@ -24,10 +24,10 @@ const escapedQuote = `${backslash}"`
 const quoteHintValue = (value: string): string =>
   shellSafe.test(value)
     ? value
-    : `"${value.replaceAll(backslash, escapedBackslash).replaceAll('"', escapedQuote)}"`
+    : `"${Str.replaceAll('"', escapedQuote)(Str.replaceAll(backslash, escapedBackslash)(value))}"`
 
 const isFlagValue = (token: string | undefined): token is string =>
-  token !== undefined && (token === "-" || !token.startsWith("-"))
+  token !== undefined && (token === "-" || !Str.startsWith("-")(token))
 
 const readFlagValues = (args: readonly string[], start: number, name: string): FlagValues => {
   const values: string[] = []
@@ -48,9 +48,9 @@ const readFlagValues = (args: readonly string[], start: number, name: string): F
       }
       continue
     }
-    if (token.startsWith(prefix)) {
+    if (Str.startsWith(prefix)(token)) {
       present = true
-      values.push(token.slice(prefix.length))
+      values.push(Str.slice(prefix.length)(token))
     }
   }
   return { present, values }
@@ -76,7 +76,7 @@ const skipFlag = (args: readonly string[], index: number): number => {
   if (token === "--") {
     return index + 1
   }
-  if (token.includes("=")) {
+  if (Str.includes("=")(token)) {
     return index + 1
   }
   if (valueFlags.has(token)) {
@@ -91,14 +91,14 @@ const skipFlag = (args: readonly string[], index: number): number => {
 
 const skipFlags = (args: readonly string[], start: number): number => {
   let index = start
-  while (args[index]?.startsWith("-") === true) {
+  while (Str.startsWith("-")(args[index] ?? "")) {
     index = skipFlag(args, index)
   }
   return index
 }
 
 const inlineAction = (arg: string): boolean => {
-  const [name, value] = arg.split("=", 2)
+  const [name, value] = Str.split("=")(arg)
   if (name === undefined || value === undefined) {
     return false
   }
@@ -109,11 +109,11 @@ const inlineAction = (arg: string): boolean => {
 }
 
 const bundledAction = (arg: string): boolean =>
-  arg.startsWith("-") &&
-  !arg.startsWith("--") &&
+  Str.startsWith("-")(arg) &&
+  !Str.startsWith("--")(arg) &&
   arg.length > 2 &&
-  !arg.includes("=") &&
-  (arg.slice(1).includes("h") || arg.slice(1).includes("v"))
+  !Str.includes("=")(arg) &&
+  (Str.includes("h")(Str.slice(1)(arg)) || Str.includes("v")(Str.slice(1)(arg)))
 
 const hasActionFlag = (args: readonly string[]): boolean => {
   for (const arg of args) {
@@ -134,7 +134,7 @@ const findIssue = (args: readonly string[]): number | undefined => {
     if (token === undefined || token === "--") {
       return undefined
     }
-    if (token.startsWith("-")) {
+    if (Str.startsWith("-")(token)) {
       index = skipFlag(args, index)
       continue
     }
@@ -150,7 +150,7 @@ const issueRef = (args: readonly string[], start: number): string | undefined =>
     if (token === undefined || token === "--") {
       break
     }
-    if (token.startsWith("-")) {
+    if (Str.startsWith("-")(token)) {
       index = skipFlag(args, index)
       continue
     }
@@ -165,7 +165,7 @@ const issueRef = (args: readonly string[], start: number): string | undefined =>
 const relationHint = (args: readonly string[], groupIndex: number): string => {
   const blockedBy = readFlagValues(args, groupIndex + 1, "blocked-by")
   const targets = blockedBy.values.length === 0 ? ["<blocker>"] : blockedBy.values
-  return targets.map((target) => `--blocked-by ${quoteHintValue(target)}`).join(" ")
+  return `--blocked-by ${Arr.join(Arr.map(targets, quoteHintValue), " --blocked-by ")}`
 }
 
 const detectCreateForm = (args: readonly string[], groupIndex: number): InvalidForm | undefined => {
@@ -287,8 +287,8 @@ const jsonEnabled = (args: readonly string[]): boolean => {
       const next = args[index + 1]
       return next === undefined || !isFalseLiteral(next)
     }
-    if (token.startsWith("--json=")) {
-      return isTrueLiteral(token.slice("--json=".length))
+    if (Str.startsWith("--json=")(token)) {
+      return isTrueLiteral(Str.slice("--json=".length)(token))
     }
   }
   return false

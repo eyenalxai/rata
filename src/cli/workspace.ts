@@ -1,4 +1,4 @@
-import { Effect, Result } from "effect"
+import { Array as Arr, Effect, Result } from "effect"
 import { Argument } from "effect/cli"
 import { EOL } from "node:os"
 
@@ -55,7 +55,7 @@ const workspaceListSpec = defineCommand("list", {
     Effect.gen(function* listWorkspaces() {
       const workspaces = yield* collectWorkspaces()
       const value = {
-        workspaces: workspaces.map((workspace) => ({
+        workspaces: Arr.map(workspaces, (workspace) => ({
           name: workspace.name,
           default: workspace.default,
           viewer: Result.isSuccess(workspace.result) ? workspace.result.success : null,
@@ -66,13 +66,14 @@ const workspaceListSpec = defineCommand("list", {
         workspaces.length === 0
           ? ["No stored workspaces."]
           : [
-              workspaces
-                .map((workspace) =>
+              Arr.join(
+                Arr.map(workspaces, (workspace) =>
                   Result.isSuccess(workspace.result)
                     ? `${workspace.default ? "*" : " "} ${workspace.name}\t${workspace.result.success.name} <${workspace.result.success.email}>\t${workspace.result.success.organization.name}`
                     : `${workspace.default ? "*" : " "} ${workspace.name}\t! ${workspace.result.failure.message}`,
-                )
-                .join(EOL),
+                ),
+                EOL,
+              ),
             ]
       return { kind: "resource", value, text }
     }),

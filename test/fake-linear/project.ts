@@ -1,6 +1,7 @@
 import type { FakeProject, GraphQLRequest } from "@test/fake-linear/model"
 
 import { inputOf, jsonResponse, paginate, stringField } from "@test/fake-linear/model"
+import { Array as Arr, Option, String as Str } from "effect"
 
 const withTrashed = (project: FakeProject) => ({
   ...project,
@@ -11,7 +12,7 @@ const handleProjectMutation = (
   graphql: GraphQLRequest,
   projects: FakeProject[],
 ): Response | undefined => {
-  if (graphql.query.includes("mutation ProjectCreate")) {
+  if (Str.includes("mutation ProjectCreate")(graphql.query)) {
     const input = inputOf(graphql.variables)
     const created: FakeProject = {
       id: `project-${projects.length + 1}`,
@@ -24,9 +25,12 @@ const handleProjectMutation = (
       data: { projectCreate: { success: true, project: withTrashed(created) } },
     })
   }
-  if (graphql.query.includes("mutation ProjectDelete")) {
+  if (Str.includes("mutation ProjectDelete")(graphql.query)) {
     const id = stringField(graphql.variables, "id")
-    const index = projects.findIndex((item) => item.id === id)
+    const index = Option.getOrElse(
+      Arr.findFirstIndex(projects, (item) => item.id === id),
+      () => -1,
+    )
     const current = projects[index]
     if (current === undefined) {
       return jsonResponse({ data: { projectDelete: { success: false, entity: null } } })
@@ -37,9 +41,12 @@ const handleProjectMutation = (
       data: { projectDelete: { success: true, entity: withTrashed(deleted) } },
     })
   }
-  if (graphql.query.includes("mutation ProjectUnarchive")) {
+  if (Str.includes("mutation ProjectUnarchive")(graphql.query)) {
     const id = stringField(graphql.variables, "id")
-    const index = projects.findIndex((item) => item.id === id)
+    const index = Option.getOrElse(
+      Arr.findFirstIndex(projects, (item) => item.id === id),
+      () => -1,
+    )
     const current = projects[index]
     if (current === undefined) {
       return jsonResponse({ data: { projectUnarchive: { success: false, entity: null } } })
@@ -57,19 +64,24 @@ const handleProjectQuery = (
   graphql: GraphQLRequest,
   projects: readonly FakeProject[],
 ): Response | undefined => {
-  if (graphql.query.includes("query Projects")) {
+  if (Str.includes("query Projects")(graphql.query)) {
     const includeArchived = graphql.variables.includeArchived === true
-    const visible = projects
-      .filter((project) => includeArchived || project.trashed !== true)
-      .map(withTrashed)
+    const visible = Arr.map(
+      Arr.filter(projects, (project) => includeArchived || project.trashed !== true),
+      withTrashed,
+    )
     return jsonResponse({ data: { projects: paginate(visible, graphql.variables) } })
   }
-  if (graphql.query.includes("query ProjectById")) {
+  if (Str.includes("query ProjectById")(graphql.query)) {
     const id = graphql.variables.id
     const includeArchived = graphql.variables.includeArchived === true
-    const nodes = projects
-      .filter((project) => project.id === id && (includeArchived || project.trashed !== true))
-      .map(withTrashed)
+    const nodes = Arr.map(
+      Arr.filter(
+        projects,
+        (project) => project.id === id && (includeArchived || project.trashed !== true),
+      ),
+      withTrashed,
+    )
     return jsonResponse({ data: { projects: { nodes } } })
   }
   return undefined

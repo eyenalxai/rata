@@ -1,4 +1,4 @@
-import { Predicate, Schema } from "effect"
+import { Array as Arr, Predicate, Record as Rec, Schema } from "effect"
 
 import type { CodedError, ErrorCode } from "@/domain/error"
 import type { ApplyPlanError } from "@/tracker/plan"
@@ -24,19 +24,22 @@ const stringField = (error: unknown, key: string): string | null => {
 
 const stringArrayField = (error: unknown, key: string): readonly string[] | null => {
   const value = fieldOf(error, key)
-  return Array.isArray(value) && value.every((item) => Predicate.isString(item)) ? value : null
+  return Arr.isArray(value) && Arr.every(value, Predicate.isString) ? value : null
 }
 
 const numberArrayField = (error: unknown, key: string): readonly number[] | null => {
   const value = fieldOf(error, key)
-  return Array.isArray(value) && value.every((item) => Predicate.isNumber(item)) ? value : null
+  return Arr.isArray(value) && Arr.every(value, Predicate.isNumber) ? value : null
 }
 
 const availableHeadingsHint = (error: unknown): string => {
   const headings = stringArrayField(error, "available") ?? []
   return headings.length === 0
     ? "The issue body has no headings."
-    : `Available headings: ${headings.map((heading) => `"${heading}"`).join(", ")}.`
+    : `Available headings: ${Arr.join(
+        Arr.map(headings, (heading) => `"${heading}"`),
+        ", ",
+      )}.`
 }
 
 const filterSubjects = {
@@ -48,7 +51,7 @@ const filterSubjects = {
 type FilterName = keyof typeof filterSubjects
 
 const isFilterName = (value: unknown): value is FilterName =>
-  Predicate.isString(value) && Object.hasOwn(filterSubjects, value)
+  Predicate.isString(value) && Arr.some(Rec.keys(filterSubjects), (key) => key === value)
 
 const filterNameHint = (error: unknown): string => {
   const valid = stringArrayField(error, "valid") ?? []
@@ -58,7 +61,7 @@ const filterNameHint = (error: unknown): string => {
   const command = subject?.command ?? "rata admin team show --format json"
   return valid.length === 0
     ? `Run \`${command}\` to see the ${label}.`
-    : `Valid ${label}: ${valid.join(", ")}.`
+    : `Valid ${label}: ${Arr.join(valid, ", ")}.`
 }
 
 const conflictHint = (error: unknown): string | null => {
@@ -126,7 +129,7 @@ const hintBuilders: Readonly<Record<string, HintBuilder>> = {
 }
 
 const hintOf = (error: CodedError): string | null => {
-  const build = Object.hasOwn(hintBuilders, error._tag) ? hintBuilders[error._tag] : undefined
+  const build = Rec.has(hintBuilders, error._tag) ? hintBuilders[error._tag] : undefined
   return build === undefined ? null : build(error)
 }
 

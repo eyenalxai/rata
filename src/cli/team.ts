@@ -1,4 +1,4 @@
-import { Effect, Option } from "effect"
+import { Array as Arr, Effect, Option } from "effect"
 import { Argument, Flag } from "effect/cli"
 import { EOL } from "node:os"
 
@@ -87,7 +87,12 @@ const teamListSpec = defineCommand("list", {
       const text =
         page.nodes.length === 0
           ? ["No teams."]
-          : [page.nodes.map((team) => `${team.key}\t${team.name}\t${team.id}`).join(EOL) + hint]
+          : [
+              Arr.join(
+                Arr.map(page.nodes, (team) => `${team.key}\t${team.name}\t${team.id}`),
+                EOL,
+              ) + hint,
+            ]
       return {
         kind: "collection",
         key: "teams",
@@ -173,29 +178,32 @@ const teamDeleteSpec = defineCommand("delete", {
 })
 
 const block = (title: string, rows: readonly string[]): string =>
-  [title, ...rows.map((row) => `  ${row}`)].join(EOL)
+  Arr.join([title, ...Arr.map(rows, (row) => `  ${row}`)], EOL)
 
 const showTeamText = (team: TeamDetail): string =>
-  [
-    `${team.key}  ${team.name} (${team.id})`,
-    `timezone: ${team.timezone}`,
-    block(
-      "states:",
-      team.states.map((state) => `${state.name}\t${state.type}\t${state.position}`),
-    ),
-    block(
-      "labels:",
-      team.labels.map((label) => `${label.name}\t${label.color}\t${label.scope}`),
-    ),
-    block(
-      "members:",
-      team.members.map((member) => `${member.name}\t${member.displayName}\t${member.email}`),
-    ),
-    block(
-      "priorities:",
-      team.priorities.map((priority) => `${priority.priority}\t${priority.label}`),
-    ),
-  ].join(`${EOL}${EOL}`)
+  Arr.join(
+    [
+      `${team.key}  ${team.name} (${team.id})`,
+      `timezone: ${team.timezone}`,
+      block(
+        "states:",
+        Arr.map(team.states, (state) => `${state.name}\t${state.type}\t${state.position}`),
+      ),
+      block(
+        "labels:",
+        Arr.map(team.labels, (label) => `${label.name}\t${label.color}\t${label.scope}`),
+      ),
+      block(
+        "members:",
+        Arr.map(team.members, (member) => `${member.name}\t${member.displayName}\t${member.email}`),
+      ),
+      block(
+        "priorities:",
+        Arr.map(team.priorities, (priority) => `${priority.priority}\t${priority.label}`),
+      ),
+    ],
+    `${EOL}${EOL}`,
+  )
 
 const teamShowSpec = defineCommand("show", {
   summary: "Show the states, labels, members and priorities of a team",

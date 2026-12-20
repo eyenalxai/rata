@@ -1,4 +1,4 @@
-import { Effect } from "effect"
+import { Array as Arr, Effect, String as Str } from "effect"
 
 import type { ResolvedContext } from "@/context/model"
 import type { IssueId, TeamId } from "@/domain/id"
@@ -56,7 +56,7 @@ const resolvedNodeLabels = Effect.fnUntraced(function* resolveNodeLabels(
   const resolved: ResolvedLabel[] = []
   const seen = new Set<string>()
   for (const name of effectiveLabels(node, document, context)) {
-    const label = labels.get(name.toLowerCase())
+    const label = labels.get(Str.toLowerCase(name))
     if (label === undefined) {
       return yield* Effect.die(`The label ${name} was not resolved before the publish plan.`)
     }
@@ -69,16 +69,18 @@ const resolvedNodeLabels = Effect.fnUntraced(function* resolveNodeLabels(
 })
 
 const sameNames = (left: readonly string[], right: readonly string[]): boolean => {
-  const leftNames = new Set(left.map((name) => name.toLowerCase()))
-  const rightNames = new Set(right.map((name) => name.toLowerCase()))
-  return leftNames.size === rightNames.size && [...leftNames].every((name) => rightNames.has(name))
+  const leftNames = new Set(Arr.map(left, (name) => Str.toLowerCase(name)))
+  const rightNames = new Set(Arr.map(right, (name) => Str.toLowerCase(name)))
+  return (
+    leftNames.size === rightNames.size && Arr.every([...leftNames], (name) => rightNames.has(name))
+  )
 }
 
 const expectedAssigneeId = (value: string, context: ResolvedContext): string | null | undefined => {
   if (isNoneValue(value)) {
     return null
   }
-  return value.toLowerCase() === "me" ? context.viewer?.id : value
+  return Str.toLowerCase(value) === "me" ? context.viewer?.id : value
 }
 
 const changedFields = (
@@ -88,7 +90,7 @@ const changedFields = (
   existing: IssueSummary,
 ): readonly string[] => {
   const fields: string[] = []
-  if (existing.title.trim() !== draft.node.title.trim()) {
+  if (Str.trim(existing.title) !== Str.trim(draft.node.title)) {
     fields.push("title")
   }
   if ((existing.parent?.id ?? null) !== draft.parentId) {
@@ -97,7 +99,7 @@ const changedFields = (
   if (
     !sameNames(
       effectiveLabels(draft.node, document, context),
-      existing.labels.map((label) => label.name),
+      Arr.map(existing.labels, (label) => label.name),
     )
   ) {
     fields.push("labels")
@@ -107,7 +109,7 @@ const changedFields = (
     fields.push("priority")
   }
   const state = effectiveState(draft.node, document)
-  if (state !== undefined && existing.state.name.toLowerCase() !== state.toLowerCase()) {
+  if (state !== undefined && Str.toLowerCase(existing.state.name) !== Str.toLowerCase(state)) {
     fields.push("state")
   }
   const assignee = effectiveAssignee(draft.node, document, context)
@@ -141,11 +143,11 @@ const createInput = Effect.fnUntraced(function* createPublishInput(
     input.parentId = draft.parentId
   }
   if (labels.length > 0) {
-    input.labelIds = labels.map((label) => String(label.id))
+    input.labelIds = Arr.map(labels, (label) => String(label.id))
   }
   const state = effectiveState(draft.node, document)
   if (state !== undefined) {
-    const stateId = states.get(state.toLowerCase())
+    const stateId = states.get(Str.toLowerCase(state))
     if (stateId === undefined) {
       return yield* Effect.die(`The state ${state} was not resolved before the publish plan.`)
     }
@@ -173,12 +175,14 @@ const makeEdges = Effect.fnUntraced(function* makePublishEdges(
   references: ReadonlyMap<string, IssueId>,
   existing: ReadonlyMap<string, IssueSummary>,
 ): Effect.fn.Return<readonly PublishEdgePlan[]> {
-  const byKey = new Map(drafts.map((draft) => [draft.node.key, draft] as const))
+  const byKey = new Map(Arr.map(drafts, (draft) => [draft.node.key, draft] as const))
   const edges: PublishEdgePlan[] = []
   const seen = new Set<string>()
   for (const draft of drafts) {
     const blocked = existing.get(draft.id)
-    const present = new Set((blocked?.relations?.blockedBy ?? []).map((issue) => String(issue.id)))
+    const present = new Set(
+      Arr.map(blocked?.relations?.blockedBy ?? [], (issue) => String(issue.id)),
+    )
     for (const blocker of draft.node.blockedBy ?? []) {
       const fromId = byKey.get(blocker)?.id ?? references.get(blocker)
       if (fromId === undefined) {

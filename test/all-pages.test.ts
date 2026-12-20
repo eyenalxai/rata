@@ -3,7 +3,7 @@ import type { MemoryIssue, MemorySeed } from "@test/fake-linear/gateway/model"
 import { lastJson, runRootMemory } from "@test/cli-harness"
 import { defaultViewer } from "@test/fake-linear/model"
 import { describe, expect, test } from "bun:test"
-import { Option, Schema } from "effect"
+import { Array as Arr, Option, Schema, String as Str } from "effect"
 
 import { issueId, labelId, projectId, teamId, userId } from "@/domain/id"
 import { Viewer } from "@/linear/decode/viewer"
@@ -107,7 +107,7 @@ describe("team list --all", () => {
     const lines: string[] = []
     await runRootMemory(seed([]), ["admin", "team", "list", "--all", "--limit", "1"], lines)
 
-    expect(lines.flatMap((line) => line.split("\n"))).toEqual([
+    expect(Arr.flatMap(lines, (line) => Str.split("\n")(line))).toEqual([
       "RAT\tRata\t00000000-0000-0000-0000-000000000001",
       "OPS\tOperations\tteam-2",
     ])
@@ -159,7 +159,7 @@ describe("label list --all", () => {
     )
 
     expect(lastJson(lines)).toEqual({
-      labels: labels.map(({ id, name, color }) => ({ id, name, color })),
+      labels: Arr.map(labels, ({ id, name, color }) => ({ id, name, color })),
       pageInfo: syntheticPageInfo,
     })
   })
@@ -178,7 +178,7 @@ describe("issue list --all", () => {
     )
 
     const document = pageDocumentOf(lines)
-    expect(document.issues.map((entry) => entry.identifier)).toEqual(["RAT-1", "RAT-2"])
+    expect(Arr.map(document.issues, (entry) => entry.identifier)).toEqual(["RAT-1", "RAT-2"])
     expect(document.pageInfo).toEqual(syntheticPageInfo)
   })
 
@@ -193,7 +193,7 @@ describe("issue list --all", () => {
       lines,
     )
 
-    expect(pageDocumentOf(lines).issues.map((entry) => entry.identifier)).toEqual(["RAT-2"])
+    expect(Arr.map(pageDocumentOf(lines).issues, (entry) => entry.identifier)).toEqual(["RAT-2"])
   })
 
   test("suppresses the human next-page hint", async () => {
@@ -207,8 +207,8 @@ describe("issue list --all", () => {
       lines,
     )
 
-    expect(lines.flatMap((line) => line.split("\n"))).toHaveLength(2)
-    expect(lines.join("\n")).not.toContain("More issues available")
+    expect(Arr.flatMap(lines, (line) => Str.split("\n")(line))).toHaveLength(2)
+    expect(Arr.join(lines, "\n")).not.toContain("More issues available")
   })
 
   test("composes with --sort without limiting the total", async () => {
@@ -222,7 +222,7 @@ describe("issue list --all", () => {
       lines,
     )
 
-    expect(pageDocumentOf(lines).issues.map((entry) => entry.identifier)).toEqual([
+    expect(Arr.map(pageDocumentOf(lines).issues, (entry) => entry.identifier)).toEqual([
       "RAT-2",
       "RAT-1",
     ])
@@ -242,7 +242,7 @@ describe("search --all", () => {
     )
 
     const document = pageDocumentOf(lines)
-    expect(document.issues.map((entry) => entry.identifier)).toEqual(["RAT-1", "RAT-2"])
+    expect(Arr.map(document.issues, (entry) => entry.identifier)).toEqual(["RAT-1", "RAT-2"])
     expect(document.pageInfo).toEqual(syntheticPageInfo)
   })
 })

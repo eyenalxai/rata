@@ -9,7 +9,7 @@ import {
   storedProfiles,
 } from "@test/fixtures/auth"
 import { describe, expect, test } from "bun:test"
-import { Cause, Effect, Option, Redacted } from "effect"
+import { Array as Arr, Cause, Effect, Option, Redacted } from "effect"
 
 import { Auth } from "@/config/auth"
 import { Database } from "@/db/database"
@@ -143,7 +143,7 @@ describe("Auth.login", () => {
     )
 
     expect(rows).toHaveLength(2)
-    expect(rows.filter((row) => row.isDefault === 1)).toHaveLength(1)
+    expect(Arr.filter(rows, (row) => row.isDefault === 1)).toHaveLength(1)
   })
 
   test("imports the legacy single-key file before adding a profile", async () => {

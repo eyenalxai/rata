@@ -4,7 +4,7 @@ import { makeIssue, seed, viewer } from "@test/apply/fixtures"
 import { lastJsonRecord, runIssueMemory } from "@test/cli-harness"
 import { makeMemoryGateway } from "@test/fake-linear/gateway/memory"
 import { describe, expect, test } from "bun:test"
-import { Effect, Stream } from "effect"
+import { Array as Arr, Effect, Stream, String as Str } from "effect"
 
 import type { LinearGatewayShape } from "@/linear/gateway"
 
@@ -235,7 +235,7 @@ describe("issue write output", () => {
     const { exit, lines } = await runApply(seedValue, gateway, { title: "The map, updated" }, [])
 
     expect(exit.code).toBe(0)
-    expect(lines.some((line) => line.startsWith("RAT-1:"))).toBe(false)
-    expect(lines.filter((line) => line.startsWith("warning: "))).toHaveLength(1)
+    expect(Arr.some(lines, (line) => Str.startsWith("RAT-1:")(line))).toBe(false)
+    expect(Arr.filter(lines, (line) => Str.startsWith("warning: ")(line))).toHaveLength(1)
   })
 })

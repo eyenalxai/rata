@@ -1,3 +1,5 @@
+import { String as Str } from "effect"
+
 import type { LabelNotFoundError } from "@/api/label"
 import type { ProjectNotFoundError } from "@/api/project/errors"
 import type { TeamNotFoundError, TeamResolutionError } from "@/api/team"
@@ -84,7 +86,7 @@ type IssueCreatePlan = {
   readonly priority: Priority | null
 }
 
-const isNoneValue = (value: string): boolean => value.toLowerCase() === "none"
+const isNoneValue = (value: string): boolean => Str.toLowerCase(value) === "none"
 
 export {
   type BulkWriteResult,

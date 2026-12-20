@@ -5,7 +5,7 @@ import { lastJson } from "@test/cli-harness"
 import { makeFakeLinear } from "@test/fake-linear"
 import { runProject, tracker } from "@test/fixtures/project"
 import { describe, expect, test } from "bun:test"
-import { Effect } from "effect"
+import { Array as Arr, Effect, Option, String as Str } from "effect"
 
 import { ProjectService } from "@/api/project"
 import { projectId } from "@/domain/id"
@@ -22,7 +22,9 @@ const resolveTrashedProject = (ref: string) =>
   })
 
 const unarchiveMutation = (requests: readonly GraphQLRequest[]): GraphQLRequest | undefined =>
-  requests.find((request) => request.query.includes("mutation ProjectUnarchive"))
+  Option.getOrUndefined(
+    Arr.findFirst(requests, (request) => Str.includes("mutation ProjectUnarchive")(request.query)),
+  )
 
 describe("ProjectService.resolveTrashed", () => {
   test("reads a trashed project by UUID without listing", async () => {
@@ -30,9 +32,13 @@ describe("ProjectService.resolveTrashed", () => {
     const fake = makeFakeLinear({ teams: [], labels: [], projects: [{ ...trashed, id }] })
     const found = await run(fake.handler, resolveTrashedProject(id))
     expect(found).toEqual({ ...tracker, id: projectId(id), trashed: true })
-    const byId = fake.requests.find((request) => request.query.includes("query ProjectById"))
+    const byId = Option.getOrUndefined(
+      Arr.findFirst(fake.requests, (request) => Str.includes("query ProjectById")(request.query)),
+    )
     expect(byId?.variables).toEqual({ id, includeArchived: true })
-    expect(fake.requests.some((request) => request.query.includes("query Projects"))).toBe(false)
+    expect(
+      Arr.some(fake.requests, (request) => Str.includes("query Projects")(request.query)),
+    ).toBe(false)
   })
 
   test("fails when no project matches the name", async () => {
@@ -87,8 +93,10 @@ describe("ProjectService.resolveTrashed", () => {
     })
     const found = await run(fake.handler, resolveTrashedProject("tracker"))
     expect(String(found.id)).toBe("project-51")
-    const pages = fake.requests.filter((request) => request.query.includes("query Projects"))
-    expect(pages.map((request) => request.variables)).toEqual([
+    const pages = Arr.filter(fake.requests, (request) =>
+      Str.includes("query Projects")(request.query),
+    )
+    expect(Arr.map(pages, (request) => request.variables)).toEqual([
       { first: 50, after: null, includeArchived: true },
       { first: 50, after: "project-50", includeArchived: true },
     ])

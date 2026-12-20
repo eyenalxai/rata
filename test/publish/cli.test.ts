@@ -5,7 +5,7 @@ import { bugLabel, makeIssue, seed, viewer } from "@test/apply/fixtures"
 import { lastJson, lastJsonRecord, runIssueMemory } from "@test/cli-harness"
 import { makeMemoryGateway } from "@test/fake-linear/gateway/memory"
 import { describe, expect, test } from "bun:test"
-import { Option, Schema, Stream } from "effect"
+import { Array as Arr, Option, Order, Schema, Stream } from "effect"
 
 import type { LinearGatewayShape } from "@/linear/gateway"
 
@@ -19,7 +19,7 @@ const resultOf = (lines: readonly string[]): Record<string, unknown> =>
 
 const itemsOf = (lines: readonly string[], key: string): readonly Record<string, unknown>[] => {
   const value = recordOf(lastJson(lines))[key]
-  return Array.isArray(value) ? value.map(recordOf) : []
+  return Arr.isArray(value) ? Arr.map(value, recordOf) : []
 }
 
 const BatchesDocument = Schema.Struct({ batches: Schema.Array(Schema.Array(Schema.String)) })
@@ -67,9 +67,13 @@ const issueIdentifiers = async (seedValue: MemorySeed, gateway: LinearGatewaySha
   await runIssueMemory(seedValue, ["list", "--all", "--format", "json"], lines, undefined, {
     gateway,
   })
-  return Option.getOrThrow(Schema.decodeUnknownOption(IssueRows)(lastJsonRecord(lines).issues))
-    .map((issue) => issue.identifier)
-    .toSorted()
+  const issues = Option.getOrThrow(
+    Schema.decodeUnknownOption(IssueRows)(lastJsonRecord(lines).issues),
+  )
+  return Arr.sort(
+    Arr.map(issues, (issue) => issue.identifier),
+    Order.String,
+  )
 }
 
 const storedChild = (): MemoryIssue => {
@@ -152,18 +156,24 @@ describe("issue publish", () => {
     const nodes = itemsOf(lines, "nodes")
     expect(nodes).toHaveLength(3)
     expect(
-      nodes
-        .map((node) => `${String(node.key)}:${String(node.kind)}:${String(node.action)}`)
-        .toSorted(),
-    ).toEqual(["spec:spec:created", "client:ticket:created", "cache:ticket:created"].toSorted())
-    expect(nodes.every((node) => typeof node.identifier === "string")).toBe(true)
+      Arr.sort(
+        Arr.map(nodes, (node) => `${String(node.key)}:${String(node.kind)}:${String(node.action)}`),
+        Order.String,
+      ),
+    ).toEqual(
+      Arr.sort(
+        ["spec:spec:created", "client:ticket:created", "cache:ticket:created"],
+        Order.String,
+      ),
+    )
+    expect(Arr.every(nodes, (node) => typeof node.identifier === "string")).toBe(true)
     expect(itemsOf(lines, "edges")).toEqual([
       expect.objectContaining({ from: "client", to: "cache", action: "created" }),
     ])
 
-    const spec = nodes.find((node) => node.key === "spec")
-    const client = nodes.find((node) => node.key === "client")
-    const cache = nodes.find((node) => node.key === "cache")
+    const spec = Option.getOrUndefined(Arr.findFirst(nodes, (node) => node.key === "spec"))
+    const client = Option.getOrUndefined(Arr.findFirst(nodes, (node) => node.key === "client"))
+    const cache = Option.getOrUndefined(Arr.findFirst(nodes, (node) => node.key === "cache"))
     expect(spec?.identifier).toBeDefined()
     expect(client?.identifier).toBeDefined()
     expect(cache?.identifier).toBeDefined()
@@ -197,9 +207,17 @@ describe("issue publish", () => {
     ])
 
     const parentDoc = await readDoc(seedValue, gateway, "RAT-1")
-    const children = Array.isArray(parentDoc.children) ? parentDoc.children.map(recordOf) : []
-    expect(children.map((child) => String(child.identifier)).toSorted()).toEqual(
-      [spec?.identifier, client?.identifier, cache?.identifier].map(String).toSorted(),
+    const children = Arr.isArray(parentDoc.children) ? Arr.map(parentDoc.children, recordOf) : []
+    expect(
+      Arr.sort(
+        Arr.map(children, (child) => String(child.identifier)),
+        Order.String,
+      ),
+    ).toEqual(
+      Arr.sort(
+        Arr.map([spec?.identifier, client?.identifier, cache?.identifier], String),
+        Order.String,
+      ),
     )
   })
 
@@ -251,9 +269,9 @@ describe("issue publish", () => {
     })
 
     const nodes = itemsOf(lines, "nodes")
-    const epic = nodes.find((node) => node.key === "epic")
-    const ticket = nodes.find((node) => node.key === "ticket")
-    const follow = nodes.find((node) => node.key === "follow")
+    const epic = Option.getOrUndefined(Arr.findFirst(nodes, (node) => node.key === "epic"))
+    const ticket = Option.getOrUndefined(Arr.findFirst(nodes, (node) => node.key === "ticket"))
+    const follow = Option.getOrUndefined(Arr.findFirst(nodes, (node) => node.key === "follow"))
     expect(resultOf(lines)).toMatchObject({ status: "updated" })
     expect(epic?.parent).toBeNull()
     expect(ticket?.parent).toBe("epic")
@@ -300,23 +318,28 @@ describe("issue publish", () => {
     const gateway = makeMemoryGateway(seedValue)
     const { lines: first } = await runPublish(seedValue, gateway, retryDocument(false))
     const firstIdentifiers = new Map(
-      itemsOf(first, "nodes").map((node) => [node.key, node.identifier]),
+      Arr.map(itemsOf(first, "nodes"), (node) => [node.key, node.identifier]),
     )
     const { lines: second } = await runPublish(seedValue, gateway, retryDocument(true))
     expect(resultOf(second)).toMatchObject({ status: "updated", changed: ["edge:spec:client"] })
     expect(
-      itemsOf(second, "nodes")
-        .map((node) => `${String(node.key)}:${String(node.action)}`)
-        .toSorted(),
-    ).toEqual(["spec:reused", "client:reused", "cache:reused"].toSorted())
-    expect(new Map(itemsOf(second, "nodes").map((node) => [node.key, node.identifier]))).toEqual(
-      firstIdentifiers,
-    )
+      Arr.sort(
+        Arr.map(itemsOf(second, "nodes"), (node) => `${String(node.key)}:${String(node.action)}`),
+        Order.String,
+      ),
+    ).toEqual(Arr.sort(["spec:reused", "client:reused", "cache:reused"], Order.String))
     expect(
-      itemsOf(second, "edges")
-        .map((edge) => `${String(edge.from)}->${String(edge.to)}:${String(edge.action)}`)
-        .toSorted(),
-    ).toEqual(["client->cache:skipped", "client->spec:created"].toSorted())
+      new Map(Arr.map(itemsOf(second, "nodes"), (node) => [node.key, node.identifier])),
+    ).toEqual(firstIdentifiers)
+    expect(
+      Arr.sort(
+        Arr.map(
+          itemsOf(second, "edges"),
+          (edge) => `${String(edge.from)}->${String(edge.to)}:${String(edge.action)}`,
+        ),
+        Order.String,
+      ),
+    ).toEqual(Arr.sort(["client->cache:skipped", "client->spec:created"], Order.String))
 
     expect(resultOf(second).actions).toContainEqual(
       expect.objectContaining({ action: "reuse", target: "spec", status: "skipped" }),
@@ -540,7 +563,9 @@ describe("issue publish", () => {
     ])
     expect(exit.code).toBe(1)
 
-    const spec = itemsOf(lines, "nodes").find((node) => node.key === "spec")
+    const spec = Option.getOrUndefined(
+      Arr.findFirst(itemsOf(lines, "nodes"), (node) => node.key === "spec"),
+    )
     const specDoc = await readDoc(seedValue, gateway, String(spec?.identifier))
     expect(recordOf(specDoc.parent)).toMatchObject({ identifier: "RAT-1" })
   })
@@ -585,9 +610,9 @@ describe("issue publish", () => {
       })),
     })
 
-    expect(batchesOf(lines).map((batch) => batch.length)).toEqual([50, 1])
+    expect(Arr.map(batchesOf(lines), (batch) => batch.length)).toEqual([50, 1])
     expect(batchesOf(lines)[1]).toEqual(["node-50"])
     expect(itemsOf(lines, "nodes")).toHaveLength(51)
-    expect(itemsOf(lines, "nodes").every((node) => node.action === "created")).toBe(true)
+    expect(Arr.every(itemsOf(lines, "nodes"), (node) => node.action === "created")).toBe(true)
   })
 })

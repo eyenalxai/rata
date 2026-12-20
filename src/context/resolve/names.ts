@@ -1,4 +1,4 @@
-import { Effect, Ref } from "effect"
+import { Array as Arr, Effect, Ref, String as Str } from "effect"
 
 import type { ResolvedContext, ResolvedTeam } from "@/context/model"
 import type {
@@ -47,7 +47,7 @@ const lookupNames = (context: ResolvedContext, request: NameRequest): NameLookup
     if (state === undefined) {
       missingStates.push(name)
     } else {
-      states.set(name.toLowerCase(), state)
+      states.set(Str.toLowerCase(name), state)
     }
   }
   for (const name of request.labels ?? []) {
@@ -55,7 +55,7 @@ const lookupNames = (context: ResolvedContext, request: NameRequest): NameLookup
     if (label === undefined) {
       missingLabels.push(name)
     } else {
-      labels.set(name.toLowerCase(), label)
+      labels.set(Str.toLowerCase(name), label)
     }
   }
   return { states, labels, missingStates, missingLabels }
@@ -74,7 +74,7 @@ const stateNotFound = (
   team: ResolvedTeam,
   states: readonly TeamState[],
 ): ContextStateNotFoundError => {
-  const valid = states.map((state) => state.name)
+  const valid = Arr.map(states, (state) => state.name)
   return new ContextStateNotFoundError({
     value: name,
     teamId: team.identity.id,
@@ -88,7 +88,7 @@ const labelNotFound = (
   team: ResolvedTeam,
   labels: readonly TeamLabel[],
 ): ContextLabelNotFoundError => {
-  const valid = labels.map((label) => label.name)
+  const valid = Arr.map(labels, (label) => label.name)
   return new ContextLabelNotFoundError({
     value: name,
     teamId: team.identity.id,

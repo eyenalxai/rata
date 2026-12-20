@@ -1,4 +1,4 @@
-import { Effect, Option } from "effect"
+import { Array as Arr, Effect, Option } from "effect"
 
 import type { CommandOutput } from "@/cli/spec"
 import type { IssueReadDocument } from "@/tracker/model"
@@ -74,7 +74,7 @@ const resultLines = (result: ApplyResult): readonly string[] => {
   const report = result.cause
   return [
     `result: ${result.status}${result.dryRun ? " (dry run)" : ""}`,
-    `changed: ${result.changed.length === 0 ? "none" : result.changed.join(", ")}`,
+    `changed: ${result.changed.length === 0 ? "none" : Arr.join(result.changed, ", ")}`,
     ...(result.failed === undefined || report === undefined
       ? []
       : [

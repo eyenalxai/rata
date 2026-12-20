@@ -7,7 +7,7 @@ import { makeFakeLinear } from "@test/fake-linear"
 import { inputOf } from "@test/fake-linear/model"
 import { ctrlC, fakeTerminal, key, typed } from "@test/terminal-harness"
 import { describe, expect, test } from "bun:test"
-import { Effect, Exit } from "effect"
+import { Array as Arr, Effect, Exit, Option, String as Str } from "effect"
 
 import type { TeamCreateOptions } from "@/api/team"
 import type { TeamId } from "@/domain/id"
@@ -47,13 +47,14 @@ const createTeam = (options: TeamCreateOptions) =>
 const requestOf = (
   requests: readonly GraphQLRequest[],
   fragment: string,
-): GraphQLRequest | undefined => requests.find((request) => request.query.includes(fragment))
+): GraphQLRequest | undefined =>
+  Option.getOrUndefined(Arr.findFirst(requests, (request) => Str.includes(fragment)(request.query)))
 
 const mutationOf = (requests: readonly GraphQLRequest[]): GraphQLRequest | undefined =>
   requestOf(requests, "mutation TeamCreate")
 
 const hasQuery = (requests: readonly GraphQLRequest[], fragment: string): boolean =>
-  requests.some((request) => request.query.includes(fragment))
+  Arr.some(requests, (request) => Str.includes(fragment)(request.query))
 
 const valueOf = <A, E>(exit: Exit.Exit<A, E>): A | undefined =>
   Exit.isSuccess(exit) ? exit.value : undefined
@@ -74,7 +75,9 @@ describe("TeamService.byId", () => {
     const fake = makeFakeLinear({ teams: [team], labels: [] })
     const found = await run(fake.handler, findTeamById(team.id))
     expect(found).toEqual(team)
-    const query = fake.requests.find((request) => request.query.includes("query TeamById"))
+    const query = Option.getOrUndefined(
+      Arr.findFirst(fake.requests, (request) => Str.includes("query TeamById")(request.query)),
+    )
     expect(query?.query).toContain("$id: ID!")
   })
 

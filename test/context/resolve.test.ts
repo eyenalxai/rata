@@ -6,7 +6,7 @@ import { runTest } from "@test/app"
 import { makeMemoryGateway } from "@test/fake-linear/gateway/memory"
 import { defaultPriorities, defaultViewer } from "@test/fake-linear/model"
 import { describe, expect, test } from "bun:test"
-import { Clock, Effect, Option, Schema } from "effect"
+import { Array as Arr, Clock, Effect, Option, Schema } from "effect"
 
 import type { TeamLabel, TeamState } from "@/linear/decode/team"
 import type { LinearGatewayShape } from "@/linear/gateway"
@@ -161,8 +161,8 @@ describe("ResolvedContext", () => {
       key: "RAT",
       name: "Rata",
     })
-    expect(context.states.map((state) => state.name)).toEqual(["Todo", "Done"])
-    expect(context.labels.map((label) => label.name)).toEqual(["ready-for-agent", "bug"])
+    expect(Arr.map(context.states, (state) => state.name)).toEqual(["Todo", "Done"])
+    expect(Arr.map(context.labels, (label) => label.name)).toEqual(["ready-for-agent", "bug"])
     expect(context.defaults).toEqual({
       assignee: "me",
       labels: ["ready-for-agent"],
@@ -263,8 +263,8 @@ describe("ResolvedContext", () => {
     )
 
     expect(String(context.team?.identity.id)).toBe("00000000-0000-0000-0000-000000000001")
-    expect(context.states.map((state) => state.name)).toEqual(["Cached Todo"])
-    expect(context.labels.map((label) => label.name)).toEqual(["cached-label"])
+    expect(Arr.map(context.states, (state) => state.name)).toEqual(["Cached Todo"])
+    expect(Arr.map(context.labels, (label) => label.name)).toEqual(["cached-label"])
   })
 
   test("resolves two unknown names from the refreshed team", async () => {

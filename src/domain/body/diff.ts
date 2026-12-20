@@ -1,9 +1,11 @@
+import { Array as Arr, String as Str } from "effect"
+
 import { normalizeLineEndings } from "@/domain/body/text"
 
 const linesOf = (text: string): readonly string[] => {
-  const lines = normalizeLineEndings(text).split("\n")
+  const lines = Str.split("\n")(normalizeLineEndings(text))
   if (lines.at(-1) === "") {
-    lines.pop()
+    return lines.slice(0, -1)
   }
   return lines
 }
@@ -41,15 +43,15 @@ const diffMiddle = (
   const oldCount = oldLines.length
   const newCount = newLines.length
   if (oldCount === 0) {
-    return newLines.map((text) => ({ type: "insert" as const, text }))
+    return Arr.map(newLines, (text): DiffLine => ({ type: "insert", text }))
   }
   if (newCount === 0) {
-    return oldLines.map((text) => ({ type: "delete" as const, text }))
+    return Arr.map(oldLines, (text): DiffLine => ({ type: "delete", text }))
   }
   if ((oldCount + 1) * (newCount + 1) > maxLcsCells) {
     return [
-      ...oldLines.map((text) => ({ type: "delete" as const, text })),
-      ...newLines.map((text) => ({ type: "insert" as const, text })),
+      ...Arr.map(oldLines, (text): DiffLine => ({ type: "delete", text })),
+      ...Arr.map(newLines, (text): DiffLine => ({ type: "insert", text })),
     ]
   }
 
@@ -116,19 +118,22 @@ const diffLines = (
     suffix += 1
   }
   return [
-    ...oldLines.slice(0, prefix).map((text): DiffLine => ({ type: "equal", text })),
+    ...Arr.map(oldLines.slice(0, prefix), (text): DiffLine => ({ type: "equal", text })),
     ...diffMiddle(
       oldLines.slice(prefix, oldLines.length - suffix),
       newLines.slice(prefix, newLines.length - suffix),
     ),
-    ...oldLines.slice(oldLines.length - suffix).map((text): DiffLine => ({ type: "equal", text })),
+    ...Arr.map(oldLines.slice(oldLines.length - suffix), (text): DiffLine => ({
+      type: "equal",
+      text,
+    })),
   ]
 }
 
 const positionLines = (lines: readonly DiffLine[]): readonly PositionedLine[] => {
   let oldIndex = 0
   let newIndex = 0
-  return lines.map((line) => {
+  return Arr.map(lines, (line) => {
     const positioned = { ...line, oldIndex, newIndex }
     if (line.type !== "insert") {
       oldIndex += 1
@@ -141,9 +146,10 @@ const positionLines = (lines: readonly DiffLine[]): readonly PositionedLine[] =>
 }
 
 const groupHunks = (lines: readonly PositionedLine[]): readonly Hunk[] => {
-  const changed = lines
-    .map((line, index) => (line.type === "equal" ? -1 : index))
-    .filter((index) => index >= 0)
+  const changed = Arr.filter(
+    Arr.map(lines, (line, index) => (line.type === "equal" ? -1 : index)),
+    (index) => index >= 0,
+  )
   const first = changed[0]
   if (first === undefined) {
     return []
@@ -170,13 +176,13 @@ const formatRange = (start: number, count: number): string =>
 const formatHunk = (lines: readonly PositionedLine[], hunk: Hunk): readonly string[] => {
   const hunkLines = lines.slice(hunk.start, hunk.end + 1)
   const first = itemAt(hunkLines, 0)
-  const oldCount = hunkLines.filter((line) => line.type !== "insert").length
-  const newCount = hunkLines.filter((line) => line.type !== "delete").length
+  const oldCount = Arr.filter(hunkLines, (line) => line.type !== "insert").length
+  const newCount = Arr.filter(hunkLines, (line) => line.type !== "delete").length
   const oldStart = oldCount === 0 ? first.oldIndex : first.oldIndex + 1
   const newStart = newCount === 0 ? first.newIndex : first.newIndex + 1
   return [
     `@@ -${formatRange(oldStart, oldCount)} +${formatRange(newStart, newCount)} @@`,
-    ...hunkLines.map((line) => {
+    ...Arr.map(hunkLines, (line) => {
       const prefix = line.type === "equal" ? " " : line.type === "insert" ? "+" : "-"
       return `${prefix}${line.text}`
     }),
@@ -189,7 +195,10 @@ const unifiedDiff = (before: string, after: string): string => {
   if (hunks.length === 0) {
     return ""
   }
-  return hunks.flatMap((hunk) => formatHunk(lines, hunk)).join("\n")
+  return Arr.join(
+    Arr.flatMap(hunks, (hunk) => formatHunk(lines, hunk)),
+    "\n",
+  )
 }
 
 export { unifiedDiff }

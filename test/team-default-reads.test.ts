@@ -5,6 +5,7 @@ import { makeFakeLinear } from "@test/fake-linear"
 import { defaultViewer, readRequest } from "@test/fake-linear/model"
 import { jsonResponse, summaryNode } from "@test/issue-fixtures"
 import { describe, expect, test } from "bun:test"
+import { Array as Arr, Option, String as Str } from "effect"
 
 import { issueCommand } from "@/cli/issue"
 import { labelCommand, projectCommand } from "@/cli/registry"
@@ -55,7 +56,9 @@ describe("project list team default", () => {
       projects,
       pageInfo: { hasNextPage: false, endCursor: "project-1" },
     })
-    const request = fake.requests.find((entry) => entry.query.includes("query Projects"))
+    const request = Option.getOrUndefined(
+      Arr.findFirst(fake.requests, (entry) => Str.includes("query Projects")(entry.query)),
+    )
     expect(request?.variables.filter).toEqual({
       accessibleTeams: { some: { id: { eq: "00000000-0000-0000-0000-000000000001" } } },
     })
@@ -75,7 +78,9 @@ describe("project list team default", () => {
     const lines: string[] = []
     await runProject(fake.handler, ["list", "--team", "OPS", "--format", "json"], lines)
 
-    const request = fake.requests.find((entry) => entry.query.includes("query Projects"))
+    const request = Option.getOrUndefined(
+      Arr.findFirst(fake.requests, (entry) => Str.includes("query Projects")(entry.query)),
+    )
     expect(request?.variables.filter).toEqual({
       accessibleTeams: { some: { id: { eq: "team-2" } } },
     })
@@ -109,7 +114,9 @@ describe("label list team default", () => {
       labels: [{ id: "label-1", name: "ready-for-agent", color: "#111111" }],
       pageInfo: { hasNextPage: false, endCursor: "label-1" },
     })
-    const request = fake.requests.find((entry) => entry.query.includes("query Labels"))
+    const request = Option.getOrUndefined(
+      Arr.findFirst(fake.requests, (entry) => Str.includes("query Labels")(entry.query)),
+    )
     expect(request?.variables).toEqual({
       teamId: "00000000-0000-0000-0000-000000000001",
       first: 50,
@@ -131,7 +138,9 @@ describe("label list team default", () => {
     const lines: string[] = []
     await runLabel(fake.handler, ["list", "--team", "OPS", "--format", "json"], lines)
 
-    const request = fake.requests.find((entry) => entry.query.includes("query Labels"))
+    const request = Option.getOrUndefined(
+      Arr.findFirst(fake.requests, (entry) => Str.includes("query Labels")(entry.query)),
+    )
     expect(request?.variables).toEqual({ teamId: "team-2", first: 50, after: null })
   })
 
@@ -150,34 +159,34 @@ describe("issue search pages", () => {
     const variables: Record<string, unknown>[] = []
     const handler: Handler = (request) => {
       const body = readRequest(request)
-      if (body.query.includes("query Viewer")) {
+      if (Str.includes("query Viewer")(body.query)) {
         return jsonResponse({ data: { viewer: defaultViewer } })
       }
-      if (body.query.includes("query TeamByKey")) {
+      if (Str.includes("query TeamByKey")(body.query)) {
         return jsonResponse({
           data: { teams: { nodes: [team], pageInfo: { hasNextPage: false, endCursor: null } } },
         })
       }
-      if (body.query.includes("query TeamStates")) {
+      if (Str.includes("query TeamStates")(body.query)) {
         return jsonResponse({
           data: {
             team: { states: { nodes: [], pageInfo: { hasNextPage: false, endCursor: null } } },
           },
         })
       }
-      if (body.query.includes("query TeamLabels")) {
+      if (Str.includes("query TeamLabels")(body.query)) {
         return jsonResponse({
           data: { issueLabels: { nodes: [], pageInfo: { hasNextPage: false, endCursor: null } } },
         })
       }
-      if (body.query.includes("query TeamMembers")) {
+      if (Str.includes("query TeamMembers")(body.query)) {
         return jsonResponse({
           data: {
             team: { members: { nodes: [], pageInfo: { hasNextPage: false, endCursor: null } } },
           },
         })
       }
-      if (body.query.includes("query IssuePriorityValues")) {
+      if (Str.includes("query IssuePriorityValues")(body.query)) {
         return jsonResponse({ data: { issuePriorityValues: [] } })
       }
       variables.push(body.variables)

@@ -3,7 +3,7 @@ import type { RequestBody } from "@test/issue-fixtures"
 import { jsonResponse, readBody, run } from "@test/issue-fixtures"
 import { label, node, requestOf } from "@test/linear/working-set/fixtures"
 import { describe, expect, test } from "bun:test"
-import { Effect } from "effect"
+import { Effect, String as Str } from "effect"
 
 import { IssueReader } from "@/tracker/read"
 
@@ -20,7 +20,7 @@ describe("the summary read", () => {
     const handler = (request: Parameters<typeof readBody>[0]): Response => {
       const body = readBody(request)
       requests.push(body)
-      if (requestOf(body).includes("query IssueWorkingLabels")) {
+      if (Str.includes("query IssueWorkingLabels")(requestOf(body))) {
         return jsonResponse({
           data: {
             issue0: {

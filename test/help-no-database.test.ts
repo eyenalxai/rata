@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test"
+import { Array as Arr } from "effect"
 import { access, mkdtemp, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import path from "node:path"
@@ -18,7 +19,7 @@ const exists = async (file: string): Promise<boolean> =>
 
 afterEach(async () => {
   await Promise.all(
-    directories.splice(0).map((directory) => rm(directory, { recursive: true, force: true })),
+    Arr.map(directories.splice(0), (directory) => rm(directory, { recursive: true, force: true })),
   )
 })
 

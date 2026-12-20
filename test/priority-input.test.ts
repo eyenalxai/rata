@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { Effect, Option } from "effect"
+import { Array as Arr, Effect, Option } from "effect"
 
 import type { Priority } from "@/domain/priority"
 
@@ -17,7 +17,9 @@ const accepted: readonly (readonly [string, Priority])[] = [
 describe("the priority flag boundary", () => {
   test("rejects malformed numeric forms with a validation error", async () => {
     const errors = await Promise.all(
-      rejected.map((value) => Effect.runPromise(Effect.flip(resolvePriority(Option.some(value))))),
+      Arr.map(rejected, (value) =>
+        Effect.runPromise(Effect.flip(resolvePriority(Option.some(value)))),
+      ),
     )
     for (const error of errors) {
       expect(error._tag).toBe("PriorityInputError")
@@ -26,7 +28,7 @@ describe("the priority flag boundary", () => {
 
   test("accepts the canonical numeric strings and tokens", async () => {
     const priorities = await Promise.all(
-      accepted.map(async ([value, expected]) => ({
+      Arr.map(accepted, async ([value, expected]) => ({
         priority: await Effect.runPromise(resolvePriority(Option.some(value))),
         expected,
       })),

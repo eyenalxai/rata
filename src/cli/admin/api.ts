@@ -1,4 +1,4 @@
-import { Effect, Option, Schema, Stdio } from "effect"
+import { Effect, Option, Schema, Stdio, String as Str } from "effect"
 import { Flag } from "effect/cli"
 
 import { findWriteOperation } from "@/cli/admin/query"
@@ -46,7 +46,7 @@ const apiSpec = defineCommand("api", {
         }
       }
       const query = Option.isSome(input.query) ? input.query.value : yield* readStandardInput()
-      if (query.trim().length === 0) {
+      if (Str.trim(query).length === 0) {
         return yield* noQuery()
       }
       const operation = findWriteOperation(query)

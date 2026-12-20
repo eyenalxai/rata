@@ -1,4 +1,4 @@
-import { Effect } from "effect"
+import { Effect, String as Str } from "effect"
 
 import type {
   ContextLabelNotFoundError,
@@ -49,7 +49,7 @@ const resolveAssigneeId = (
   UserId,
   ContextResolveError | LinearApiError | AssigneeInputError | AssigneeNotFoundError
 > => {
-  if (value.toLowerCase() === "me") {
+  if (Str.toLowerCase(value) === "me") {
     return resolver.viewer(context).pipe(Effect.map((viewer) => viewer.id))
   }
   if (!isUuid(value)) {
@@ -70,7 +70,7 @@ const resolveAssigneeId = (
 }
 
 const resolvedName = <A>(values: ReadonlyMap<string, A>, name: string): Effect.Effect<A> => {
-  const found = values.get(name.toLowerCase())
+  const found = values.get(Str.toLowerCase(name))
   return found === undefined
     ? Effect.die(`The context resolver returned no name for ${name}.`)
     : Effect.succeed(found)

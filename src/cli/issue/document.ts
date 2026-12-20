@@ -1,6 +1,6 @@
 import type { Result } from "effect"
 
-import { Effect, Schema, SchemaIssue } from "effect"
+import { Effect, Schema, SchemaIssue, String as Str } from "effect"
 
 import type { ApplyComment, ApplyDocument, HandoffDocument } from "@/domain/apply"
 import type { PublishDocument } from "@/domain/publish"
@@ -73,7 +73,7 @@ const requireDedupeKey = (document: {
   if (comment === undefined) {
     return Effect.void
   }
-  if (comment.dedupeKey === undefined || comment.dedupeKey.trim().length === 0) {
+  if (comment.dedupeKey === undefined || Str.trim(comment.dedupeKey).length === 0) {
     return Effect.fail(
       new TrackerError({
         code: "validation",

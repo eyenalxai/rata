@@ -1,4 +1,4 @@
-import { Effect } from "effect"
+import { Array as Arr, Effect } from "effect"
 
 import type { PlanStatus, WriteAction } from "@/domain/plan"
 import type {
@@ -36,11 +36,12 @@ const initialNodeResult = (node: PublishPlan["nodes"][number]): PublishNodeResul
 })
 
 const batchKeys = (plan: PublishPlan): readonly (readonly string[])[] =>
-  plan.batches.map((batch) => batch.map((node) => node.key))
+  Arr.map(plan.batches, (batch) => Arr.map(batch, (node) => node.key))
 
 const initialNodeResults = (plan: PublishPlan): MutableNodeResults =>
   new Map(
-    plan.nodes.map(
+    Arr.map(
+      plan.nodes,
       (node) =>
         [
           node.key,
@@ -53,7 +54,7 @@ const initialNodeResults = (plan: PublishPlan): MutableNodeResults =>
   )
 
 const initialEdgeResults = (plan: PublishPlan): PublishEdgeResult[] =>
-  plan.edges.map((edge) => ({ from: edge.from, to: edge.to, action: edge.action }))
+  Arr.map(plan.edges, (edge) => ({ from: edge.from, to: edge.to, action: edge.action }))
 
 const nodeResult = (nodes: NodeResults, key: string): Effect.Effect<PublishNodeResult> => {
   const result = nodes.get(key)
@@ -126,7 +127,10 @@ const changedFrom = Effect.fnUntraced(function* publishChanged(
 })
 
 const changedReuse = (plan: PublishPlan): readonly PublishReuseNodePlan[] =>
-  plan.nodes.filter((node): node is PublishReuseNodePlan => node.action === "reuse" && node.changed)
+  Arr.filter(
+    plan.nodes,
+    (node): node is PublishReuseNodePlan => node.action === "reuse" && node.changed,
+  )
 
 const changedReuseWarning = (plan: PublishPlan): string | null => {
   const nodes = changedReuse(plan)
@@ -135,7 +139,10 @@ const changedReuseWarning = (plan: PublishPlan): string | null => {
   }
   const subject = nodes.length === 1 ? "node" : "nodes"
   const verb = nodes.length === 1 ? "differs" : "differ"
-  const list = nodes.map((node) => `${node.key} (${node.changes.join(", ")})`).join(", ")
+  const list = Arr.join(
+    Arr.map(nodes, (node) => `${node.key} (${Arr.join(node.changes, ", ")})`),
+    ", ",
+  )
   return `The reused ${subject} ${list} ${verb} from the document. The stored values are kept. Use a new key to publish a changed node, or run \`rata issue apply\` to change the issue.`
 }
 
@@ -176,7 +183,7 @@ const dryRunPublish = (plan: PublishPlan): PublishResult => ({
   order: plan.order,
   batches: batchKeys(plan),
   actions: plan.actions,
-  nodes: plan.nodes.map(initialNodeResult),
+  nodes: Arr.map(plan.nodes, initialNodeResult),
   edges: initialEdgeResults(plan),
   warning: changedReuseWarning(plan),
 })

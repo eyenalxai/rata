@@ -1,7 +1,7 @@
 import type { ProfileSeed, RepositorySeed } from "@test/fixtures/database"
 
 import { runTest } from "@test/app"
-import { Effect } from "effect"
+import { Effect, Record as Rec } from "effect"
 
 import { Auth } from "@/config/auth"
 import { Database } from "@/db/database"
@@ -10,9 +10,7 @@ import { profiles } from "@/db/schema"
 const authPath = "/home/test/.config/rata/auth.json"
 
 const profileFile = (workspaces: Record<string, string>, defaultName?: string): string => {
-  const stored = Object.fromEntries(
-    Object.entries(workspaces).map(([name, apiKey]) => [name, { apiKey }]),
-  )
+  const stored = Rec.map(workspaces, (apiKey) => ({ apiKey }))
   return JSON.stringify(
     defaultName === undefined
       ? { workspaces: stored }

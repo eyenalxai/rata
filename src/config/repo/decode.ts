@@ -1,4 +1,4 @@
-import { Option, Result, Schema } from "effect"
+import { Option, Result, Schema, String as Str } from "effect"
 
 import type { RepoConfig } from "@/config/repo/model"
 import type { TeamId } from "@/domain/id"
@@ -59,7 +59,7 @@ const storedLabels = (
       cause: text.failure,
     })
   }
-  if (text.success.trim().length === 0) {
+  if (Str.trim(text.success).length === 0) {
     return Result.succeed(Option.none())
   }
   const decoded = Schema.decodeResult(DefaultLabelsJson)(text.success)

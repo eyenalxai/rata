@@ -1,4 +1,4 @@
-import { Effect, Option } from "effect"
+import { Array as Arr, Effect, Option } from "effect"
 import { Argument, Flag } from "effect/cli"
 import { EOL } from "node:os"
 
@@ -54,8 +54,10 @@ const labelListSpec = defineCommand("list", {
         page.nodes.length === 0
           ? ["No labels."]
           : [
-              page.nodes.map((label) => `${label.name}\t${label.id}\t${label.color}`).join(EOL) +
-                hint,
+              Arr.join(
+                Arr.map(page.nodes, (label) => `${label.name}\t${label.id}\t${label.color}`),
+                EOL,
+              ) + hint,
             ]
       return {
         kind: "collection",

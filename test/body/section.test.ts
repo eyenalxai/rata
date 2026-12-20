@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { Result } from "effect"
+import { Array as Arr, Result } from "effect"
 
 import { parseSections, readSection } from "@/domain/body/section"
 import { editSections, SectionBatchError } from "@/domain/body/section/batch"
@@ -22,15 +22,10 @@ const failure = (result: Result.Result<unknown, unknown>): unknown => {
 
 describe("parseSections", () => {
   test("reads ATX headings and ignores setext and unterminated heading marks", () => {
-    const body = [
-      "# Title",
-      "Setext",
-      "======",
-      "##NoSpace",
-      "####### Too deep",
-      "### Closed ###",
-      "Body",
-    ].join("\n")
+    const body = Arr.join(
+      ["# Title", "Setext", "======", "##NoSpace", "####### Too deep", "### Closed ###", "Body"],
+      "\n",
+    )
 
     expect(parseSections(body)).toEqual([
       {
@@ -44,45 +39,51 @@ describe("parseSections", () => {
   })
 
   test("keeps deeper headings inside a section", () => {
-    const body = [
-      "## Parent",
-      "",
-      "Parent body.",
-      "",
-      "### Child",
-      "",
-      "Child body.",
-      "",
-      "## Sibling",
-      "",
-      "Sibling body.",
-    ].join("\n")
+    const body = Arr.join(
+      [
+        "## Parent",
+        "",
+        "Parent body.",
+        "",
+        "### Child",
+        "",
+        "Child body.",
+        "",
+        "## Sibling",
+        "",
+        "Sibling body.",
+      ],
+      "\n",
+    )
 
     const sections = parseSections(body)
 
-    expect(sections.map((section) => section.heading)).toEqual(["Parent", "Child", "Sibling"])
+    expect(Arr.map(sections, (section) => section.heading)).toEqual(["Parent", "Child", "Sibling"])
     expect(sections[0]?.content).toBe("Parent body.\n\n### Child\n\nChild body.")
     expect(sections[2]?.content).toBe("Sibling body.")
   })
 
   test("ignores headings inside backtick and tilde fences", () => {
-    const body = [
-      "# Real",
-      "",
-      "```md",
-      "# Not a heading",
-      "```",
-      "",
-      "~~~",
-      "## Also not a heading",
-      "~~~",
-      "",
-      "## After",
-      "",
-      "Body",
-    ].join("\n")
+    const body = Arr.join(
+      [
+        "# Real",
+        "",
+        "```md",
+        "# Not a heading",
+        "```",
+        "",
+        "~~~",
+        "## Also not a heading",
+        "~~~",
+        "",
+        "## After",
+        "",
+        "Body",
+      ],
+      "\n",
+    )
 
-    expect(parseSections(body).map((section) => section.heading)).toEqual(["Real", "After"])
+    expect(Arr.map(parseSections(body), (section) => section.heading)).toEqual(["Real", "After"])
   })
 
   test("normalizes CRLF line endings", () => {

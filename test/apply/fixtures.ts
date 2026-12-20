@@ -7,7 +7,7 @@ import type {
 } from "@test/fake-linear/gateway/model"
 
 import { defaultPriorities, defaultViewer } from "@test/fake-linear/model"
-import { Option, Schema } from "effect"
+import { Array as Arr, Option, Schema } from "effect"
 
 import type { IssueChild, IssueUser } from "@/linear/decode/issue"
 
@@ -48,7 +48,7 @@ const team: MemoryTeam = {
     { id: workflowStateId("s-doing"), name: "In Progress", type: "started", position: 2 },
     { id: workflowStateId("s-done"), name: "Done", type: "completed", position: 3 },
   ],
-  labels: [readyLabel, bugLabel].map((label) => ({
+  labels: Arr.map([readyLabel, bugLabel], (label) => ({
     id: label.id,
     name: label.name,
     color: label.color,

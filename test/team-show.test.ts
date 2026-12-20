@@ -5,7 +5,7 @@ import { lastJson, runRootMemory } from "@test/cli-harness"
 import { makeMemoryGateway } from "@test/fake-linear/gateway/memory"
 import { defaultEnv, defaultViewer } from "@test/fake-linear/model"
 import { describe, expect, test } from "bun:test"
-import { Effect, Option, Schema } from "effect"
+import { Array as Arr, Effect, Option, Schema } from "effect"
 
 import { TeamService } from "@/api/team"
 import { labelId, teamId, userId, workflowStateId } from "@/domain/id"
@@ -96,13 +96,21 @@ describe("TeamService.details", () => {
     expect(detail.states[0]?.position).toBe(41)
     expect(detail.states.at(-1)?.position).toBe(100)
     expect(detail.labels).toHaveLength(61)
-    expect(detail.labels.find((label) => label.id === labelId("label-workspace"))?.scope).toBe(
-      "workspace",
-    )
-    expect(detail.labels.find((label) => label.id === labelId("label-0"))?.scope).toBe("team")
+    expect(
+      Option.getOrUndefined(
+        Arr.findFirst(detail.labels, (label) => label.id === labelId("label-workspace")),
+      )?.scope,
+    ).toBe("workspace")
+    expect(
+      Option.getOrUndefined(
+        Arr.findFirst(detail.labels, (label) => label.id === labelId("label-0")),
+      )?.scope,
+    ).toBe("team")
     expect(detail.members).toHaveLength(60)
-    expect(detail.members.some((member) => member.id === userId("member-disabled"))).toBe(false)
-    expect(detail.priorities.map((priority) => priority.priority)).toEqual([0, 3])
+    expect(Arr.some(detail.members, (member) => member.id === userId("member-disabled"))).toBe(
+      false,
+    )
+    expect(Arr.map(detail.priorities, (priority) => priority.priority)).toEqual([0, 3])
   })
 })
 

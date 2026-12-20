@@ -1,6 +1,6 @@
 import { runTest } from "@test/app"
 import { describe, expect, test } from "bun:test"
-import { Effect } from "effect"
+import { Array as Arr, Effect, String as Str } from "effect"
 
 import { LabelCreateError } from "@/api/label"
 import { TeamResolutionError } from "@/api/team"
@@ -25,7 +25,7 @@ describe("reportFailure", () => {
     const lines: string[] = []
     await runReport(networkError(), { RATA_DEBUG: "1" }, lines)
     expect(lines[0]).toBe("error: Linear returned HTTP 500.")
-    expect(lines.some((line) => line.includes("inner failure"))).toBe(true)
+    expect(Arr.some(lines, (line) => Str.includes("inner failure")(line))).toBe(true)
   })
 
   test("does not print the cause without RATA_DEBUG", async () => {

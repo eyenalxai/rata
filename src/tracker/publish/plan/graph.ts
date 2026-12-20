@@ -1,4 +1,4 @@
-import { Effect, Result } from "effect"
+import { Array as Arr, Effect, Result, String as Str } from "effect"
 
 import type { IssueId, TeamId } from "@/domain/id"
 import type { IssueRef } from "@/domain/issue-ref"
@@ -27,7 +27,7 @@ const toIssueRef = (value: string): Effect.Effect<IssueRef> =>
 const uniqueNames = (names: readonly string[]): readonly string[] => {
   const seen = new Map<string, string>()
   for (const name of names) {
-    const normalized = name.toLowerCase()
+    const normalized = Str.toLowerCase(name)
     if (!seen.has(normalized)) {
       seen.set(normalized, name)
     }
@@ -81,7 +81,7 @@ const draftNodes = Effect.fn("IssuePublish.draftNodes")(function* draftPublishNo
   documentParent: string | undefined,
   teamId: TeamId,
 ): Effect.fn.Return<readonly DraftNode[], PublishPlanError> {
-  const byKey = new Map(nodes.map((node) => [node.key, node]))
+  const byKey = new Map(Arr.map(nodes, (node): readonly [string, PublishNode] => [node.key, node]))
   const drafts = new Map<string, DraftNode>()
   for (const key of order) {
     const node = byKey.get(key)

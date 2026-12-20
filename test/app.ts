@@ -6,6 +6,7 @@ import { defaultEnv } from "@test/fake-linear/model"
 import { seededDatabaseLayer } from "@test/fixtures/database"
 import { memoryFileSystem } from "@test/memory-file-system"
 import {
+  Array as Arr,
   ConfigProvider,
   Effect,
   Layer as LayerModule,
@@ -111,7 +112,7 @@ const testApp = (options: TestAppOptions = {}) => {
 type TestAppLayer = ReturnType<typeof testApp>
 type TestAppServices = LayerModule.Success<TestAppLayer>
 
-const stringsOf = (values: readonly unknown[]): readonly string[] => values.map(String)
+const stringsOf = (values: readonly unknown[]): readonly string[] => Arr.map(values, String)
 
 const writeOutput = (
   output: TestOutput | undefined,

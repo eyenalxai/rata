@@ -1,4 +1,4 @@
-import { Schema } from "effect"
+import { Array as Arr, Schema, String as Str } from "effect"
 
 import type { ErrorCode } from "@/domain/error"
 
@@ -51,11 +51,11 @@ const isRetryableLinearError = (error: LinearApiError): boolean =>
   error._tag === "LinearRateLimitError" || error._tag === "LinearNetworkError"
 
 const graphQLErrorCode = (messages: readonly string[]): ErrorCode => {
-  const text = messages.join(" ").toLowerCase()
-  if (text.includes("duplicate") || text.includes("already exists")) {
+  const text = Str.toLowerCase(Arr.join(messages, " "))
+  if (Str.includes("duplicate")(text) || Str.includes("already exists")(text)) {
     return "conflict"
   }
-  if (text.includes("not found")) {
+  if (Str.includes("not found")(text)) {
     return "not_found"
   }
   return "internal"

@@ -2,6 +2,7 @@ import { lastJson, runIssue, runRoot } from "@test/cli-harness"
 import { jsonResponse } from "@test/issue-fixtures"
 import { issueCreated, makeRecorder, teamDetailResponse } from "@test/issue-write/fixtures"
 import { describe, expect, test } from "bun:test"
+import { Array as Arr, String as Str } from "effect"
 
 const handler = () => {
   const recorder = makeRecorder((request) => {
@@ -9,7 +10,7 @@ const handler = () => {
     if (detail !== undefined) {
       return detail
     }
-    if (request.query.includes("mutation CreateIssue")) {
+    if (Str.includes("mutation CreateIssue")(request.query)) {
       return issueCreated()
     }
     return jsonResponse({ errors: [{ message: `Unexpected query: ${request.query}` }] }, 400)
@@ -48,7 +49,9 @@ describe("issue create", () => {
       },
     })
     expect(
-      recorder.requests.filter((request) => request.query.includes("mutation CreateIssue")),
+      Arr.filter(recorder.requests, (request) =>
+        Str.includes("mutation CreateIssue")(request.query),
+      ),
     ).toHaveLength(1)
     expect(exit.code).toBe(0)
   })
@@ -73,7 +76,7 @@ describe("issue create", () => {
       },
     })
     expect(
-      recorder.requests.some((request) => request.query.includes("mutation CreateIssue")),
+      Arr.some(recorder.requests, (request) => Str.includes("mutation CreateIssue")(request.query)),
     ).toBe(false)
   })
 

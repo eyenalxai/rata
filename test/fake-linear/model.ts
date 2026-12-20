@@ -1,6 +1,6 @@
 import type { HttpClientRequest } from "effect/http"
 
-import { Option, Schema } from "effect"
+import { Array as Arr, Option, Schema } from "effect"
 
 const GraphQLRequest = Schema.Struct({
   query: Schema.String,
@@ -123,7 +123,13 @@ const paginate = <A extends { readonly id: string }>(
 } => {
   const first = typeof variables.first === "number" ? variables.first : 50
   const after = typeof variables.after === "string" ? variables.after : null
-  const start = after === null ? 0 : nodes.findIndex((node) => node.id === after) + 1
+  const start =
+    after === null
+      ? 0
+      : Option.getOrElse(
+          Arr.findFirstIndex(nodes, (node) => node.id === after),
+          () => -1,
+        ) + 1
   const page = nodes.slice(start, start + first)
   const last = page.at(-1)
   return {

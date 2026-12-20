@@ -1,4 +1,4 @@
-import { Context, Effect, Layer } from "effect"
+import { Array as Arr, Context, Effect, Layer } from "effect"
 
 import type { TeamNotFoundError, TeamResolutionError } from "@/api/team"
 import type {
@@ -109,7 +109,7 @@ class IssueReader extends Context.Service<IssueReader, IssueReaderShape>()(
         prepared: PreparedList,
         page: IssueSummaryConnection,
       ) {
-        const issues = sortAndLimitNodes(page.nodes, options).map(toSummary)
+        const issues = Arr.map(sortAndLimitNodes(page.nodes, options), toSummary)
         const result: IssuePage = { issues, pageInfo: page.pageInfo }
         if (result.issues.length === 0 && prepared.teamId !== undefined) {
           yield* validateNamedFilters(gateway, contexts, context, options)
@@ -139,7 +139,7 @@ class IssueReader extends Context.Service<IssueReader, IssueReaderShape>()(
           ...(options.all === undefined ? {} : { all: options.all }),
         })
         return {
-          issues: page.nodes.map(toSummary),
+          issues: Arr.map(page.nodes, toSummary),
           pageInfo: page.pageInfo,
         }
       })
@@ -156,7 +156,10 @@ class IssueReader extends Context.Service<IssueReader, IssueReaderShape>()(
         ) =>
           Effect.gen(function* orderWorkingNodes() {
             const byRef = new Map(
-              nodes.flatMap((node) => [[node.id, node] as const, [node.identifier, node] as const]),
+              Arr.flatMap(nodes, (node) => [
+                [node.id, node] as const,
+                [node.identifier, node] as const,
+              ]),
             )
             const ordered: Node[] = []
             for (const ref of requested) {
@@ -170,18 +173,18 @@ class IssueReader extends Context.Service<IssueReader, IssueReaderShape>()(
           })
         if (page.mode === "summary") {
           const nodes = yield* order(page.nodes)
-          return { items: nodes.map(toSummary), pageInfo: page.pageInfo }
+          return { items: Arr.map(nodes, toSummary), pageInfo: page.pageInfo }
         }
         if (page.mode === "full") {
           const nodes = yield* order(page.nodes)
           return {
-            items: nodes.map((node) => toFullWorkingSet(node, options.comments)),
+            items: Arr.map(nodes, (node) => toFullWorkingSet(node, options.comments)),
             pageInfo: page.pageInfo,
           }
         }
         const nodes = yield* order(page.nodes)
         return {
-          items: nodes.map((node) => toWorkingSet(node, options.comments)),
+          items: Arr.map(nodes, (node) => toWorkingSet(node, options.comments)),
           pageInfo: page.pageInfo,
         }
       })

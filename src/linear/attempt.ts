@@ -1,6 +1,6 @@
 import type { HttpClient, HttpClientRequest } from "effect/http"
 
-import { Effect, Option, Schema } from "effect"
+import { Array as Arr, Effect, Option, Schema, String as Str } from "effect"
 import { HttpClientResponse } from "effect/http"
 
 import type { LinearApiError } from "@/linear/errors"
@@ -43,7 +43,7 @@ const readErrorBody = Effect.fnUntraced(function* readErrorBody(
     Effect.match({
       onFailure: (cause): ErrorBodyRead => ({ _tag: "ReadFailure", cause }),
       onSuccess: (raw): ErrorBodyRead => {
-        const text = raw.trim()
+        const text = Str.trim(raw)
         if (text === "") {
           return { _tag: "Body", text, messages: [] }
         }
@@ -53,7 +53,8 @@ const readErrorBody = Effect.fnUntraced(function* readErrorBody(
           text,
           messages: Option.match(envelope, {
             onNone: () => [],
-            onSome: (decoded) => decoded.errors?.map((error) => error.message) ?? [],
+            onSome: (decoded) =>
+              decoded.errors === undefined ? [] : Arr.map(decoded.errors, (error) => error.message),
           }),
         }
       },
@@ -72,7 +73,7 @@ const errorBodyMessages = (body: ErrorBodyRead): readonly string[] =>
   body._tag === "Body" ? body.messages : []
 
 const withServerMessages = (fallback: string, messages: readonly string[]): string =>
-  messages.length === 0 ? fallback : `${fallback} ${messages.join("; ")}`
+  messages.length === 0 ? fallback : `${fallback} ${Arr.join(messages, "; ")}`
 
 const makeAttempt = (http: HttpClient.HttpClient) =>
   Effect.fn("LinearClient.attempt")(function* attemptRequest<S extends ClientSchema>(
@@ -113,7 +114,9 @@ const makeAttempt = (http: HttpClient.HttpClient) =>
       return yield* new LinearGraphQLError({
         code: graphQLErrorCode(messages),
         message:
-          messages.length === 0 ? `Linear returned HTTP ${response.status}.` : messages.join("; "),
+          messages.length === 0
+            ? `Linear returned HTTP ${response.status}.`
+            : Arr.join(messages, "; "),
         details: [...messages],
         ...cause,
       })
@@ -131,10 +134,10 @@ const makeAttempt = (http: HttpClient.HttpClient) =>
       ),
     )
     if (envelope.errors !== undefined && envelope.errors.length > 0) {
-      const details = envelope.errors.map((error) => error.message)
+      const details = Arr.map(envelope.errors, (error) => error.message)
       return yield* new LinearGraphQLError({
         code: graphQLErrorCode(details),
-        message: details.join("; "),
+        message: Arr.join(details, "; "),
         details,
       })
     }

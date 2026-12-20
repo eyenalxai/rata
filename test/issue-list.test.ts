@@ -5,7 +5,7 @@ import { runTest } from "@test/app"
 import { makeMemoryGateway } from "@test/fake-linear/gateway/memory"
 import { defaultViewer } from "@test/fake-linear/model"
 import { describe, expect, test } from "bun:test"
-import { Effect, Option, Schema } from "effect"
+import { Array as Arr, Effect, Option, Schema } from "effect"
 
 import type { IssueListOptions, IssueSearchOptions } from "@/tracker/model"
 
@@ -169,7 +169,7 @@ describe("IssueReader list", () => {
       },
     )
 
-    expect(page.issues.map((entry) => entry.identifier)).toEqual(["RAT-1"])
+    expect(Arr.map(page.issues, (entry) => entry.identifier)).toEqual(["RAT-1"])
     expect(page.issues[0]?.createdAt).toBe("2026-01-01T08:00:00.000Z")
     expect(page.issues[0]?.updatedAt).toBe("2026-01-01T09:00:00.000Z")
   })
@@ -185,7 +185,12 @@ describe("IssueReader list", () => {
       { after: null, limit: 50 },
     )
 
-    expect(page.issues.map((entry) => entry.priority)).toEqual(["urgent", "high", "low", "none"])
+    expect(Arr.map(page.issues, (entry) => entry.priority)).toEqual([
+      "urgent",
+      "high",
+      "low",
+      "none",
+    ])
   })
 
   test("reads one page and returns its page info without draining", async () => {
@@ -198,7 +203,7 @@ describe("IssueReader list", () => {
       { limit: 2, after: null },
     )
 
-    expect(page.issues.map((entry) => entry.identifier)).toEqual(["RAT-1", "RAT-2"])
+    expect(Arr.map(page.issues, (entry) => entry.identifier)).toEqual(["RAT-1", "RAT-2"])
     expect(page.pageInfo).toEqual({
       hasNextPage: true,
       endCursor: "issue-RAT-2",
@@ -213,7 +218,7 @@ describe("IssueReader list", () => {
       { limit: 2, after: "issue-RAT-2" },
     )
 
-    expect(next.issues.map((entry) => entry.identifier)).toEqual(["RAT-3"])
+    expect(Arr.map(next.issues, (entry) => entry.identifier)).toEqual(["RAT-3"])
     expect(next.pageInfo).toEqual({ hasNextPage: false, endCursor: "issue-RAT-3" })
   })
 
@@ -255,9 +260,9 @@ describe("IssueReader list", () => {
       limit: 1,
     })
 
-    expect(first.issues.map((entry) => entry.identifier)).toEqual(["RAT-1"])
+    expect(Arr.map(first.issues, (entry) => entry.identifier)).toEqual(["RAT-1"])
     expect(first.pageInfo).toEqual({ hasNextPage: true, endCursor: "issue-RAT-1" })
-    expect(second.issues.map((entry) => entry.identifier)).toEqual(["RAT-2"])
+    expect(Arr.map(second.issues, (entry) => entry.identifier)).toEqual(["RAT-2"])
     expect(second.pageInfo).toEqual({ hasNextPage: false, endCursor: "issue-RAT-2" })
   })
 })
@@ -271,7 +276,7 @@ describe("IssueReader search", () => {
     ])
     const page = await search(memorySeed, "login", { after: "issue-RAT-1", limit: 10 })
 
-    expect(page.issues.map((entry) => entry.identifier)).toEqual(["RAT-2", "RAT-3"])
+    expect(Arr.map(page.issues, (entry) => entry.identifier)).toEqual(["RAT-2", "RAT-3"])
     expect(page.pageInfo).toEqual({ hasNextPage: false, endCursor: "issue-RAT-3" })
   })
 })

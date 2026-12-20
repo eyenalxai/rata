@@ -1,6 +1,7 @@
 import type { PlatformError } from "effect/PlatformError"
 
 import {
+  Array as Arr,
   Config,
   Console,
   Context,
@@ -9,6 +10,7 @@ import {
   Layer,
   Option,
   Path,
+  Record as Rec,
   Redacted,
   Result,
   Schema,
@@ -125,7 +127,7 @@ class Auth extends Context.Service<Auth, AuthShape>()("rata-cli/config/auth") {
           })
         }
         const legacy = normalize(decoded.success)
-        const rows = Object.entries(legacy.workspaces).map(([name, profile]) => ({
+        const rows = Arr.map(Rec.toEntries(legacy.workspaces), ([name, profile]) => ({
           name,
           apiKey: profile.apiKey,
           isDefault: legacy.default === name ? 1 : 0,
@@ -174,7 +176,7 @@ class Auth extends Context.Service<Auth, AuthShape>()("rata-cli/config/auth") {
         const stored = yield* loadRows()
         if (Option.isSome(requested)) {
           const name = requested.value
-          const profile = stored.find((row) => row.name === name)
+          const profile = Option.getOrUndefined(Arr.findFirst(stored, (row) => row.name === name))
           if (profile === undefined) {
             return yield* noWorkspace(name)
           }
@@ -185,7 +187,9 @@ class Auth extends Context.Service<Auth, AuthShape>()("rata-cli/config/auth") {
             profile: Option.some(name),
           })
         }
-        const defaultProfile = stored.find((row) => row.isDefault === 1)
+        const defaultProfile = Option.getOrUndefined(
+          Arr.findFirst(stored, (row) => row.isDefault === 1),
+        )
         if (defaultProfile === undefined) {
           if (stored.length > 0) {
             return yield* new AuthStoreError({
@@ -253,7 +257,7 @@ class Auth extends Context.Service<Auth, AuthShape>()("rata-cli/config/auth") {
       const profilesList: Effect.Effect<readonly StoredProfile[], AuthStoreError | DatabaseError> =
         Effect.gen(function* listStoredProfiles() {
           const stored = yield* loadRows()
-          return stored.map((row) => ({
+          return Arr.map(stored, (row) => ({
             name: row.name,
             apiKey: Redacted.make(row.apiKey),
             isDefault: row.isDefault === 1,

@@ -6,7 +6,7 @@ import type {
   MemoryTeam,
 } from "@test/fake-linear/gateway/model"
 
-import { Option, Schema } from "effect"
+import { Array as Arr, Number as Num, Option, Schema, String as Str } from "effect"
 
 import type { RelationType } from "@/domain/relation"
 import type {
@@ -87,8 +87,11 @@ const childOf = (issue: MemoryIssue): IssueChild => ({
 })
 
 const requireIssue = (state: MemoryWriteState, id: string): MemoryIssue => {
-  const issue = state.issues.find(
-    (candidate) => String(candidate.summary.id) === id || candidate.summary.identifier === id,
+  const issue = Option.getOrUndefined(
+    Arr.findFirst(
+      state.issues,
+      (candidate) => String(candidate.summary.id) === id || candidate.summary.identifier === id,
+    ),
   )
   if (issue === undefined) {
     throw unsupported(`No issue matches ${id}.`)
@@ -97,8 +100,12 @@ const requireIssue = (state: MemoryWriteState, id: string): MemoryIssue => {
 }
 
 const replaceIssue = (state: MemoryWriteState, issue: MemoryIssue): void => {
-  const index = state.issues.findIndex(
-    (candidate) => String(candidate.summary.id) === String(issue.summary.id),
+  const index = Option.getOrElse(
+    Arr.findFirstIndex(
+      state.issues,
+      (candidate) => String(candidate.summary.id) === String(issue.summary.id),
+    ),
+    () => -1,
   )
   if (index === -1) {
     throw unsupported(`No issue matches ${String(issue.summary.id)}.`)
@@ -117,9 +124,12 @@ const userOf = (state: MemoryWriteState, id: string | null): IssueUser | null =>
       displayName: state.viewer.displayName,
     }
   }
-  const member = state.teams
-    .flatMap((team) => team.members ?? [])
-    .find((candidate) => candidate.id === id)
+  const member = Option.getOrUndefined(
+    Arr.findFirst(
+      Arr.flatMap(state.teams, (team) => team.members ?? []),
+      (candidate) => candidate.id === id,
+    ),
+  )
   return member === undefined
     ? { id: userId(id), name: id, displayName: id }
     : { id: userId(member.id), name: member.name, displayName: member.displayName }
@@ -133,11 +143,15 @@ const updateIssue = (state: MemoryWriteState, variables: Record<string, unknown>
     throw unsupported("The update input is not valid.")
   }
   const issue = requireIssue(state, String(variables.id))
-  const team = state.teams.find((candidate) => candidate.id === issue.team.id)
+  const team = Option.getOrUndefined(
+    Arr.findFirst(state.teams, (candidate) => candidate.id === issue.team.id),
+  )
   const stateNode =
     input.stateId === undefined
       ? undefined
-      : (team?.states ?? []).find((candidate) => candidate.id === input.stateId)
+      : Option.getOrUndefined(
+          Arr.findFirst(team?.states ?? [], (candidate) => candidate.id === input.stateId),
+        )
   if (input.stateId !== undefined && stateNode === undefined) {
     throw unsupported(`No workflow state matches ${input.stateId}.`)
   }
@@ -146,18 +160,23 @@ const updateIssue = (state: MemoryWriteState, variables: Record<string, unknown>
       ? undefined
       : input.projectId === null
         ? null
-        : (state.projects.find((candidate) => candidate.id === input.projectId) ??
-          (() => {
-            throw unsupported(`No project matches ${input.projectId}.`)
-          })())
+        : Option.getOrElse(
+            Arr.findFirst(state.projects, (candidate) => candidate.id === input.projectId),
+            () => {
+              throw unsupported(`No project matches ${input.projectId}.`)
+            },
+          )
   const parent =
     input.parentId === undefined
       ? undefined
       : input.parentId === null
         ? null
         : (() => {
-            const found = state.issues.find(
-              (candidate) => String(candidate.summary.id) === input.parentId,
+            const found = Option.getOrUndefined(
+              Arr.findFirst(
+                state.issues,
+                (candidate) => String(candidate.summary.id) === input.parentId,
+              ),
             )
             return found === undefined
               ? null
@@ -197,29 +216,43 @@ const updateIssue = (state: MemoryWriteState, variables: Record<string, unknown>
 
 const nextIdentifier = (team: MemoryTeam, issues: readonly MemoryIssue[]): string => {
   const prefix = `${team.key}-`
-  const numbers = issues
-    .map((issue) => issue.summary.identifier)
-    .filter((identifier) => identifier.startsWith(prefix))
-    .map((identifier) => Number(identifier.slice(prefix.length)))
-    .filter((value) => Number.isFinite(value))
-  const next = numbers.length === 0 ? 1 : Math.max(...numbers) + 1
+  const numbers = Arr.filter(
+    Arr.map(
+      Arr.filter(
+        Arr.map(issues, (issue) => issue.summary.identifier),
+        (identifier) => Str.startsWith(prefix)(identifier),
+      ),
+      (identifier) => Number(Str.slice(prefix.length)(identifier)),
+    ),
+    (value) => Number.isFinite(value),
+  )
+  const next = Option.match(Arr.head(numbers), {
+    onNone: () => 1,
+    onSome: (first) => Arr.max([first, ...Arr.drop(numbers, 1)], Num.Order) + 1,
+  })
   return `${prefix}${next}`
 }
 
 const findWorkingIssue = (issues: readonly MemoryIssue[], ref: string): MemoryIssue | undefined =>
-  issues.find((issue) => String(issue.summary.id) === ref || issue.summary.identifier === ref)
+  Option.getOrUndefined(
+    Arr.findFirst(
+      issues,
+      (issue) => String(issue.summary.id) === ref || issue.summary.identifier === ref,
+    ),
+  )
 
 const resolveCreateState = (team: MemoryTeam, stateId: string | null | undefined) => {
   const explicit =
     stateId === undefined || stateId === null
       ? undefined
-      : (team.states ?? []).find((candidate) => candidate.id === stateId)
+      : Option.getOrUndefined(
+          Arr.findFirst(team.states ?? [], (candidate) => candidate.id === stateId),
+        )
   if (stateId !== undefined && stateId !== null && explicit === undefined) {
     throw unsupported(`No workflow state matches ${stateId}.`)
   }
   const resolved =
-    explicit ??
-    [...(team.states ?? [])].toSorted((left, right) => left.position - right.position)[0]
+    explicit ?? Arr.sortWith(team.states ?? [], (state) => state.position, Num.Order)[0]
   if (resolved === undefined) {
     throw unsupported(`Team ${team.key} has no workflow states.`)
   }
@@ -231,9 +264,13 @@ const resolveCreateLabels = (
   team: MemoryTeam,
   labelIds: readonly string[] | undefined,
 ) =>
-  (labelIds ?? []).map((labelId) => {
-    const memoryLabel = state.labels.find((candidate) => candidate.id === labelId)
-    const teamLabel = team.labels?.find((candidate) => candidate.id === labelId)
+  Arr.map(labelIds ?? [], (labelId) => {
+    const memoryLabel = Option.getOrUndefined(
+      Arr.findFirst(state.labels, (candidate) => candidate.id === labelId),
+    )
+    const teamLabel = Option.getOrUndefined(
+      Arr.findFirst(team.labels ?? [], (candidate) => candidate.id === labelId),
+    )
     const label = memoryLabel ?? teamLabel
     if (label === undefined) {
       throw unsupported(`No label matches ${labelId}.`)
@@ -249,7 +286,7 @@ const createSummary = (
 ): { readonly issue: MemoryIssue; readonly parentId: string | null } => {
   const identifier = nextIdentifier(team, working)
   const id = issueId(item.id ?? `issue-${identifier}`)
-  if (working.some((issue) => String(issue.summary.id) === String(id))) {
+  if (Arr.some(working, (issue) => String(issue.summary.id) === String(id))) {
     throw unsupported(`The issue id ${String(id)} already exists.`)
   }
   const resolvedState = resolveCreateState(team, item.stateId)
@@ -337,7 +374,9 @@ const createIssues = (state: MemoryWriteState, variables: Record<string, unknown
   const working = [...state.issues]
   const created: { readonly issue: MemoryIssue; readonly parentId: string | null }[] = []
   for (const item of input.issues) {
-    const team = state.teams.find((candidate) => candidate.id === item.teamId)
+    const team = Option.getOrUndefined(
+      Arr.findFirst(state.teams, (candidate) => candidate.id === item.teamId),
+    )
     if (team === undefined) {
       throw unsupported(`No team matches ${item.teamId}.`)
     }
@@ -347,14 +386,19 @@ const createIssues = (state: MemoryWriteState, variables: Record<string, unknown
   }
   commitCreated(state, created)
   return {
-    issueBatchCreate: { success: true, issues: created.map((item) => item.issue.summary) },
+    issueBatchCreate: {
+      success: true,
+      issues: Arr.map(created, (item) => item.issue.summary),
+    },
   }
 }
 
 const labelOf = (state: MemoryWriteState, issue: MemoryIssue, id: string) => {
   const label =
-    state.labels.find((candidate) => candidate.id === id) ??
-    issue.summary.labels.nodes.find((candidate) => candidate.id === id)
+    Option.getOrUndefined(Arr.findFirst(state.labels, (candidate) => candidate.id === id)) ??
+    Option.getOrUndefined(
+      Arr.findFirst(issue.summary.labels.nodes, (candidate) => candidate.id === id),
+    )
   if (label === undefined) {
     throw unsupported(`No label matches ${id}.`)
   }
@@ -368,13 +412,13 @@ const changeLabel = (
 ) => {
   const issue = requireIssue(state, String(variables.id))
   const label = labelOf(state, issue, String(variables.labelId))
-  const present = issue.summary.labels.nodes.some((candidate) => candidate.id === label.id)
+  const present = Arr.some(issue.summary.labels.nodes, (candidate) => candidate.id === label.id)
   const labels =
     mode === "add"
       ? present
         ? issue.summary.labels.nodes
         : [...issue.summary.labels.nodes, label]
-      : issue.summary.labels.nodes.filter((candidate) => candidate.id !== label.id)
+      : Arr.filter(issue.summary.labels.nodes, (candidate) => candidate.id !== label.id)
   const updated: MemoryIssue = {
     ...issue,
     summary: { ...issue.summary, labels: { nodes: labels }, updatedAt: updatedAt() },
@@ -394,8 +438,11 @@ const createComment = (state: MemoryWriteState, variables: Record<string, unknow
     throw unsupported("The comment input is not valid.")
   }
   const issue = requireIssue(state, input.issueId)
-  const existing = (issue.comments ?? []).find(
-    (comment) => input.id !== undefined && String(comment.id) === input.id,
+  const existing = Option.getOrUndefined(
+    Arr.findFirst(
+      issue.comments ?? [],
+      (comment) => input.id !== undefined && String(comment.id) === input.id,
+    ),
   )
   if (existing !== undefined) {
     return { commentCreate: { success: false, comment: null } }
@@ -432,7 +479,8 @@ const createRelation = (state: MemoryWriteState, variables: Record<string, unkno
   const source = requireIssue(state, input.issueId)
   const target = requireIssue(state, input.relatedIssueId)
   const type = relationTypeOf(input.type)
-  const exists = (source.relations ?? []).some(
+  const exists = Arr.some(
+    source.relations ?? [],
     (relation) =>
       String(relation.relatedIssue.id) === String(target.summary.id) && relation.type === type,
   )
@@ -455,27 +503,29 @@ const splitRelationId = (
 ):
   | { readonly inverse: boolean; readonly identifier: string; readonly index: number }
   | undefined => {
-  const inverse = id.startsWith("inverse-relation-")
+  const inverse = Str.startsWith("inverse-relation-")(id)
   const prefix = inverse ? "inverse-relation-" : "relation-"
-  if (!id.startsWith(prefix)) {
+  if (!Str.startsWith(prefix)(id)) {
     return undefined
   }
-  const rest = id.slice(prefix.length)
-  const separator = rest.lastIndexOf("-")
+  const rest = Str.slice(prefix.length)(id)
+  const separator = Option.getOrElse(Str.lastIndexOf("-")(rest), () => -1)
   if (separator === -1) {
     return undefined
   }
-  const index = Math.trunc(Number(rest.slice(separator + 1)))
+  const index = Math.trunc(Number(Str.slice(separator + 1)(rest)))
   if (!Number.isFinite(index)) {
     return undefined
   }
-  return { inverse, identifier: rest.slice(0, separator), index }
+  return { inverse, identifier: Str.slice(0, separator)(rest), index }
 }
 
 const attachPullRequest = (state: MemoryWriteState, variables: Record<string, unknown>) => {
   const issue = requireIssue(state, String(variables.issueId))
   const url = String(variables.url)
-  const existing = (issue.attachments ?? []).find((attachment) => attachment.url === url)
+  const existing = Option.getOrUndefined(
+    Arr.findFirst(issue.attachments ?? [], (attachment) => attachment.url === url),
+  )
   if (existing !== undefined) {
     return { attachmentLinkGitHubPR: { success: true, attachment: existing } }
   }
@@ -505,13 +555,17 @@ const deleteRelation = (state: MemoryWriteState, variables: Record<string, unkno
     if (relation === undefined) {
       throw unsupported(`No relation matches ${String(variables.id)}.`)
     }
-    const other = state.issues.find(
-      (candidate) => String(candidate.summary.id) === String(relation.issue.id),
+    const other = Option.getOrUndefined(
+      Arr.findFirst(
+        state.issues,
+        (candidate) => String(candidate.summary.id) === String(relation.issue.id),
+      ),
     )
     if (other !== undefined) {
       replaceIssue(state, {
         ...other,
-        relations: (other.relations ?? []).filter(
+        relations: Arr.filter(
+          other.relations ?? [],
           (candidate) =>
             String(candidate.relatedIssue.id) !== String(issue.summary.id) ||
             candidate.type !== relation.type,
@@ -520,20 +574,24 @@ const deleteRelation = (state: MemoryWriteState, variables: Record<string, unkno
     }
     replaceIssue(state, {
       ...issue,
-      inverseRelations: (issue.inverseRelations ?? []).filter((_, at) => at !== parsed.index),
+      inverseRelations: Arr.filter(issue.inverseRelations ?? [], (_, at) => at !== parsed.index),
     })
   } else {
     const relation = (issue.relations ?? [])[parsed.index]
     if (relation === undefined) {
       throw unsupported(`No relation matches ${String(variables.id)}.`)
     }
-    const other = state.issues.find(
-      (candidate) => String(candidate.summary.id) === String(relation.relatedIssue.id),
+    const other = Option.getOrUndefined(
+      Arr.findFirst(
+        state.issues,
+        (candidate) => String(candidate.summary.id) === String(relation.relatedIssue.id),
+      ),
     )
     if (other !== undefined) {
       replaceIssue(state, {
         ...other,
-        inverseRelations: (other.inverseRelations ?? []).filter(
+        inverseRelations: Arr.filter(
+          other.inverseRelations ?? [],
           (candidate) =>
             String(candidate.issue.id) !== String(issue.summary.id) ||
             candidate.type !== relation.type,
@@ -542,7 +600,7 @@ const deleteRelation = (state: MemoryWriteState, variables: Record<string, unkno
     }
     replaceIssue(state, {
       ...issue,
-      relations: (issue.relations ?? []).filter((_, at) => at !== parsed.index),
+      relations: Arr.filter(issue.relations ?? [], (_, at) => at !== parsed.index),
     })
   }
   return { issueRelationDelete: { success: true } }

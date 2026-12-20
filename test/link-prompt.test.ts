@@ -11,7 +11,7 @@ import {
 } from "@test/fixtures/link"
 import { key } from "@test/terminal-harness"
 import { describe, expect, test } from "bun:test"
-import { Option } from "effect"
+import { Array as Arr, Option, String as Str } from "effect"
 
 import { teamId } from "@/domain/id"
 
@@ -29,8 +29,8 @@ describe("LinkService.link prompt", () => {
     expect(stored).toEqual(
       Option.some({ team: "SCR", teamId: teamId("00000000-0000-0000-0000-000000000002") }),
     )
-    expect(harness.output.some((frame) => frame.includes("RAT  Rata"))).toBe(true)
-    expect(harness.output.some((frame) => frame.includes("SCR  Scratch"))).toBe(true)
+    expect(Arr.some(harness.output, (frame) => Str.includes("RAT  Rata")(frame))).toBe(true)
+    expect(Arr.some(harness.output, (frame) => Str.includes("SCR  Scratch")(frame))).toBe(true)
   })
 
   test("lists a team from the next page", async () => {
@@ -42,7 +42,7 @@ describe("LinkService.link prompt", () => {
     }
     const teams = [
       ...Array.from({ length: 50 }, (_, index) => ({
-        id: teamId(`00000000-0000-0000-0000-${String(index + 1).padStart(12, "0")}`),
+        id: teamId(`00000000-0000-0000-0000-${Str.padStart(12, "0")(String(index + 1))}`),
         key: `T${index + 1}`,
         name: `Team ${index + 1}`,
         timezone: "America/Los_Angeles",
@@ -65,7 +65,7 @@ describe("LinkService.link prompt", () => {
     expect(stored).toEqual(
       Option.some({ team: "T51", teamId: teamId("00000000-0000-0000-0000-000000000051") }),
     )
-    expect(harness.output.some((frame) => frame.includes("T51  Team 51"))).toBe(true)
+    expect(Arr.some(harness.output, (frame) => Str.includes("T51  Team 51")(frame))).toBe(true)
   })
 
   test("fails without listing teams when standard input is not a terminal", async () => {

@@ -1,4 +1,4 @@
-import { Effect, Schema } from "effect"
+import { Array as Arr, Effect, Order, Schema } from "effect"
 
 import type { LinearClientShape } from "@/linear/client"
 import type { Connection, PageOptions } from "@/linear/connection"
@@ -109,23 +109,31 @@ const makeTeamOperations = (execute: LinearClientShape["execute"]): TeamReadOper
     )
     return {
       ...team,
-      states: states.toSorted((left, right) => left.position - right.position),
-      labels: labels.map((label) => ({
+      states: Arr.sort(
+        states,
+        Order.mapInput(Order.Number, (state: (typeof states)[number]) => state.position),
+      ),
+      labels: Arr.map(labels, (label) => ({
         id: label.id,
         name: label.name,
         color: label.color,
         scope: label.team === null ? ("workspace" as const) : ("team" as const),
       })),
-      members: members
-        .filter((member) => member.active)
-        .map((member) => ({
+      members: Arr.map(
+        Arr.filter(members, (member) => member.active),
+        (member) => ({
           id: member.id,
           name: member.name,
           displayName: member.displayName,
           email: member.email,
-        })),
-      priorities: priorityData.issuePriorityValues.toSorted(
-        (left, right) => left.priority - right.priority,
+        }),
+      ),
+      priorities: Arr.sort(
+        priorityData.issuePriorityValues,
+        Order.mapInput(
+          Order.Number,
+          (priority: (typeof priorityData.issuePriorityValues)[number]) => priority.priority,
+        ),
       ),
     } satisfies TeamDetail
   })

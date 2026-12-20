@@ -1,4 +1,4 @@
-import { Effect } from "effect"
+import { Array as Arr, Effect } from "effect"
 import { Argument, Flag } from "effect/cli"
 import { EOL } from "node:os"
 
@@ -107,7 +107,7 @@ const readSpec = defineCommand("issue", {
         key: "items",
         items: page.items,
         pageInfo: page.pageInfo,
-        text: [page.items.map(formatReadDocument).join(`${EOL}${EOL}`)],
+        text: [Arr.join(Arr.map(page.items, formatReadDocument), `${EOL}${EOL}`)],
       }
     }),
 })

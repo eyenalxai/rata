@@ -11,6 +11,7 @@ import {
   teamDetailResponse,
 } from "@test/issue-write/fixtures"
 import { describe, expect, test } from "bun:test"
+import { Array as Arr, String as Str } from "effect"
 
 const handler = () =>
   makeRecorder((request) => {
@@ -33,10 +34,10 @@ const handler = () =>
     if (detail !== undefined) {
       return detail
     }
-    if (request.query.includes("query TeamByKey")) {
+    if (Str.includes("query TeamByKey")(request.query)) {
       return jsonResponse({ data: { teams: { nodes: [team], pageInfo } } })
     }
-    if (request.query.includes("query AvailableLabels")) {
+    if (Str.includes("query AvailableLabels")(request.query)) {
       return jsonResponse({
         data: {
           issueLabels: {
@@ -49,10 +50,10 @@ const handler = () =>
         },
       })
     }
-    if (request.query.includes("query Viewer")) {
+    if (Str.includes("query Viewer")(request.query)) {
       return jsonResponse({ data: { viewer } })
     }
-    if (request.query.includes("mutation CreateIssue")) {
+    if (Str.includes("mutation CreateIssue")(request.query)) {
       return issueCreated()
     }
     return jsonResponse({ errors: [{ message: `Unexpected query: ${request.query}` }] }, 400)
@@ -174,6 +175,8 @@ describe("issue create defaults", () => {
         ],
       },
     })
-    expect(recorder.requests.some((request) => request.query.includes("mutation"))).toBe(false)
+    expect(Arr.some(recorder.requests, (request) => Str.includes("mutation")(request.query))).toBe(
+      false,
+    )
   })
 })

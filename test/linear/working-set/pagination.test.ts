@@ -3,7 +3,7 @@ import type { RequestBody } from "@test/issue-fixtures"
 import { jsonResponse, pageInfo, readBody, run } from "@test/issue-fixtures"
 import { attachment, label, node, requestOf } from "@test/linear/working-set/fixtures"
 import { describe, expect, test } from "bun:test"
-import { Effect } from "effect"
+import { Array as Arr, Effect, String as Str } from "effect"
 
 import { issueId } from "@/domain/id"
 import { IssueReader } from "@/tracker/read"
@@ -59,7 +59,7 @@ describe("the working-set read", () => {
       id: { in: ["RAT-1", "RAT-2", "RAT-3"] },
     })
     expect(requests[0]?.variables.first).toBe(5)
-    expect(page.items.map((item) => item.identifier)).toEqual(["RAT-1", "RAT-2", "RAT-3"])
+    expect(Arr.map(page.items, (item) => item.identifier)).toEqual(["RAT-1", "RAT-2", "RAT-3"])
   })
 
   test("paginates a nested attachment connection in one connection request", async () => {
@@ -67,7 +67,7 @@ describe("the working-set read", () => {
     const handler = (request: Parameters<typeof readBody>[0]): Response => {
       const body = readBody(request)
       requests.push(body)
-      if (requestOf(body).includes("query IssueWorkingAttachments")) {
+      if (Str.includes("query IssueWorkingAttachments")(requestOf(body))) {
         return jsonResponse({
           data: {
             issue0: {
@@ -100,9 +100,9 @@ describe("the working-set read", () => {
       after0: "attachment-cursor",
     })
     const item = page.items[0]
-    expect(item !== undefined && "prs" in item ? item.prs.map((pr) => pr.number) : []).toEqual([
-      1, 2,
-    ])
+    expect(item !== undefined && "prs" in item ? Arr.map(item.prs, (pr) => pr.number) : []).toEqual(
+      [1, 2],
+    )
   })
 
   test("fails when the refs page has no end cursor", async () => {
@@ -124,7 +124,7 @@ describe("the working-set read", () => {
     const handler = (request: Parameters<typeof readBody>[0]): Response => {
       const body = readBody(request)
       requests.push(body)
-      if (requestOf(body).includes("query IssueWorkingLabels")) {
+      if (Str.includes("query IssueWorkingLabels")(requestOf(body))) {
         return jsonResponse({
           data: {
             issue0: {

@@ -1,4 +1,4 @@
-import { DateTime, Effect } from "effect"
+import { Array as Arr, DateTime, Effect, String as Str } from "effect"
 import { Flag } from "effect/cli"
 import { EOL } from "node:os"
 
@@ -82,13 +82,16 @@ const fullFlag = Flag.Boolean("full").pipe(
 const labelWidth = 11
 
 const row = (label: string, value: string): string =>
-  `${label}${" ".repeat(labelWidth - label.length)}${value}`
+  `${label}${Str.repeat(labelWidth - label.length)(" ")}${value}`
 
 const names = (values: readonly { readonly name: string }[]): string => {
   if (values.length === 0) {
     return "none"
   }
-  return values.map((value) => value.name).join(", ")
+  return Arr.join(
+    Arr.map(values, (value) => value.name),
+    ", ",
+  )
 }
 
 const teamSummary = (team: ResolvedTeam | null): StatusTeam | null =>
@@ -153,31 +156,38 @@ const cacheLine = (cache: StatusCache | null): string =>
   cache === null ? "none" : `${cache.ageSeconds}s old`
 
 const statusText = (document: StatusDocument, storedTeam: string | undefined): string =>
-  [
-    row("repo:", document.repository.root),
-    row("workspace:", document.workspace.name ?? "none"),
-    row("api key:", apiKeyLine(document.workspace.keySource, document.workspace.name)),
-    row("team:", teamLine(document.team, storedTeam)),
-    row("project:", document.project ?? "none"),
-    row("defaults:", document.defaults === null ? "none" : formatDefaults(document.defaults)),
-    row("states:", names(document.states)),
-    row("labels:", names(document.labels)),
-    row("cache:", cacheLine(document.cache)),
-    row("viewer:", `${document.viewer.name} <${document.viewer.email}>`),
-    row("org:", `${document.viewer.organization.name} (${document.viewer.organization.urlKey})`),
-    ...(document.teamDetail === undefined || document.teamDetail === null
-      ? []
-      : [
-          row("timezone:", document.teamDetail.timezone),
-          row("members:", String(document.teamDetail.members.length)),
-          row(
-            "priorities:",
-            document.teamDetail.priorities
-              .map((priority) => `${priority.priority}:${priority.label}`)
-              .join(", ") || "none",
-          ),
-        ]),
-  ].join(EOL)
+  Arr.join(
+    [
+      row("repo:", document.repository.root),
+      row("workspace:", document.workspace.name ?? "none"),
+      row("api key:", apiKeyLine(document.workspace.keySource, document.workspace.name)),
+      row("team:", teamLine(document.team, storedTeam)),
+      row("project:", document.project ?? "none"),
+      row("defaults:", document.defaults === null ? "none" : formatDefaults(document.defaults)),
+      row("states:", names(document.states)),
+      row("labels:", names(document.labels)),
+      row("cache:", cacheLine(document.cache)),
+      row("viewer:", `${document.viewer.name} <${document.viewer.email}>`),
+      row("org:", `${document.viewer.organization.name} (${document.viewer.organization.urlKey})`),
+      ...(document.teamDetail === undefined || document.teamDetail === null
+        ? []
+        : [
+            row("timezone:", document.teamDetail.timezone),
+            row("members:", String(document.teamDetail.members.length)),
+            row(
+              "priorities:",
+              Arr.join(
+                Arr.map(
+                  document.teamDetail.priorities,
+                  (priority) => `${priority.priority}:${priority.label}`,
+                ),
+                ", ",
+              ) || "none",
+            ),
+          ]),
+    ],
+    EOL,
+  )
 
 const statusSpec = defineCommand("status", {
   summary: "Show the repository, workspace, team context and viewer",

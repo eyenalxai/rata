@@ -1,4 +1,4 @@
-import { Result } from "effect"
+import { Array as Arr, Result, String as Str } from "effect"
 
 import type { ParsedSection, SectionLookupError } from "@/domain/body/section/model"
 
@@ -17,7 +17,7 @@ const contentLinesOf = (content: string): readonly string[] => {
   if (normalized.length === 0) {
     return []
   }
-  return normalized.replace(/\n+$/u, "").split("\n")
+  return Str.split("\n")(Str.replace(/\n+$/u, "")(normalized))
 }
 
 const insertNewSection = (
@@ -27,12 +27,12 @@ const insertNewSection = (
   content: readonly string[],
   level: number,
 ): string => {
-  const hasContent = normalized.trim().length > 0
+  const hasContent = Str.trim(normalized).length > 0
   const base = hasContent ? [...lines] : []
-  if (hasContent && normalized.endsWith("\n")) {
+  if (hasContent && Str.endsWith("\n")(normalized)) {
     base.pop()
   }
-  const headingLine = `${"#".repeat(level)} ${heading}`
+  const headingLine = `${Str.repeat(level)("#")} ${heading}`
   if (base.length === 0) {
     base.push(headingLine)
   } else if (isBlank(base.at(-1) ?? "")) {
@@ -43,10 +43,10 @@ const insertNewSection = (
   if (content.length > 0) {
     base.push("", ...content)
   }
-  if (normalized.endsWith("\n")) {
+  if (Str.endsWith("\n")(normalized)) {
     base.push("")
   }
-  return base.join("\n")
+  return Arr.join(base, "\n")
 }
 
 const blankEdges = (
@@ -83,16 +83,19 @@ const appendToExisting = (
         ? [""]
         : []
   const headingLine = trimLineEnd(lines[section.start] ?? "")
-  return [
-    ...lines.slice(0, section.start),
-    headingLine,
-    ...leadingBlanks,
-    ...edges.core,
-    ...separator,
-    ...content,
-    ...trailingBlanks,
-    ...lines.slice(section.end),
-  ].join("\n")
+  return Arr.join(
+    [
+      ...lines.slice(0, section.start),
+      headingLine,
+      ...leadingBlanks,
+      ...edges.core,
+      ...separator,
+      ...content,
+      ...trailingBlanks,
+      ...lines.slice(section.end),
+    ],
+    "\n",
+  )
 }
 
 const appendSection = (
@@ -130,14 +133,17 @@ const replaceExisting = (
         ? [""]
         : []
   const headingLine = trimLineEnd(lines[section.start] ?? "")
-  return [
-    ...lines.slice(0, section.start),
-    headingLine,
-    ...leadingBlanks,
-    ...content,
-    ...trailingBlanks,
-    ...lines.slice(section.end),
-  ].join("\n")
+  return Arr.join(
+    [
+      ...lines.slice(0, section.start),
+      headingLine,
+      ...leadingBlanks,
+      ...content,
+      ...trailingBlanks,
+      ...lines.slice(section.end),
+    ],
+    "\n",
+  )
 }
 
 const replaceSection = (

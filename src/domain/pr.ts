@@ -1,4 +1,4 @@
-import { Predicate } from "effect"
+import { Array as Arr, Predicate, String as Str } from "effect"
 
 type AttachmentLike = {
   readonly title: string
@@ -73,8 +73,14 @@ const toPullRequest = (attachment: AttachmentLike): PullRequest => {
 }
 
 const pullRequests = (attachments: readonly AttachmentLike[]): readonly PullRequest[] =>
-  attachments
-    .filter((attachment) => attachment.sourceType?.toLowerCase() === githubSource)
-    .map(toPullRequest)
+  Arr.map(
+    Arr.filter(
+      attachments,
+      (attachment) =>
+        Predicate.isString(attachment.sourceType) &&
+        Str.toLowerCase(attachment.sourceType) === githubSource,
+    ),
+    toPullRequest,
+  )
 
 export { type AttachmentLike, pullRequests, type PullRequest }

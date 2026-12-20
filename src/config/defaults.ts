@@ -1,4 +1,4 @@
-import { Context, Effect, Layer, Option, Schema } from "effect"
+import { Array as Arr, Context, Effect, Layer, Option, Schema, String as Str } from "effect"
 
 import type { LabelNotFoundError } from "@/api/label"
 import type { TeamNotFoundError } from "@/api/team"
@@ -36,12 +36,12 @@ const formatDefaults = (document: DefaultsDocument): string => {
     parts.push(`assignee ${document.assignee}`)
   }
   if (document.labels.length > 0) {
-    parts.push(`labels ${document.labels.join(", ")}`)
+    parts.push(`labels ${Arr.join(document.labels, ", ")}`)
   }
   if (document.priority !== null) {
     parts.push(`priority ${document.priority}`)
   }
-  return parts.length === 0 ? "none" : parts.join(", ")
+  return parts.length === 0 ? "none" : Arr.join(parts, ", ")
 }
 
 type SetDefaultsOptions = {
@@ -95,7 +95,7 @@ const configWithDefaults = (config: RepoConfig, defaults: IssueDefaults): RepoCo
   return next
 }
 
-const isNone = (value: string): boolean => value.toLowerCase() === "none"
+const isNone = (value: string): boolean => Str.toLowerCase(value) === "none"
 
 class IssueDefaultsService extends Context.Service<
   IssueDefaultsService,

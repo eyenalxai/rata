@@ -1,4 +1,4 @@
-import { Result, Schema, SchemaGetter } from "effect"
+import { Array as Arr, Result, Schema, SchemaGetter, String as Str } from "effect"
 
 const priorities = ["urgent", "high", "medium", "low", "none"] as const
 type Priority = (typeof priorities)[number]
@@ -48,13 +48,13 @@ const priorityValue = (priority: Priority): PriorityValue => valueByPriority[pri
 const priorityRank = (priority: Priority): number => rankByPriority[priority]
 
 const isPriority = (value: string): value is Priority =>
-  priorities.some((priority) => priority === value)
+  Arr.some(priorities, (priority) => priority === value)
 
 const isPriorityValue = (value: number): value is PriorityValue =>
-  priorityValues.some((candidate) => candidate === value)
+  Arr.some(priorityValues, (candidate) => candidate === value)
 
 const parsePriority = (value: string): Result.Result<Priority, string> => {
-  const normalized = value.toLowerCase()
+  const normalized = Str.toLowerCase(value)
   if (isPriority(normalized)) {
     return Result.succeed(normalized)
   }

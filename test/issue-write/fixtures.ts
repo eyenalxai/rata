@@ -10,6 +10,7 @@ import type { HttpClientRequest } from "effect/http"
 
 import { defaultPriorities, readRequest } from "@test/fake-linear/model"
 import { jsonResponse, pageInfo, summaryNode } from "@test/issue-fixtures"
+import { Array as Arr, Option, String as Str } from "effect"
 
 const team = {
   id: "00000000-0000-0000-0000-000000000001",
@@ -46,21 +47,21 @@ const teamDetailResponse = (
 ): Response | undefined => {
   const selectedTeam = seed.team ?? team
   if (
-    request.query.includes("query TeamById") ||
-    request.query.includes("query TeamByKey") ||
-    request.query.includes("query TeamByName")
+    Str.includes("query TeamById")(request.query) ||
+    Str.includes("query TeamByKey")(request.query) ||
+    Str.includes("query TeamByName")(request.query)
   ) {
     return jsonResponse({ data: { teams: { nodes: [selectedTeam], pageInfo } } })
   }
-  if (request.query.includes("query TeamStates")) {
-    const nodes = (seed.states ?? states).map((state, index) => ({
+  if (Str.includes("query TeamStates")(request.query)) {
+    const nodes = Arr.map(seed.states ?? states, (state, index) => ({
       ...state,
       position: "position" in state ? (state.position ?? index) : index,
     }))
     return jsonResponse({ data: { team: { states: { nodes, pageInfo } } } })
   }
-  if (request.query.includes("query TeamLabels")) {
-    const nodes = (seed.labels ?? []).map((label) => ({
+  if (Str.includes("query TeamLabels")(request.query)) {
+    const nodes = Arr.map(seed.labels ?? [], (label) => ({
       id: label.id,
       name: label.name,
       color: label.color,
@@ -68,12 +69,12 @@ const teamDetailResponse = (
     }))
     return jsonResponse({ data: { issueLabels: { nodes, pageInfo } } })
   }
-  if (request.query.includes("query TeamMembers")) {
+  if (Str.includes("query TeamMembers")(request.query)) {
     return jsonResponse({
       data: { team: { members: { nodes: seed.members ?? [], pageInfo } } },
     })
   }
-  if (request.query.includes("query IssuePriorityValues")) {
+  if (Str.includes("query IssuePriorityValues")(request.query)) {
     return jsonResponse({ data: { issuePriorityValues: seed.priorities ?? defaultPriorities } })
   }
   return undefined
@@ -92,7 +93,7 @@ const makeRecorder = (respond: (request: GraphQLRequest) => Response): Recorder 
   const handler: Handler = (httpRequest: HttpClientRequest.HttpClientRequest) => {
     const request = readRequest(httpRequest)
     requests.push(request)
-    if (request.query.includes("query IssueTeam")) {
+    if (Str.includes("query IssueTeam")(request.query)) {
       return jsonResponse({
         data: { issue: { team: { id: "00000000-0000-0000-0000-000000000001" } } },
       })
@@ -103,6 +104,8 @@ const makeRecorder = (respond: (request: GraphQLRequest) => Response): Recorder 
 }
 
 const requestOf = (recorder: Recorder, fragment: string): GraphQLRequest | undefined =>
-  recorder.requests.find((request) => request.query.includes(fragment))
+  Option.getOrUndefined(
+    Arr.findFirst(recorder.requests, (request) => Str.includes(fragment)(request.query)),
+  )
 
 export { issueCreated, makeRecorder, requestOf, type Recorder, team, teamDetailResponse }

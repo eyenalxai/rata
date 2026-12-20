@@ -8,6 +8,7 @@ import {
   teamDetailResponse,
 } from "@test/issue-write/fixtures"
 import { describe, expect, test } from "bun:test"
+import { Array as Arr, String as Str } from "effect"
 
 const rat = {
   id: "00000000-0000-0000-0000-000000000001",
@@ -19,16 +20,16 @@ const ops = { id: "team-2", key: "OPS", name: "Operations", timezone: "America/L
 
 const handler = () =>
   makeRecorder((request) => {
-    if (request.query.includes("query TeamByKey")) {
+    if (Str.includes("query TeamByKey")(request.query)) {
       const key = request.variables.key
-      const teams = [rat, ops].filter((item) => item.key === key)
+      const teams = Arr.filter([rat, ops], (item) => item.key === key)
       return jsonResponse({ data: { teams: { nodes: teams, pageInfo } } })
     }
     const detail = teamDetailResponse(request, { team: ops })
     if (detail !== undefined) {
       return detail
     }
-    if (request.query.includes("mutation CreateIssue")) {
+    if (Str.includes("mutation CreateIssue")(request.query)) {
       return issueCreated()
     }
     return jsonResponse({ errors: [{ message: `Unexpected query: ${request.query}` }] }, 400)

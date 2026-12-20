@@ -1,6 +1,16 @@
 import type { PlatformError } from "effect/PlatformError"
 
-import { Context, Effect, FileSystem, Layer, Option, Path, Schema } from "effect"
+import {
+  Array as Arr,
+  Context,
+  Effect,
+  FileSystem,
+  Layer,
+  Option,
+  Path,
+  Schema,
+  String as Str,
+} from "effect"
 
 type RepositoryLocation = {
   readonly key: string
@@ -24,7 +34,7 @@ type RepositoryIdentityShape = {
 const firstStoredKey = (
   location: RepositoryLocation,
   stored: ReadonlySet<string>,
-): Option.Option<string> => Option.fromUndefinedOr(location.lookup.find((key) => stored.has(key)))
+): Option.Option<string> => Arr.findFirst(location.lookup, (key) => stored.has(key))
 
 const describeReadFailure =
   (target: string) =>
@@ -48,13 +58,18 @@ class RepositoryIdentity extends Context.Service<RepositoryIdentity, RepositoryI
         const content = yield* fs
           .readFileString(entry)
           .pipe(Effect.mapError(describeReadFailure(entry)))
-        const gitdirLine = content.split("\n").find((line) => line.startsWith("gitdir:"))
-        if (gitdirLine === undefined) {
+        const gitdirLine = Arr.findFirst(Str.split("\n")(content), (line) =>
+          Str.startsWith("gitdir:")(line),
+        )
+        if (Option.isNone(gitdirLine)) {
           return yield* new RepositoryIdentityError({
             message: `The .git file at ${entry} has no gitdir line.`,
           })
         }
-        const gitDir = path.resolve(path.dirname(entry), gitdirLine.slice("gitdir:".length).trim())
+        const gitDir = path.resolve(
+          path.dirname(entry),
+          Str.trim(Str.slice("gitdir:".length)(gitdirLine.value)),
+        )
         const commonFile = path.join(gitDir, "commondir")
         const hasCommon = yield* fs
           .exists(commonFile)
@@ -65,7 +80,7 @@ class RepositoryIdentity extends Context.Service<RepositoryIdentity, RepositoryI
         const common = yield* fs
           .readFileString(commonFile)
           .pipe(Effect.mapError(describeReadFailure(commonFile)))
-        return path.resolve(gitDir, common.trim())
+        return path.resolve(gitDir, Str.trim(common))
       })
 
       const locate = Effect.fn("RepositoryIdentity.locate")(function* locateRepository(

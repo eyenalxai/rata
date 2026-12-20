@@ -1,4 +1,4 @@
-import { Schema } from "effect"
+import { Array as Arr, Option, Schema, String as Str } from "effect"
 
 import type { KeySource } from "@/config/auth"
 import type { IssueDefaults } from "@/domain/issue-defaults"
@@ -52,16 +52,20 @@ type ResolvedContext = {
 }
 
 const findStateByName = (states: readonly TeamState[], name: string): TeamState | undefined =>
-  states.find((state) => state.name.toLowerCase() === name.toLowerCase())
+  Option.getOrUndefined(
+    Arr.findFirst(states, (state) => Str.toLowerCase(state.name) === Str.toLowerCase(name)),
+  )
 
 const findLabelByName = (labels: readonly TeamLabel[], name: string): TeamLabel | undefined =>
-  labels.find((label) => label.name.toLowerCase() === name.toLowerCase())
+  Option.getOrUndefined(
+    Arr.findFirst(labels, (label) => Str.toLowerCase(label.name) === Str.toLowerCase(name)),
+  )
 
 const teamAge = (fetchedAt: number, now: number): number =>
   Math.max(0, Math.floor((now - fetchedAt) / 1000))
 
 const validNameText = (subject: "labels" | "states", names: readonly string[]): string =>
-  names.length === 0 ? `The team has no ${subject}.` : `Valid ${subject}: ${names.join(", ")}.`
+  names.length === 0 ? `The team has no ${subject}.` : `Valid ${subject}: ${Arr.join(names, ", ")}.`
 
 export {
   ContextLabelNotFoundError,

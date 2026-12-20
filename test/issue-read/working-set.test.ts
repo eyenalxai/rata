@@ -9,6 +9,7 @@ import {
   seed,
 } from "@test/issue-read/fixtures"
 import { describe, expect, test } from "bun:test"
+import { Array as Arr, Order, Record as Rec } from "effect"
 
 import { commentId } from "@/domain/id"
 
@@ -87,7 +88,7 @@ describe("issue <ref>", () => {
     const lines: string[] = []
     await runIssueMemory(seed(), ["RAT-1", "--summary", "--format", "json"], lines)
 
-    expect(Object.keys(documentOf(lines)).toSorted()).toEqual([
+    expect(Arr.sort(Rec.keys(documentOf(lines)), Order.String)).toEqual([
       "assignee",
       "createdAt",
       "id",
@@ -178,7 +179,7 @@ describe("issue <ref>", () => {
   test("prints the working set as text", async () => {
     const lines: string[] = []
     await runIssueMemory(seed(), ["RAT-1"], lines)
-    const text = lines.join("\n")
+    const text = Arr.join(lines, "\n")
 
     expect(text).toContain("RAT-1: The map")
     expect(text).toContain("labels: ready-for-agent")

@@ -3,7 +3,7 @@ import type { MemoryIssue, MemorySeed } from "@test/fake-linear/gateway/model"
 import { lastJsonRecord, runIssueMemory } from "@test/cli-harness"
 import { defaultViewer } from "@test/fake-linear/model"
 import { describe, expect, test } from "bun:test"
-import { Option, Schema } from "effect"
+import { Array as Arr, Option, Schema } from "effect"
 
 import { issueId, labelId, projectId, teamId, userId, workflowStateId } from "@/domain/id"
 import { Viewer } from "@/linear/decode/viewer"
@@ -87,7 +87,7 @@ describe("issue list priority behavior", () => {
       lines,
     )
 
-    expect(rowsOf(lines).map((row) => row.identifier)).toEqual(["RAT-1"])
+    expect(Arr.map(rowsOf(lines), (row) => row.identifier)).toEqual(["RAT-1"])
   })
 
   test("sorts one page by priority rank and then by creation time", async () => {
@@ -104,7 +104,7 @@ describe("issue list priority behavior", () => {
       lines,
     )
 
-    expect(rowsOf(lines).map((row) => row.identifier)).toEqual(["RAT-2", "RAT-4", "RAT-3"])
+    expect(Arr.map(rowsOf(lines), (row) => row.identifier)).toEqual(["RAT-2", "RAT-4", "RAT-3"])
     expect(lastJsonRecord(lines).pageInfo).toEqual({ hasNextPage: true, endCursor: "issue-RAT-3" })
   })
 
@@ -122,7 +122,7 @@ describe("issue list priority behavior", () => {
       lines,
     )
 
-    expect(rowsOf(lines).map((row) => row.identifier)).toEqual([
+    expect(Arr.map(rowsOf(lines), (row) => row.identifier)).toEqual([
       "RAT-5",
       "RAT-4",
       "RAT-3",
@@ -142,7 +142,7 @@ describe("issue list priority behavior", () => {
       lines,
     )
 
-    expect(rowsOf(lines).map((row) => row.identifier)).toEqual(["RAT-2", "RAT-1"])
+    expect(Arr.map(rowsOf(lines), (row) => row.identifier)).toEqual(["RAT-2", "RAT-1"])
     expect(lastJsonRecord(lines).pageInfo).toEqual({ hasNextPage: false, endCursor: null })
   })
 
@@ -171,6 +171,6 @@ describe("issue list priority behavior", () => {
       lines,
     )
 
-    expect(rowsOf(lines).map((row) => row.identifier)).toEqual(["RAT-2", "RAT-1"])
+    expect(Arr.map(rowsOf(lines), (row) => row.identifier)).toEqual(["RAT-2", "RAT-1"])
   })
 })
