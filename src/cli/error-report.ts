@@ -1,8 +1,6 @@
 import { Array as Arr, Predicate, Record as Rec, Schema } from "effect"
 
 import type { CodedError, ErrorCode } from "@/domain/error"
-import type { ApplyPlanError } from "@/tracker/plan"
-import type { PublishPlanError } from "@/tracker/publish/model"
 
 import { CodedError as CodedErrorSchema, TrackerError } from "@/domain/error"
 
@@ -181,16 +179,6 @@ const toTrackerError = (error: unknown): TrackerError => {
   return untrustedReport(error)
 }
 
-const classifyApplyError = (error: ApplyPlanError): TrackerError => {
-  const coded: CodedError = error
-  return toTrackerError(coded)
-}
-
-const classifyPublishError = (error: PublishPlanError): TrackerError => {
-  const coded: CodedError = error
-  return toTrackerError(coded)
-}
-
 const exitCodes: Record<ErrorCode, number> = {
   usage: 2,
   validation: 2,
@@ -207,4 +195,4 @@ const exitCodes: Record<ErrorCode, number> = {
 
 const exitCodeOf = (code: ErrorCode): number => exitCodes[code]
 
-export { classifyApplyError, classifyPublishError, exitCodeOf, toTrackerError }
+export { exitCodeOf, toTrackerError }

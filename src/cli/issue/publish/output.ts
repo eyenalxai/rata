@@ -1,9 +1,10 @@
 import { Array as Arr } from "effect"
 
 import type { CommandOutput } from "@/cli/spec"
+import type { TrackerError } from "@/domain/error"
 import type { PublishEdgeBase, PublishNodeResultBase, PublishResult } from "@/tracker/publish/model"
 
-import { exitCodeOf } from "@/cli/error-report"
+import { exitCodeOf, toTrackerError } from "@/cli/error-report"
 import { arrayField, objectField, scalarField } from "@/cli/field/shape"
 import { applyResultShape } from "@/cli/issue/write-output"
 
@@ -44,8 +45,7 @@ type PublicPublishError = {
   readonly hint: string | null
 }
 
-const publicResult = (result: PublishResult) => {
-  const report = result.cause
+const publicResult = (result: PublishResult, report: TrackerError | undefined) => {
   const error: PublicPublishError | undefined =
     report === undefined
       ? undefined
@@ -71,22 +71,22 @@ const nodeLine = (node: PublishNodeResultBase & { readonly action: string }): st
 const edgeLine = (edge: PublishEdgeBase & { readonly action: string }): string =>
   `  ${edge.from} -> ${edge.to}  ${edge.action}`
 
-const resultLines = (result: PublishResult): readonly string[] => {
-  const report = result.cause
-  return [
-    `result: ${result.status}${result.dryRun ? " (dry run)" : ""}`,
-    `changed: ${result.changed.length === 0 ? "none" : Arr.join(result.changed, ", ")}`,
-    ...(result.warning === null ? [] : [`warning: ${result.warning}`]),
-    ...(result.failed === undefined || report === undefined
-      ? []
-      : [
-          `failed: ${result.failed.action} ${result.failed.target}: ${report.code}: ${report.message}`,
-        ]),
-  ]
-}
+const resultLines = (
+  result: PublishResult,
+  report: TrackerError | undefined,
+): readonly string[] => [
+  `result: ${result.status}${result.dryRun ? " (dry run)" : ""}`,
+  `changed: ${result.changed.length === 0 ? "none" : Arr.join(result.changed, ", ")}`,
+  ...(result.warning === null ? [] : [`warning: ${result.warning}`]),
+  ...(result.failed === undefined || report === undefined
+    ? []
+    : [
+        `failed: ${result.failed.action} ${result.failed.target}: ${report.code}: ${report.message}`,
+      ]),
+]
 
 const publishOutput = (result: PublishResult): CommandOutput => {
-  const report = result.cause
+  const report = result.cause === undefined ? undefined : toTrackerError(result.cause)
   return {
     kind: "resource",
     value: {
@@ -94,7 +94,7 @@ const publishOutput = (result: PublishResult): CommandOutput => {
       batches: result.batches,
       nodes: result.nodes,
       edges: result.edges,
-      result: publicResult(result),
+      result: publicResult(result, report),
     },
     text: [
       ...(result.order.length === 0 ? [] : [`order: ${Arr.join(result.order, " -> ")}`]),
@@ -109,7 +109,7 @@ const publishOutput = (result: PublishResult): CommandOutput => {
       ...(result.nodes.length === 0 ? [] : ["nodes:", ...Arr.map(result.nodes, nodeLine)]),
       ...(result.edges.length === 0 ? [] : ["edges:", ...Arr.map(result.edges, edgeLine)]),
       "",
-      ...resultLines(result),
+      ...resultLines(result, report),
     ],
     ...(report === undefined ? {} : { exitCode: exitCodeOf(report.code) }),
   }

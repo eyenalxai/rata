@@ -54,46 +54,43 @@ type WriteOutcome = {
   readonly warning: Option.Option<string>
 }
 
-const publicResult = (result: ApplyResult): PublicWriteResult => {
-  const report = result.cause
-  return {
-    action: result.action,
-    status: result.status,
-    changed: result.changed,
-    dryRun: result.dryRun,
-    snapshot: result.snapshot,
-    actions: result.actions,
-    ...(result.failed === undefined ? {} : { failed: result.failed }),
-    ...(report === undefined
-      ? {}
-      : { error: { code: report.code, message: report.message, hint: report.hint } }),
-  }
-}
+const publicResult = (
+  result: ApplyResult,
+  report: TrackerError | undefined,
+): PublicWriteResult => ({
+  action: result.action,
+  status: result.status,
+  changed: result.changed,
+  dryRun: result.dryRun,
+  snapshot: result.snapshot,
+  actions: result.actions,
+  ...(result.failed === undefined ? {} : { failed: result.failed }),
+  ...(report === undefined
+    ? {}
+    : { error: { code: report.code, message: report.message, hint: report.hint } }),
+})
 
-const resultLines = (result: ApplyResult): readonly string[] => {
-  const report = result.cause
-  return [
-    `result: ${result.status}${result.dryRun ? " (dry run)" : ""}`,
-    `changed: ${result.changed.length === 0 ? "none" : Arr.join(result.changed, ", ")}`,
-    ...(result.failed === undefined || report === undefined
-      ? []
-      : [
-          `failed: ${result.failed.action} ${result.failed.target}: ${report.code}: ${report.message}`,
-        ]),
-  ]
-}
+const resultLines = (result: ApplyResult, report: TrackerError | undefined): readonly string[] => [
+  `result: ${result.status}${result.dryRun ? " (dry run)" : ""}`,
+  `changed: ${result.changed.length === 0 ? "none" : Arr.join(result.changed, ", ")}`,
+  ...(result.failed === undefined || report === undefined
+    ? []
+    : [
+        `failed: ${result.failed.action} ${result.failed.target}: ${report.code}: ${report.message}`,
+      ]),
+]
 
 const writeOutput = (outcome: WriteOutcome): CommandOutput => {
   const { result } = outcome
-  const report = result.cause
+  const report = result.cause === undefined ? undefined : toTrackerError(result.cause)
   const issue = Option.getOrNull(outcome.issue)
   const warning = Option.getOrNull(outcome.warning)
   return {
     kind: "resource",
-    value: { issue, result: publicResult(result), warning },
+    value: { issue, result: publicResult(result, report), warning },
     text: [
       ...(issue === null ? [] : [formatReadDocument(issue), ""]),
-      ...resultLines(result),
+      ...resultLines(result, report),
       ...(warning === null ? [] : [`warning: ${warning}`]),
     ],
     ...(report === undefined ? {} : { exitCode: exitCodeOf(report.code) }),

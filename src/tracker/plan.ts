@@ -14,8 +14,6 @@ type ApplyStatus = PlanStatus | "failed"
 
 type ApplyPlanError = IssueWriteFailure | TrackerError
 
-type ApplyErrorClassifier = (error: ApplyPlanError) => TrackerError
-
 type FailedAction = {
   readonly action: WriteActionName
   readonly target: string
@@ -49,11 +47,10 @@ type ApplyResult = {
   readonly snapshot: string
   readonly actions: readonly WriteAction[]
   readonly failed?: FailedAction | undefined
-  readonly cause?: TrackerError | undefined
+  readonly cause?: ApplyPlanError | undefined
 }
 
 type ApplyOptions = {
-  readonly classifyError: ApplyErrorClassifier
   readonly ifUnchanged?: string | undefined
 }
 
@@ -82,7 +79,7 @@ const dryRunPlan = (plan: ApplyPlan): ApplyResult => ({
 
 const applyPlan = Effect.fn("ApplyPlan.run")(function* applyIssuePlan(
   plan: ApplyPlan,
-  options: ApplyOptions,
+  options: ApplyOptions = {},
 ): Effect.fn.Return<ApplyResult, ConflictError> {
   yield* checkSnapshot(plan, options.ifUnchanged)
   const actions: WriteAction[] = []
@@ -107,7 +104,7 @@ const applyPlan = Effect.fn("ApplyPlan.run")(function* applyIssuePlan(
           status: "failed",
           changes: step.changes,
         },
-        cause: options.classifyError(outcome.failure),
+        cause: outcome.failure,
       }
     }
     actions.push(...step.actions)
@@ -126,7 +123,6 @@ const applyPlan = Effect.fn("ApplyPlan.run")(function* applyIssuePlan(
 export {
   type ApplyCommand,
   applyCommands,
-  type ApplyErrorClassifier,
   type ApplyOptions,
   applyPlan,
   type ApplyPlan,

@@ -1,7 +1,6 @@
 import { Effect, Option } from "effect"
 import { Flag } from "effect/cli"
 
-import { classifyPublishError } from "@/cli/error-report"
 import { resolveIssueContext } from "@/cli/issue/context"
 import { decodePublishDocument, emptyPublishDocument } from "@/cli/issue/document"
 import { publishOutput, publishShape } from "@/cli/issue/publish/output"
@@ -46,9 +45,7 @@ const publishSpec = defineCommand("publish", {
       const context = yield* resolveIssueContext({ viewer: true })
       const publisher = yield* IssuePublish
       const plan = yield* publisher.plan(context, document)
-      const result = control.dryRun
-        ? publisher.dryRun(plan)
-        : yield* publisher.execute(plan, classifyPublishError)
+      const result = control.dryRun ? publisher.dryRun(plan) : yield* publisher.execute(plan)
       return publishOutput(result)
     }),
 })
