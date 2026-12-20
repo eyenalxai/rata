@@ -25,7 +25,6 @@ import type { PlatformServices } from "@/app/layer"
 import type { Database } from "@/db/database"
 import type { LinearGatewayShape } from "@/linear/gateway"
 
-import { LinearClient } from "@/api/client"
 import { appLayer } from "@/app/layer"
 import { helpLayer } from "@/cli/help"
 import { Auth } from "@/config/auth"
@@ -72,14 +71,24 @@ const handlerHttp = (handler: Handler) =>
     ),
   )
 
-const httpClient = LayerModule.effect(
-  LinearClient,
-  Effect.gen(function* httpLinearClient() {
-    const auth = yield* Auth
-    const http = yield* HttpClientModule.HttpClient
-    return LinearClient.of(makeClient(http, authKey(auth)))
-  }),
-)
+const scopeGateway = (
+  gateway: LinearGatewayShape,
+  client: LinearGatewayShape["client"],
+): LinearGatewayShape => ({
+  ...gateway,
+  client,
+  withKey: (apiKey) => scopeGateway(gateway.withKey(apiKey), client.withKey(apiKey)),
+})
+
+const httpGateway = (gateway: LinearGatewayShape) =>
+  LayerModule.effect(
+    LinearGateway,
+    Effect.gen(function* httpLinearGateway() {
+      const auth = yield* Auth
+      const http = yield* HttpClientModule.HttpClient
+      return LinearGateway.of(scopeGateway(gateway, makeClient(http, authKey(auth))))
+    }),
+  )
 
 const platformOf = (options: TestAppOptions): LayerModule.Layer<PlatformServices> =>
   LayerModule.mergeAll(
@@ -103,8 +112,14 @@ const testApp = (options: TestAppOptions = {}) => {
       http,
       database: options.database ?? seededDatabaseLayer(options.repositories, options.profiles),
       config: ConfigProvider.layer(ConfigProvider.fromEnvRecord(options.env ?? defaultEnv)),
-      ...(gateway === undefined ? {} : { gateway: LayerModule.succeed(LinearGateway, gateway) }),
-      ...(gateway === undefined || handler === undefined ? {} : { client: httpClient }),
+      ...(gateway === undefined
+        ? {}
+        : {
+            gateway:
+              handler === undefined
+                ? LayerModule.succeed(LinearGateway, gateway)
+                : httpGateway(gateway),
+          }),
     }),
     TestConsole.layer,
     helpLayer,

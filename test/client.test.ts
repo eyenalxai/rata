@@ -5,12 +5,9 @@ import { Clock, ConfigProvider, Effect, Fiber, Layer, Option, Redacted } from "e
 import { HttpClient, HttpClientError, HttpClientResponse } from "effect/http"
 import { TestClock } from "effect/testing"
 
-import type { LinearGateway } from "@/linear/gateway"
-
-import { layer as linearClientLayer, LinearClient } from "@/api/client"
 import { Auth } from "@/config/auth"
 import { userId } from "@/domain/id"
-import { layer as linearGatewayLayer } from "@/linear/gateway"
+import { layer as linearGatewayLayer, LinearGateway } from "@/linear/gateway"
 
 const jsonResponse = (
   body: unknown,
@@ -41,13 +38,10 @@ const authLayer = Layer.succeed(
   }),
 )
 
-const httpClientLayer = (http: HttpClient.HttpClient) => {
-  const gateway = linearGatewayLayer.pipe(
+const httpClientLayer = (http: HttpClient.HttpClient) =>
+  linearGatewayLayer.pipe(
     Layer.provide(Layer.mergeAll(authLayer, Layer.succeed(HttpClient.HttpClient, http))),
   )
-  const client = linearClientLayer.pipe(Layer.provide(gateway))
-  return Layer.merge(gateway, client)
-}
 
 const clientLayer = (handler: (request: HttpClientRequest.HttpClientRequest) => Response) =>
   httpClientLayer(
@@ -107,17 +101,17 @@ const clockedClientLayer = (
   )
 
 const readViewer = Effect.gen(function* readViewer() {
-  const client = yield* LinearClient
-  return yield* client.viewer
+  const gateway = yield* LinearGateway
+  return yield* gateway.viewer
 })
 
-const runViewerFailure = (layer: Layer.Layer<LinearClient | LinearGateway>) =>
+const runViewerFailure = (layer: Layer.Layer<LinearGateway>) =>
   readViewer.pipe(Effect.provide(layer), Effect.flip, Effect.runPromise)
 
-const runStalledViewer = (layer: Layer.Layer<LinearClient | LinearGateway>) =>
+const runStalledViewer = (layer: Layer.Layer<LinearGateway>) =>
   Effect.gen(function* stallRequest() {
-    const client = yield* LinearClient
-    const fiber = yield* client.viewer.pipe(Effect.flip, Effect.forkChild)
+    const gateway = yield* LinearGateway
+    const fiber = yield* gateway.viewer.pipe(Effect.flip, Effect.forkChild)
     yield* TestClock.adjust("30 seconds")
     return yield* Fiber.join(fiber)
   }).pipe(
@@ -129,7 +123,7 @@ const runStalledViewer = (layer: Layer.Layer<LinearClient | LinearGateway>) =>
     Effect.runPromise,
   )
 
-describe("LinearClient", () => {
+describe("LinearGateway", () => {
   test("maps 401 to LinearAuthError without a retry and keeps the server message", async () => {
     let calls = 0
     const error = await runViewerFailure(
@@ -206,8 +200,8 @@ describe("LinearClient", () => {
   test("waits Retry-After before the next attempt", async () => {
     const times: number[] = []
     const error = await Effect.gen(function* waitForRetry() {
-      const client = yield* LinearClient
-      const fiber = yield* client.viewer.pipe(Effect.flip, Effect.forkChild)
+      const gateway = yield* LinearGateway
+      const fiber = yield* gateway.viewer.pipe(Effect.flip, Effect.forkChild)
       yield* TestClock.adjust("10 seconds")
       return yield* Fiber.join(fiber)
     }).pipe(

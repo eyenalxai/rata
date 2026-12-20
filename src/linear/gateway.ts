@@ -22,7 +22,7 @@ import { makeTeamOperations } from "@/linear/operations/team"
 import { makeUserOperations } from "@/linear/operations/user"
 
 type LinearGatewayShape = {
-  // The client is the single raw transport: LinearClient adapts it for writes, reads use the typed operations.
+  // The client is the single raw transport: writes use it, reads use the typed operations.
   readonly client: LinearClientShape
   readonly viewer: Effect.Effect<Viewer, LinearApiError>
   readonly viewerWithKey: (apiKey: Redacted.Redacted) => Effect.Effect<Viewer, LinearApiError>

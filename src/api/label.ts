@@ -10,7 +10,6 @@ import type { LinearApiError } from "@/linear/errors"
 import type { LinearGatewayShape } from "@/linear/gateway"
 import type { MutationRunner } from "@/linear/mutation"
 
-import { LinearClient } from "@/api/client"
 import { createLabelMutation, updateLabelMutation } from "@/api/label/queries"
 import { RepoTeam } from "@/api/repo-team"
 import { isUuid, TeamId } from "@/domain/id"
@@ -223,13 +222,12 @@ const layer = Layer.effect(
   LabelService,
   Effect.gen(function* labelServiceLayer() {
     const gateway = yield* LinearGateway
-    const client = yield* LinearClient
     const repoTeam = yield* RepoTeam
     return LabelService.of({
-      ...makeLabelOperations(gateway, makeMutationRunner(client), repoTeam),
+      ...makeLabelOperations(gateway, makeMutationRunner(gateway.client), repoTeam),
       withKey: (apiKey) => {
-        const scoped = client.withKey(apiKey)
-        return makeLabelOperations(gateway.withKey(apiKey), makeMutationRunner(scoped), repoTeam)
+        const scoped = gateway.withKey(apiKey)
+        return makeLabelOperations(scoped, makeMutationRunner(scoped.client), repoTeam)
       },
     })
   }),
