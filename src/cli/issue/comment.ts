@@ -4,13 +4,12 @@ import { Argument, Flag } from "effect/cli"
 import type { ApplyDocument } from "@/domain/apply"
 
 import { resolveIssueContext } from "@/cli/issue/context"
-import { issueWriteShape, postWriteRead, writeOutput } from "@/cli/issue/write-output"
+import { issueWriteShape, runWritePlan } from "@/cli/issue/write-output"
 import { dryRunFlag } from "@/cli/output"
 import { defineCommand, selectOutput } from "@/cli/spec"
 import { TrackerError } from "@/domain/error"
 import { parseRefOrFail } from "@/domain/issue-ref"
 import { IssueApply } from "@/tracker/apply"
-import { applyPlan, dryRunPlan } from "@/tracker/plan"
 
 const emptyBody = () =>
   new TrackerError({
@@ -73,9 +72,7 @@ const commentSpec = defineCommand("comment", {
       }
       const engine = yield* IssueApply
       const plan = yield* engine.plan(context, input.ref, document, { command: "comment" })
-      const result = control.dryRun ? dryRunPlan(plan) : yield* applyPlan(plan)
-      const outcome = yield* postWriteRead(input.ref, result)
-      return writeOutput(outcome)
+      return yield* runWritePlan(input.ref, plan, control)
     }),
 })
 
