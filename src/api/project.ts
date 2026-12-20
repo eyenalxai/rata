@@ -35,6 +35,12 @@ type ProjectServiceShape = {
     Project,
     LinearApiError | ProjectNotFoundError | ProjectAlreadyDeletedError | ProjectNameAmbiguousError
   >
+  readonly resolveId: (
+    ref: string,
+  ) => Effect.Effect<
+    ProjectId,
+    LinearApiError | ProjectNotFoundError | ProjectAlreadyDeletedError | ProjectNameAmbiguousError
+  >
   readonly resolveTrashed: (
     ref: string,
   ) => Effect.Effect<
@@ -129,6 +135,11 @@ const layer = Layer.effect(
       return yield* resolveProject(ref, "live", alreadyDeletedError)
     })
 
+    const resolveId = Effect.fn("ProjectService.resolveId")(function* resolveLiveId(ref: string) {
+      const project = yield* resolve(ref)
+      return project.id
+    })
+
     const resolveTrashed = Effect.fn("ProjectService.resolveTrashed")(
       function* resolveTrashedProject(ref: string) {
         return yield* resolveProject(ref, "trashed", notDeletedError)
@@ -190,6 +201,7 @@ const layer = Layer.effect(
       delete: deleteProject,
       list,
       resolve,
+      resolveId,
       resolveTrashed,
       restore: restoreProject,
     })

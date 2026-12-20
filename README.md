@@ -692,7 +692,9 @@ issues of the spec, so the set stays together:
 child in one call.
 
 `issue create --project` and `issue list --project` accept a project name or a
-UUID. A wayfinding map stays an issue with child issues.
+UUID. On issue writes, the name must match one live project: an ambiguous name,
+a trashed project and an unknown UUID fail before the mutation. A wayfinding
+map stays an issue with child issues.
 
 ## Labels
 
