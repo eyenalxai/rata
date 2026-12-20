@@ -61,6 +61,28 @@ const createFailureHandler = () =>
     return jsonResponse({ errors: [{ message: `Unexpected query: ${request.query}` }] }, 400)
   })
 
+const createRaceHandler = (
+  existingAfterRead: readonly { id: string; name: string; color: string }[],
+  conflict: () => Response,
+) => {
+  let reads = 0
+  return makeRecorder((request) => {
+    if (isTeamLookup(request.query)) {
+      return jsonResponse({ data: { teams: { nodes: [team], pageInfo } } })
+    }
+    if (Str.includes("query AvailableLabels")(request.query)) {
+      reads += 1
+      return jsonResponse({
+        data: { issueLabels: { nodes: reads === 1 ? [] : existingAfterRead, pageInfo } },
+      })
+    }
+    if (Str.includes("mutation CreateLabel")(request.query)) {
+      return conflict()
+    }
+    return jsonResponse({ errors: [{ message: `Unexpected query: ${request.query}` }] }, 400)
+  })
+}
+
 describe("rata admin label create", () => {
   test("creates a team label with a normalized color", async () => {
     const recorder = createHandler()
@@ -111,6 +133,55 @@ describe("rata admin label create", () => {
       },
     })
     expect(exit.code).toBe(4)
+  })
+
+  test("recovers from a failed create payload when --if-not-exists finds the winner", async () => {
+    const existing = { id: "label-2", name: "Bug", color: "#EB5757" }
+    const recorder = createRaceHandler([existing], () =>
+      jsonResponse({ data: { issueLabelCreate: { success: false, issueLabel: null } } }),
+    )
+    const lines: string[] = []
+    await runLabel(
+      recorder.handler,
+      ["create", "--team", "RAT", "--name", "bug", "--if-not-exists", "--format", "json"],
+      lines,
+    )
+    expect(lastJson(lines)).toEqual({ label: existing, created: false })
+    expect(requestOf(recorder, "mutation CreateLabel")).toBeDefined()
+    expect(
+      Arr.filter(recorder.requests, (request) =>
+        Str.includes("query AvailableLabels")(request.query),
+      ),
+    ).toHaveLength(2)
+  })
+
+  test("recovers from a GraphQL conflict when --if-not-exists finds the winner", async () => {
+    const existing = { id: "label-2", name: "Bug", color: "#EB5757" }
+    const recorder = createRaceHandler([existing], () =>
+      jsonResponse({ errors: [{ message: "Duplicate label name: bug" }] }),
+    )
+    const lines: string[] = []
+    await runLabel(
+      recorder.handler,
+      ["create", "--team", "RAT", "--name", "bug", "--if-not-exists", "--format", "json"],
+      lines,
+    )
+    expect(lastJson(lines)).toEqual({ label: existing, created: false })
+  })
+
+  test("returns not_found when --if-not-exists recovery finds no label", async () => {
+    const recorder = createRaceHandler([], () =>
+      jsonResponse({ errors: [{ message: "Duplicate label name: bug" }] }),
+    )
+    const lines: string[] = []
+    const exit = await runLabel(
+      recorder.handler,
+      ["create", "--team", "RAT", "--name", "bug", "--if-not-exists", "--format", "json"],
+      lines,
+    )
+    expect(lastJson(lines)).toMatchObject({ error: { code: "not_found" } })
+    expect(Arr.join(lines, "\n")).toContain("No label named bug")
+    expect(exit.code).toBe(3)
   })
 
   test("returns the existing label with --if-not-exists", async () => {

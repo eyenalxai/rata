@@ -6,7 +6,7 @@ import type { TeamNotFoundError, TeamResolutionError } from "@/api/team"
 import type { RepoConfigError } from "@/config/repo"
 import type { Label } from "@/domain/label"
 import type { Connection, PageOptions } from "@/linear/connection"
-import type { LinearApiError } from "@/linear/errors"
+import type { LinearApiError, LinearGraphQLError } from "@/linear/errors"
 import type { LinearGatewayShape } from "@/linear/gateway"
 import type { MutationRunner } from "@/linear/mutation"
 
@@ -169,7 +169,7 @@ const makeLabelOperations = (
     if (options.color !== undefined) {
       input.color = options.color
     }
-    const label = yield* mutations.run({
+    const created = mutations.run({
       document: createLabelMutation,
       variables: { input },
       response: Schema.Struct({ issueLabelCreate: LabelPayload }),
@@ -178,7 +178,21 @@ const makeLabelOperations = (
       message: `Linear did not create the label ${options.name}.`,
       failure: (message) => new LabelCreateError({ labelName: options.name, message }),
     })
-    return { label, created: true }
+    if (options.ifNotExists !== true) {
+      return { label: yield* created, created: true }
+    }
+    const existingAfterConflict = byName(teamId, options.name).pipe(
+      Effect.map((label) => ({ label, created: false })),
+    )
+    return yield* created.pipe(
+      Effect.map((label) => ({ label, created: true })),
+      Effect.catchTag("LabelCreateError", () => existingAfterConflict),
+      Effect.catchIf(
+        (error): error is LinearGraphQLError =>
+          error._tag === "LinearGraphQLError" && error.code === "conflict",
+        () => existingAfterConflict,
+      ),
+    )
   })
 
   const update = Effect.fn("LabelService.update")(function* updateLabel(
