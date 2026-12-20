@@ -9,7 +9,7 @@ import { confirm } from "@/cli/confirm"
 import { arrayField, objectField, scalarField } from "@/cli/field/shape"
 import { requirePageSize } from "@/cli/input"
 import { afterFlag, allFlag, limitFlag } from "@/cli/list-flags"
-import { nextPageHint } from "@/cli/output"
+import { nextPageHint, warningLine } from "@/cli/output"
 import {
   collectionOutput,
   defineCommand,
@@ -17,7 +17,8 @@ import {
   selectOutput,
   textOutput,
 } from "@/cli/spec"
-import { currentDirectory, RepoConfigService } from "@/config/repo"
+import { ContextResolver } from "@/context/resolve"
+import { requireTeamError } from "@/context/team-error"
 import { machineTimezone } from "@/domain/timezone"
 
 const optionalText = (name: string, description: string) =>
@@ -226,18 +227,29 @@ const teamShowSpec = defineCommand("show", {
   output: selectOutput(teamDetailShape),
   run: (input) =>
     Effect.gen(function* showTeam() {
-      const repoConfig = yield* RepoConfigService
-      const directory = yield* currentDirectory
-      const readConfig = yield* repoConfig.read(directory)
-      const linked = Option.getOrUndefined(readConfig)
-      const ref = Option.isSome(input.ref) ? input.ref.value : linked?.team
-      if (ref === undefined) {
+      if (Option.isSome(input.ref)) {
+        const teams = yield* TeamService
+        const detail = yield* teams.details(input.ref.value)
+        return {
+          kind: "resource",
+          value: detail,
+          text: [showTeamText(detail)],
+        }
+      }
+      const contexts = yield* ContextResolver
+      const context = yield* contexts.resolve({ viewer: false })
+      if (context.warning !== null) {
+        yield* warningLine(context.warning)
+      }
+      if (context.team === null) {
+        if (context.teamMissing) {
+          return yield* requireTeamError(true, context.storedTeam)
+        }
         return yield* new TeamResolutionError({
           message: "No team. Pass a team key or id, or run `rata admin link`.",
         })
       }
-      const teams = yield* TeamService
-      const detail = yield* teams.details(ref)
+      const detail = context.team.detail
       return {
         kind: "resource",
         value: detail,

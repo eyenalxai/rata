@@ -71,6 +71,23 @@ describe("issue list team default", () => {
     })
   })
 
+  test("fails not_found for a missing team UUID flag", async () => {
+    const missingId = "11111111-1111-1111-1111-111111111111"
+    const lines: string[] = []
+    const exit = await runIssue(
+      withTeamLookup(() => {
+        throw new Error("a missing team must fail before reading issues")
+      }),
+      ["list", "--team", missingId, "--format", "json"],
+      lines,
+    )
+
+    expect(exit.code).toBe(3)
+    expect(lastJson(lines)).toMatchObject({
+      error: { code: "not_found", message: `No team with id ${missingId}.` },
+    })
+  })
+
   test("fails without a link and without a team", async () => {
     const lines: string[] = []
     const exit = await runIssue(emptyIssues, ["list", "--format", "json"], lines, [])

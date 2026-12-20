@@ -26,7 +26,8 @@ const labels = [
   { id: "l-bug", name: "bug", color: "#EB5757", teamId: "00000000-0000-0000-0000-000000000001" },
 ]
 
-const linked: readonly RepositorySeed[] = [{ key: process.cwd(), team: "RAT" }]
+const linkedTeam = teamId("00000000-0000-0000-0000-000000000001")
+const linked: readonly RepositorySeed[] = [{ key: process.cwd(), team: "RAT", teamId: linkedTeam }]
 
 const runDefaults = <A, E>(
   repositorySeed: readonly RepositorySeed[],
@@ -94,7 +95,7 @@ describe("IssueDefaultsService.set", () => {
     )
 
     expect(result.error._tag).toBe("AssigneeInputError")
-    expect(result.stored).toEqual(Option.some({ team: "RAT" }))
+    expect(result.stored).toEqual(Option.some({ team: "RAT", teamId: linkedTeam }))
   })
 
   test("rejects an unknown assignee UUID and leaves the stored config unchanged", async () => {
@@ -112,12 +113,12 @@ describe("IssueDefaultsService.set", () => {
     )
 
     expect(result.error._tag).toBe("AssigneeNotFoundError")
-    expect(result.stored).toEqual(Option.some({ team: "RAT" }))
+    expect(result.stored).toEqual(Option.some({ team: "RAT", teamId: linkedTeam }))
   })
 
   test("rejects a carried invalid stored assignee without writing", async () => {
     const result = await runDefaults(
-      [{ key: process.cwd(), team: "RAT", defaultAssignee: "alice" }],
+      [{ key: process.cwd(), team: "RAT", teamId: linkedTeam, defaultAssignee: "alice" }],
       Effect.gen(function* setDefaults() {
         const service = yield* IssueDefaultsService
         const repoConfig = yield* RepoConfigService
@@ -128,7 +129,9 @@ describe("IssueDefaultsService.set", () => {
     )
 
     expect(result.error._tag).toBe("AssigneeInputError")
-    expect(result.stored).toEqual(Option.some({ team: "RAT", defaultAssignee: "alice" }))
+    expect(result.stored).toEqual(
+      Option.some({ team: "RAT", teamId: linkedTeam, defaultAssignee: "alice" }),
+    )
   })
 
   test("fails with not_found and writes nothing for a missing label", async () => {
@@ -149,6 +152,39 @@ describe("IssueDefaultsService.set", () => {
     )
   })
 
+  test("rejects a legacy key-only link with a relink error", async () => {
+    const error = await runDefaults(
+      [{ key: process.cwd(), team: "RAT" }],
+      Effect.gen(function* setDefaults() {
+        const service = yield* IssueDefaultsService
+        return yield* Effect.flip(service.set({ priority: "high" }))
+      }),
+    )
+
+    expect(error._tag).toBe("TeamNotFoundError")
+    if (error._tag === "TeamNotFoundError") {
+      expect(error.key).toBe("RAT")
+    }
+  })
+
+  test("repairs a canonical stale link before writing defaults", async () => {
+    const result = await runDefaults(
+      [{ key: process.cwd(), team: "OLD", teamId: linkedTeam }],
+      Effect.gen(function* setDefaults() {
+        const service = yield* IssueDefaultsService
+        const repoConfig = yield* RepoConfigService
+        const defaults = yield* service.set({ priority: "high" })
+        const stored = yield* repoConfig.read(process.cwd())
+        return { defaults, stored }
+      }),
+    )
+
+    expect(result.defaults.priority).toBe("high")
+    expect(result.stored).toEqual(
+      Option.some({ team: "RAT", teamId: linkedTeam, defaultPriority: "high" }),
+    )
+  })
+
   test("fails with not_linked without a repository link", async () => {
     const error = await runDefaults(
       [],
@@ -163,7 +199,15 @@ describe("IssueDefaultsService.set", () => {
 
   test("clears a field with none and writes nothing on a dry run", async () => {
     const result = await runDefaults(
-      [{ key: process.cwd(), team: "RAT", defaultAssignee: "me", defaultPriority: 3 }],
+      [
+        {
+          key: process.cwd(),
+          team: "RAT",
+          teamId: linkedTeam,
+          defaultAssignee: "me",
+          defaultPriority: 3,
+        },
+      ],
       Effect.gen(function* setDefaults() {
         const service = yield* IssueDefaultsService
         const repoConfig = yield* RepoConfigService
@@ -188,7 +232,7 @@ describe("IssueDefaultsService.set", () => {
 describe("IssueDefaultsService.show", () => {
   test("rejects an invalid stored default assignee", async () => {
     const result = await runDefaults(
-      [{ key: process.cwd(), team: "RAT", defaultAssignee: "alice" }],
+      [{ key: process.cwd(), team: "RAT", teamId: linkedTeam, defaultAssignee: "alice" }],
       Effect.gen(function* showDefaults() {
         const service = yield* IssueDefaultsService
         const repoConfig = yield* RepoConfigService
@@ -199,14 +243,16 @@ describe("IssueDefaultsService.show", () => {
     )
 
     expect(result.error._tag).toBe("AssigneeInputError")
-    expect(result.stored).toEqual(Option.some({ team: "RAT", defaultAssignee: "alice" }))
+    expect(result.stored).toEqual(
+      Option.some({ team: "RAT", teamId: linkedTeam, defaultAssignee: "alice" }),
+    )
   })
 })
 
 describe("IssueDefaultsService.unset", () => {
   test("rejects a carried invalid stored assignee without writing", async () => {
     const result = await runDefaults(
-      [{ key: process.cwd(), team: "RAT", defaultAssignee: "alice" }],
+      [{ key: process.cwd(), team: "RAT", teamId: linkedTeam, defaultAssignee: "alice" }],
       Effect.gen(function* unsetDefaults() {
         const service = yield* IssueDefaultsService
         const repoConfig = yield* RepoConfigService
@@ -219,12 +265,14 @@ describe("IssueDefaultsService.unset", () => {
     )
 
     expect(result.error._tag).toBe("AssigneeInputError")
-    expect(result.stored).toEqual(Option.some({ team: "RAT", defaultAssignee: "alice" }))
+    expect(result.stored).toEqual(
+      Option.some({ team: "RAT", teamId: linkedTeam, defaultAssignee: "alice" }),
+    )
   })
 
   test("clears an invalid stored assignee when unsetting the assignee", async () => {
     const result = await runDefaults(
-      [{ key: process.cwd(), team: "RAT", defaultAssignee: "alice" }],
+      [{ key: process.cwd(), team: "RAT", teamId: linkedTeam, defaultAssignee: "alice" }],
       Effect.gen(function* unsetDefaults() {
         const service = yield* IssueDefaultsService
         const repoConfig = yield* RepoConfigService
@@ -239,7 +287,7 @@ describe("IssueDefaultsService.unset", () => {
     )
 
     expect(result.defaults).toEqual({ assignee: null, labels: [], priority: null })
-    expect(result.stored).toEqual(Option.some({ team: "RAT" }))
+    expect(result.stored).toEqual(Option.some({ team: "RAT", teamId: linkedTeam }))
   })
 
   test("clears only the named fields", async () => {
@@ -248,6 +296,7 @@ describe("IssueDefaultsService.unset", () => {
         {
           key: process.cwd(),
           team: "RAT",
+          teamId: linkedTeam,
           defaultAssignee: "me",
           defaultLabels: ["enhancement"],
           defaultPriority: 3,
@@ -283,7 +332,15 @@ describe("IssueDefaultsService.unset", () => {
 
   test("does not write on a dry run", async () => {
     const result = await runDefaults(
-      [{ key: process.cwd(), team: "RAT", defaultLabels: ["enhancement"], defaultPriority: 3 }],
+      [
+        {
+          key: process.cwd(),
+          team: "RAT",
+          teamId: linkedTeam,
+          defaultLabels: ["enhancement"],
+          defaultPriority: 3,
+        },
+      ],
       Effect.gen(function* unsetDefaults() {
         const service = yield* IssueDefaultsService
         const repoConfig = yield* RepoConfigService
@@ -300,7 +357,12 @@ describe("IssueDefaultsService.unset", () => {
 
     expect(result.plan).toEqual({ assignee: null, labels: [], priority: "medium" })
     expect(result.stored).toEqual(
-      Option.some({ team: "RAT", defaultLabels: ["enhancement"], defaultPriority: "medium" }),
+      Option.some({
+        team: "RAT",
+        teamId: linkedTeam,
+        defaultLabels: ["enhancement"],
+        defaultPriority: "medium",
+      }),
     )
   })
 })

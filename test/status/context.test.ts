@@ -35,7 +35,9 @@ describe("status context", () => {
       {
         http: fake.handler,
         profiles,
-        repositories: [{ key: process.cwd(), teamId: "00000000-0000-0000-0000-000000000001" }],
+        repositories: [
+          { key: process.cwd(), team: "RAT", teamId: "00000000-0000-0000-0000-000000000001" },
+        ],
         stdio: {
           args: Effect.succeed(["--format", "json"]),
           stdoutIsTerminal: Effect.succeed(true),
@@ -96,7 +98,9 @@ describe("status context", () => {
     const lines: string[] = []
     await runStatus(fake.handler, ["--format", "json"], lines, {
       profiles,
-      repositories: [{ key: process.cwd(), teamId: "00000000-0000-0000-0000-000000000001" }],
+      repositories: [
+        { key: process.cwd(), team: "RAT", teamId: "00000000-0000-0000-0000-000000000001" },
+      ],
     })
 
     expect(lastJson(lines)).toMatchObject({
@@ -111,7 +115,9 @@ describe("status context", () => {
     const credential = cacheCredential("test-key")
     const fetchedAt = await now()
     await runStatus(fake.handler, ["--format", "json", "--refresh"], lines, {
-      repositories: [{ key: process.cwd(), teamId: "00000000-0000-0000-0000-000000000001" }],
+      repositories: [
+        { key: process.cwd(), team: "RAT", teamId: "00000000-0000-0000-0000-000000000001" },
+      ],
       cache: {
         teams: [
           {

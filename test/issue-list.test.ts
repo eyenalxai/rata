@@ -94,7 +94,7 @@ const run = <A, E>(
   runTest(
     {
       gateway: makeMemoryGateway(memorySeed),
-      repositories: [{ key: process.cwd(), team: "RAT" }],
+      repositories: [{ key: process.cwd(), team: "RAT", teamId: team.id }],
     },
     effect,
   )

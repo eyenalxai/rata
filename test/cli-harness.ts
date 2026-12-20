@@ -25,7 +25,9 @@ type MemoryCliOptions = CliOptions & {
   readonly gateway?: LinearGatewayShape | undefined
 }
 
-const defaultRepositories: readonly RepositorySeed[] = [{ key: process.cwd(), team: "RAT" }]
+const defaultRepositories: readonly RepositorySeed[] = [
+  { key: process.cwd(), team: "RAT", teamId: "00000000-0000-0000-0000-000000000001" },
+]
 
 const commandRoot = <Name extends string, Input, ContextInput, E, R>(
   command: CliCommand.Command<Name, Input, ContextInput, E, R>,

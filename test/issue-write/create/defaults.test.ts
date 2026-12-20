@@ -63,6 +63,7 @@ const seed = [
   {
     key: process.cwd(),
     team: "RAT",
+    teamId: "00000000-0000-0000-0000-000000000001",
     defaultAssignee: "me",
     defaultLabels: ["enhancement"],
     defaultPriority: 3,

@@ -956,15 +956,19 @@ each action carries `action`, `target`, `status` and `changes`.
 returns its `data`.
 
 The key resolves as `LINEAR_API_KEY`, the repository `workspace`, then
-`default`. A stored team resolves by UUID, key, then name. A stale UUID or key
-that resolves is repaired with a warning; `status` keeps the warning. A warm
-cache can serve the stored UUID for up to seven days; `--refresh` revalidates
-it. A link invalidates the cached detail of the linked team. A warm repair
-writes only the team UUID and never writes a cached key over the linked key. A
-cache write or invalidation failure warns and does not fail the command. A
-team that no longer exists fails a read with `not_found` and the repair
-hint; `status` exits 0 with `team`, `defaults` and `cache` at `null` and
-`states` and `labels` empty.
+`default`. The repository config stores the linked team as a canonical key and
+UUID pair. A stored canonical pair resolves by UUID, then by key. A stale
+canonical key or UUID that resolves is repaired once with a warning; `status`
+keeps the warning. Legacy key-only, UUID-in-key and team-name links are rejected
+with a relink hint. A warm cache can serve the stored UUID for up to seven days
+and never writes a cached key over the linked key; `--refresh` revalidates it. A
+link invalidates the cached detail of the linked team. A cache write or
+invalidation failure warns and does not fail the command. A team that no longer
+exists fails a read with `not_found` and the repair hint; `status` exits 0 with
+`team`, `defaults` and `cache` at `null` and `states` and `labels` empty.
+Team-scoped admin commands (`admin label`, `admin project`, `admin config` and
+`admin team show`) resolve the linked team and team flags through the same
+module; a missing team UUID passed as a team flag fails `not_found`.
 
 `status` carries `states` and `labels` from the cache, `cache.ageSeconds`, and
 the stale-link warning. An unknown state or label refreshes the context once,
@@ -984,7 +988,8 @@ repository is linked. A write that repairs a stale link prints the warning, as
 ## Teams, projects and labels
 
 `admin team list [--limit] [--after] [--all]`; `admin team show [<ref>]` gives
-states, labels, members and priorities; `admin team create --name <name>
+states, labels, members and priorities (without a reference it resolves the
+linked team, and a team reference or UUID flag is validated by lookup); `admin team create --name <name>
 [--key]`; `admin team delete <key> [--yes]`. `admin project list [--team]
 [--include-archived] [--limit] [--after] [--all]`; `admin project create --name
 <name> [--team]`; `admin project delete <ref> [--yes]`; `admin project restore

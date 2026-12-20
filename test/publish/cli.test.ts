@@ -381,7 +381,14 @@ describe("issue publish", () => {
   test("a retry with a repo default label reports no label change", async () => {
     const seedValue = seed()
     const gateway = makeMemoryGateway(seedValue)
-    const repositories = [{ key: process.cwd(), team: "RAT", defaultLabels: ["ready-for-agent"] }]
+    const repositories = [
+      {
+        key: process.cwd(),
+        team: "RAT",
+        teamId: "00000000-0000-0000-0000-000000000001",
+        defaultLabels: ["ready-for-agent"],
+      },
+    ]
 
     const { lines: first } = await runPublish(
       seedValue,

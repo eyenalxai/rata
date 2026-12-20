@@ -20,7 +20,7 @@ import {
   projectDeleteMutation,
   projectUnarchiveMutation,
 } from "@/api/project/query"
-import { RepoTeam } from "@/api/repo-team"
+import { ContextResolver } from "@/context/resolve"
 import { isUuid, projectId } from "@/domain/id"
 import { collectConnection, pageSize } from "@/linear/connection"
 import { ProjectArchivePayload, ProjectCreatePayload } from "@/linear/decode/project"
@@ -61,7 +61,7 @@ const layer = Layer.effect(
   ProjectService,
   Effect.gen(function* projectServiceLayer() {
     const gateway = yield* LinearGateway
-    const repoTeam = yield* RepoTeam
+    const contexts = yield* ContextResolver
     const mutations = makeGatewayMutationRunner(gateway)
 
     const list = Effect.fn("ProjectService.list")(function* listProjects(
@@ -176,8 +176,13 @@ const layer = Layer.effect(
       const requested = options.teams !== undefined && options.teams.length > 0 ? options.teams : []
       const teamIds =
         requested.length > 0
-          ? yield* Effect.forEach(requested, (team) => repoTeam.resolve(team), { concurrency: 1 })
-          : [yield* repoTeam.resolve()]
+          ? yield* Effect.forEach(
+              requested,
+              (team) =>
+                contexts.resolveTeam({ team }).pipe(Effect.map((resolved) => resolved.team.id)),
+              { concurrency: 1 },
+            )
+          : [(yield* contexts.resolveTeam()).team.id]
       const input: Record<string, unknown> = { name: options.name, teamIds }
       if (options.description !== undefined) {
         input.description = options.description
