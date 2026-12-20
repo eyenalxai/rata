@@ -13,7 +13,13 @@ const layer = Layer.effect(
   IssueWriter,
   Effect.gen(function* issueWriterLayer() {
     const stack = yield* IssueWriteStack
-    return IssueWriter.of(makeCreateWrites(stack))
+    return IssueWriter.of(
+      makeCreateWrites({
+        contexts: stack.contexts,
+        mutations: stack.mutations,
+        resolvers: stack.resolvers,
+      }),
+    )
   }),
 )
 

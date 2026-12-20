@@ -12,7 +12,7 @@ import { teamCreateMutation, teamDeleteMutation, teamUpdateMutation } from "@/ap
 import { isUuid, teamId } from "@/domain/id"
 import { DeletePayload, TeamWritePayload } from "@/linear/decode/team"
 import { LinearGateway } from "@/linear/gateway"
-import { makeMutationRunner, mutationValue } from "@/linear/mutation"
+import { makeGatewayMutationRunner, mutationValue } from "@/linear/mutation"
 
 class TeamNotFoundError extends Schema.TaggedError<
   TeamNotFoundError,
@@ -179,10 +179,10 @@ const layer = Layer.effect(
   Effect.gen(function* teamServiceLayer() {
     const gateway = yield* LinearGateway
     return TeamService.of({
-      ...makeTeamOperations(gateway, makeMutationRunner(gateway.client)),
+      ...makeTeamOperations(gateway, makeGatewayMutationRunner(gateway)),
       withKey: (apiKey) => {
         const scoped = gateway.withKey(apiKey)
-        return makeTeamOperations(scoped, makeMutationRunner(scoped.client))
+        return makeTeamOperations(scoped, makeGatewayMutationRunner(scoped))
       },
     })
   }),

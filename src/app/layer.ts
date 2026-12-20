@@ -70,7 +70,7 @@ const appLayer = (adapters: AppAdapters) => {
   )
   const apply = issueApplyLayer.pipe(Layer.provide(Layer.mergeAll(writeStack, reader)))
   const workflow = issueWorkflowLayer.pipe(Layer.provide(Layer.mergeAll(reader, apply)))
-  const publish = issuePublishLayer.pipe(Layer.provide(writeStack))
+  const publish = issuePublishLayer.pipe(Layer.provide(Layer.mergeAll(writeStack, gateway)))
   const writer = issueWriterLayer.pipe(Layer.provide(writeStack))
   const defaults = issueDefaultsLayer.pipe(
     Layer.provide(Layer.mergeAll(labels, repoConfig, repoTeam, contextResolver, gateway)),

@@ -80,7 +80,12 @@ const layer = Layer.effect(
   Effect.gen(function* issueApplyLayer() {
     const stack = yield* IssueWriteStack
     const reader = yield* IssueReader
-    const dependencies: ApplyDependencies = { ...stack, reader }
+    const dependencies: ApplyDependencies = {
+      comments: stack.comments,
+      mutations: stack.mutations,
+      reader,
+      resolvers: stack.resolvers,
+    }
     return IssueApply.of({
       plan: (context, ref, document, options = {}) =>
         makePlan(options.command ?? "apply", dependencies, context, ref, document, options),

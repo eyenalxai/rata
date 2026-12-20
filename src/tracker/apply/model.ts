@@ -2,9 +2,9 @@ import type { ApplyDocument, ApplyRelations } from "@/domain/apply"
 import type { IssueWorkingSetFull } from "@/tracker/model"
 import type { ApplyCommand } from "@/tracker/plan"
 import type { IssueReader } from "@/tracker/read"
-import type { IssueWriteStackShape } from "@/tracker/write/stack"
+import type { IssueApplyStack } from "@/tracker/write/stack"
 
-type ApplyDependencies = IssueWriteStackShape & {
+type ApplyDependencies = IssueApplyStack & {
   readonly reader: IssueReader["Service"]
 }
 

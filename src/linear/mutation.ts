@@ -99,4 +99,11 @@ const makeMutationRunner = (client: LinearClientShape): MutationRunner => {
   return { run, runUnit }
 }
 
-export { makeMutationRunner, type MutationRunner, mutationValue }
+type MutationGateway = {
+  readonly client: LinearClientShape
+}
+
+const makeGatewayMutationRunner = (gateway: MutationGateway): MutationRunner =>
+  makeMutationRunner(gateway.client)
+
+export { makeGatewayMutationRunner, makeMutationRunner, type MutationRunner, mutationValue }

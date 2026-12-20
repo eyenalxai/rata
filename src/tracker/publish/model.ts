@@ -6,9 +6,10 @@ import type { TeamId } from "@/domain/id"
 import type { PlanStatus, WriteAction } from "@/domain/plan"
 import type { Priority } from "@/domain/priority"
 import type { PublishDocument, PublishKind } from "@/domain/publish"
+import type { LinearGatewayShape } from "@/linear/gateway"
 import type { IssueSummary } from "@/tracker/model"
 import type { IssueWriteFailure } from "@/tracker/write/model"
-import type { IssueWriteStackShape } from "@/tracker/write/stack"
+import type { IssuePublishStack } from "@/tracker/write/stack"
 
 const publishBatchSize = 50
 
@@ -126,7 +127,9 @@ type PublishDryRunResult = PublishResultBase & {
 
 type PublishResult = PublishExecutionResult | PublishDryRunResult
 
-type PublishDependencies = Pick<IssueWriteStackShape, "contexts" | "gateway" | "resolvers">
+type PublishDependencies = IssuePublishStack & {
+  readonly gateway: LinearGatewayShape
+}
 
 type PublishPlanError = IssueWriteFailure | TrackerError
 

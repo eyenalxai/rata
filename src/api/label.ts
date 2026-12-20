@@ -17,7 +17,7 @@ import { findLabelByName } from "@/domain/label"
 import { collectConnection, pageSize } from "@/linear/connection"
 import { LabelPayload } from "@/linear/decode/label"
 import { LinearGateway } from "@/linear/gateway"
-import { makeMutationRunner, mutationValue } from "@/linear/mutation"
+import { makeGatewayMutationRunner, mutationValue } from "@/linear/mutation"
 
 class LabelNotFoundError extends Schema.TaggedError<
   LabelNotFoundError,
@@ -224,10 +224,10 @@ const layer = Layer.effect(
     const gateway = yield* LinearGateway
     const repoTeam = yield* RepoTeam
     return LabelService.of({
-      ...makeLabelOperations(gateway, makeMutationRunner(gateway.client), repoTeam),
+      ...makeLabelOperations(gateway, makeGatewayMutationRunner(gateway), repoTeam),
       withKey: (apiKey) => {
         const scoped = gateway.withKey(apiKey)
-        return makeLabelOperations(scoped, makeMutationRunner(scoped.client), repoTeam)
+        return makeLabelOperations(scoped, makeGatewayMutationRunner(scoped), repoTeam)
       },
     })
   }),
