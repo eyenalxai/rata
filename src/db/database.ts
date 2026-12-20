@@ -96,6 +96,11 @@ const openDatabase = (
   scope: Scope.Scope,
 ): Effect.Effect<OpenDatabase, DatabaseError> =>
   Effect.gen(function* openStoredDatabase() {
+    const openFailure = (cause: unknown) =>
+      new DatabaseError({
+        message: `Could not open the database at ${file}.`,
+        cause,
+      })
     const directory = path.dirname(file)
     yield* fs
       .makeDirectory(directory, { recursive: true, mode: 0o700 })
@@ -108,21 +113,8 @@ const openDatabase = (
       SqliteClient.layer({ filename: file }),
       scope,
     ).pipe(
-      Effect.mapError(
-        (error) =>
-          new DatabaseError({
-            message: `Could not open the database at ${file}.`,
-            cause: error,
-          }),
-      ),
-      Effect.catchDefect((defect) =>
-        Effect.fail(
-          new DatabaseError({
-            message: `Could not open the database at ${file}.`,
-            cause: defect,
-          }),
-        ),
-      ),
+      Effect.mapError(openFailure),
+      Effect.catchDefect((defect) => Effect.fail(openFailure(defect))),
     )
     const drizzle = yield* makeWithDefaults().pipe(Effect.provideContext(clientContext))
     yield* fs.chmod(file, 0o600).pipe(Effect.mapError(describeStoreFailure("secure")(file)))
