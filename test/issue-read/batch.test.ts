@@ -1,9 +1,8 @@
 import { lastJson, lastJsonRecord, runIssueMemory } from "@test/cli-harness"
+import { withIssueId } from "@test/fake-linear/gateway/model"
 import { documentOf, makeIssue, seed } from "@test/issue-read/fixtures"
 import { describe, expect, test } from "bun:test"
 import { Array as Arr, Option, Schema } from "effect"
-
-import { issueId } from "@/domain/id"
 
 const ItemsDocument = Schema.Struct({
   items: Schema.Array(Schema.Struct({ identifier: Schema.String })),
@@ -81,7 +80,7 @@ describe("issue <ref>...", () => {
   test("looks up an issue by an uppercase UUID", async () => {
     const uuid = "5f0c1f2a-3b4c-4d5e-8f90-1234567890ab"
     const issue = makeIssue({ identifier: "RAT-30", title: "UUID issue" })
-    const seeded = { ...issue, summary: { ...issue.summary, id: issueId(uuid) } }
+    const seeded = withIssueId(issue, uuid)
     const lines: string[] = []
     await runIssueMemory(
       seed([seeded]),

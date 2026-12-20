@@ -3,7 +3,7 @@ import { createHash } from "node:crypto"
 
 import type { CommentId, IssueId } from "@/domain/id"
 
-import { commentId } from "@/domain/id"
+import { canonicalUuid, commentId } from "@/domain/id"
 
 // Linear accepts a client id only as a UUIDv4: RFC 4122 fixes version 4 and variant 10xx.
 const withVersionNibble = (hex: string): string =>
@@ -20,7 +20,7 @@ const withVariantNibble = (hex: string): string => {
 
 const dedupeCommentId = (issueId: IssueId, key: string): CommentId => {
   const hex = createHash("sha256")
-    .update(`${Str.toLowerCase(issueId)}\0${key}`)
+    .update(`${canonicalUuid(issueId)}\0${key}`)
     .digest("hex")
   const versioned = withVersionNibble(hex)
   const tail = withVariantNibble(hex)

@@ -12,6 +12,8 @@ import type { Project } from "@/linear/decode/project"
 import type { Team, TeamLabel, TeamMember, TeamPriority, TeamState } from "@/linear/decode/team"
 import type { Viewer } from "@/linear/decode/viewer"
 
+import { issueId } from "@/domain/id"
+
 type MemoryIssue = {
   readonly summary: IssueSummaryNode
   readonly description: string | null
@@ -73,6 +75,11 @@ const defaultPriorities: readonly TeamPriority[] = [
   { priority: 4, label: "Low" },
 ]
 
+const withIssueId = (issue: MemoryIssue, id: string): MemoryIssue => ({
+  ...issue,
+  summary: { ...issue.summary, id: issueId(id) },
+})
+
 export {
   defaultPriorities,
   type MemoryIssue,
@@ -82,4 +89,5 @@ export {
   type MemorySeed,
   type MemoryTeam,
   type MemoryWorkspace,
+  withIssueId,
 }

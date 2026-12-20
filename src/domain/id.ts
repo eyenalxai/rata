@@ -1,8 +1,10 @@
-import { Brand, Schema } from "effect"
+import { Brand, Schema, String as Str } from "effect"
 
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu
 
 const isUuid = (value: string): boolean => uuidPattern.test(value)
+
+const canonicalUuid = (value: string): string => Str.toLowerCase(value)
 
 const WorkspaceId = Schema.String.pipe(Schema.brand("WorkspaceId"))
 type WorkspaceId = typeof WorkspaceId.Type
@@ -51,6 +53,7 @@ const relationId = Brand.nominal<RelationId>()
 export {
   attachmentId,
   AttachmentId,
+  canonicalUuid,
   commentId,
   CommentId,
   isUuid,

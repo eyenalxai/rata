@@ -11,23 +11,17 @@ import {
 } from "@test/apply/fixtures"
 import { lastJson, runIssueMemory, runRootMemory } from "@test/cli-harness"
 import { makeMemoryGateway } from "@test/fake-linear/gateway/memory"
+import { withIssueId } from "@test/fake-linear/gateway/model"
 import { describe, expect, test } from "bun:test"
 import { Option, Schema, Stream } from "effect"
 
 import type { LinearGatewayShape } from "@/linear/gateway"
-
-import { issueId } from "@/domain/id"
 
 const recordOf = (value: unknown): Record<string, unknown> =>
   Option.getOrThrow(Schema.decodeUnknownOption(Schema.Record(Schema.String, Schema.Unknown))(value))
 
 const resultOf = (lines: readonly string[]): Record<string, unknown> =>
   recordOf(recordOf(lastJson(lines)).result)
-
-const withIssueId = (issue: MemoryIssue, id: string): MemoryIssue => ({
-  ...issue,
-  summary: { ...issue.summary, id: issueId(id) },
-})
 
 const runApply = async (
   seedValue: MemorySeed,
