@@ -12,10 +12,9 @@ const temporaryDirectory = async (): Promise<string> => {
 }
 
 const exists = async (file: string): Promise<boolean> =>
-  access(file).then(
-    () => true,
-    () => false,
-  )
+  access(file)
+    .then(() => true)
+    .catch(() => false)
 
 afterEach(async () => {
   await Promise.all(

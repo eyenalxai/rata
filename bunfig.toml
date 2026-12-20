@@ -4,4 +4,16 @@ exact = true
 minimumReleaseAge = 259200
 # The Effect family is excluded so the project can track new v4 releases
 # without the quarantine window.
-minimumReleaseAgeExcludes = ["effect", "@effect/platform-bun"]
+minimumReleaseAgeExcludes = [
+  "effect",
+  "@effect/platform-bun",
+  # Remove after 2026-12-22, when @effect/tsgo@0.79.0 passes the 3-day gate.
+  "@effect/tsgo@0.79.0",
+  "@effect/tsgo-linux-x64@0.79.0",
+  "@effect/tsgo-linux-arm64@0.79.0",
+  "@effect/tsgo-linux-arm@0.79.0",
+  "@effect/tsgo-darwin-x64@0.79.0",
+  "@effect/tsgo-darwin-arm64@0.79.0",
+  "@effect/tsgo-win32-x64@0.79.0",
+  "@effect/tsgo-win32-arm64@0.79.0",
+]

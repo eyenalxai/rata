@@ -61,10 +61,7 @@ type ApplyOptions = {
 const planStatus = (steps: readonly ApplyStep[]): PlanStatus =>
   steps.some((step) => step.status === "updated") ? "updated" : "skipped"
 
-const checkSnapshot = (
-  plan: ApplyPlan,
-  ifUnchanged?: string,
-): Effect.Effect<void, ConflictError> =>
+const checkSnapshot = (plan: ApplyPlan, ifUnchanged?: string): Effect.Effect<void, ConflictError> =>
   ifUnchanged === undefined || ifUnchanged === plan.snapshot
     ? Effect.void
     : Effect.fail(
