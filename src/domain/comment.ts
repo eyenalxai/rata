@@ -19,7 +19,9 @@ const withVariantNibble = (hex: string): string => {
 }
 
 const dedupeCommentId = (issueId: IssueId, key: string): CommentId => {
-  const hex = createHash("sha256").update(`${issueId}\0${key}`).digest("hex")
+  const hex = createHash("sha256")
+    .update(`${Str.toLowerCase(issueId)}\0${key}`)
+    .digest("hex")
   const versioned = withVersionNibble(hex)
   const tail = withVariantNibble(hex)
   return commentId(

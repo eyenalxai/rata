@@ -1,4 +1,4 @@
-import { Array as Arr, Effect, Result, Schema, String as Str } from "effect"
+import { Array as Arr, Effect, Result, Schema, SchemaTransformation, String as Str } from "effect"
 
 import { uuidPattern } from "@/domain/id"
 
@@ -20,6 +20,7 @@ const IssueUuid = Schema.String.pipe(
       message: "Expected an issue UUID",
     }),
   ),
+  Schema.decode(SchemaTransformation.toLowerCase()),
 )
 
 const IssueRef = Schema.Union([IssueIdentifier, IssueUuid]).pipe(Schema.brand("IssueRef"))

@@ -35,6 +35,10 @@ describe("parseIssueRef", () => {
     expectRef(uuid, uuid)
   })
 
+  test("normalizes an uppercase UUID to lowercase", () => {
+    expectRef("5F0C1F2A-3B4C-4D5E-8F90-1234567890AB", uuid)
+  })
+
   test("reads an issue URL with a slug", () => {
     expectRef("https://linear.app/eyenalx/issue/RAT-42/some-slug", "RAT-42")
   })
