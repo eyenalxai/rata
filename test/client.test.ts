@@ -5,10 +5,12 @@ import { Clock, ConfigProvider, Effect, Fiber, Layer, Option, Redacted } from "e
 import { HttpClient, HttpClientError, HttpClientResponse } from "effect/http"
 import { TestClock } from "effect/testing"
 
-import { LinearClient } from "@/api/client"
+import type { LinearGateway } from "@/linear/gateway"
+
+import { layer as linearClientLayer, LinearClient } from "@/api/client"
 import { Auth } from "@/config/auth"
 import { userId } from "@/domain/id"
-import { LinearGateway } from "@/linear/gateway"
+import { layer as linearGatewayLayer } from "@/linear/gateway"
 
 const jsonResponse = (
   body: unknown,
@@ -40,10 +42,10 @@ const authLayer = Layer.succeed(
 )
 
 const httpClientLayer = (http: HttpClient.HttpClient) => {
-  const gateway = LinearGateway.layer.pipe(
+  const gateway = linearGatewayLayer.pipe(
     Layer.provide(Layer.mergeAll(authLayer, Layer.succeed(HttpClient.HttpClient, http))),
   )
-  const client = LinearClient.layer.pipe(Layer.provide(gateway))
+  const client = linearClientLayer.pipe(Layer.provide(gateway))
   return Layer.merge(gateway, client)
 }
 
@@ -97,7 +99,8 @@ const clockedClientLayer = (
   httpClientLayer(
     HttpClient.make((request) =>
       Effect.gen(function* recordRequest() {
-        times.push(yield* Clock.currentTimeMillis)
+        const currentTime = yield* Clock.currentTimeMillis
+        times.push(currentTime)
         return HttpClientResponse.fromWeb(request, handler(request))
       }),
     ),
@@ -118,13 +121,11 @@ const runStalledViewer = (layer: Layer.Layer<LinearClient | LinearGateway>) =>
     yield* TestClock.adjust("30 seconds")
     return yield* Fiber.join(fiber)
   }).pipe(
-    Effect.provide(
-      Layer.mergeAll(
-        layer,
-        TestClock.layer(),
-        ConfigProvider.layer(ConfigProvider.fromEnvRecord({ RATA_LINEAR_TIMEOUT: "5 seconds" })),
-      ),
-    ),
+    Effect.provide([
+      layer,
+      TestClock.layer(),
+      ConfigProvider.layer(ConfigProvider.fromEnvRecord({ RATA_LINEAR_TIMEOUT: "5 seconds" })),
+    ]),
     Effect.runPromise,
   )
 
@@ -210,15 +211,13 @@ describe("LinearClient", () => {
       yield* TestClock.adjust("10 seconds")
       return yield* Fiber.join(fiber)
     }).pipe(
-      Effect.provide(
-        Layer.mergeAll(
-          clockedClientLayer(
-            () => jsonResponse({ errors: [{ message: "slow down" }] }, 429, { "retry-after": "2" }),
-            times,
-          ),
-          TestClock.layer(),
+      Effect.provide([
+        clockedClientLayer(
+          () => jsonResponse({ errors: [{ message: "slow down" }] }, 429, { "retry-after": "2" }),
+          times,
         ),
-      ),
+        TestClock.layer(),
+      ]),
       Effect.runPromise,
     )
     expect(error._tag).toBe("LinearRateLimitError")

@@ -106,7 +106,8 @@ const repairStoredTeamId = Effect.fn("LinkedTeam.repairTeamId")(function* repair
   if (config.teamId === team.id) {
     return null
   }
-  const repaired = yield* repoConfig.repairTeamId(yield* currentDirectory, team.id)
+  const directory = yield* currentDirectory
+  const repaired = yield* repoConfig.repairTeamId(directory, team.id)
   if (!repaired) {
     return null
   }
@@ -124,7 +125,8 @@ const repairStoredLink = Effect.fn("LinkedTeam.repair")(function* repairTeamLink
   }
   const repaired = repairedLink(config, team)
   if (repaired.config !== config) {
-    yield* repoConfig.write(yield* currentDirectory, repaired.config)
+    const directory = yield* currentDirectory
+    yield* repoConfig.write(directory, repaired.config)
   }
   return repaired.warning
 })

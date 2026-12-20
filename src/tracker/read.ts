@@ -75,124 +75,124 @@ type IssueReaderShape = {
 
 class IssueReader extends Context.Service<IssueReader, IssueReaderShape>()(
   "rata-cli/tracker/read/IssueReader",
-) {
-  static readonly layer = Layer.effect(
-    IssueReader,
-    Effect.gen(function* issueReaderLayer() {
-      const gateway = yield* LinearGateway
-      const contexts = yield* ContextResolver
+) {}
 
-      const prepareList = Effect.fn("IssueReader.prepareList")(function* prepareList(
-        context: ResolvedContext,
-        options: IssueListOptions,
-      ) {
-        const teamId = yield* requireTeamId(context)
-        const assigneeId =
-          options.assignee === undefined
-            ? undefined
-            : yield* resolveAssigneeId(gateway, contexts, context, options.assignee)
-        const parentId =
-          options.parent === undefined
-            ? undefined
-            : yield* parseRefOrFail(options.parent).pipe(
-                Effect.flatMap((ref) => resolveIssueId(gateway, ref)),
-              )
-        return {
-          teamId,
-          input: listInput(options, { assigneeId, parentId, teamId }),
-        }
-      })
+const layer = Layer.effect(
+  IssueReader,
+  Effect.gen(function* issueReaderLayer() {
+    const gateway = yield* LinearGateway
+    const contexts = yield* ContextResolver
 
-      const finishList = Effect.fn("IssueReader.finishList")(function* finishList(
-        context: ResolvedContext,
-        options: IssueListOptions,
-        prepared: PreparedList,
-        page: IssueSummaryConnection,
-      ) {
-        const issues = Arr.map(sortAndLimitNodes(page.nodes, options), toSummary)
-        const result: IssuePage = { issues, pageInfo: page.pageInfo }
-        if (result.issues.length === 0 && prepared.teamId !== undefined) {
-          yield* validateNamedFilters(gateway, contexts, context, options)
-        }
-        return result
-      })
-
-      const list = Effect.fn("IssueReader.list")(function* list(
-        context: ResolvedContext,
-        options: IssueListOptions,
-      ) {
-        const prepared = yield* prepareList(context, options)
-        const page = yield* gateway.issue.list(prepared.input)
-        return yield* finishList(context, options, prepared, page)
-      })
-
-      const search = Effect.fn("IssueReader.search")(function* search(
-        context: ResolvedContext,
-        term: string,
-        options: IssueSearchOptions,
-      ) {
-        const teamId = yield* requireTeamId(context)
-        const page = yield* gateway.issue.search(term, {
-          teamId,
-          after: options.after,
-          limit: options.limit,
-          ...(options.all === undefined ? {} : { all: options.all }),
-        })
-        return {
-          issues: Arr.map(page.nodes, toSummary),
-          pageInfo: page.pageInfo,
-        }
-      })
-
-      const workingSet = Effect.fn("IssueReader.workingSet")(function* readWorkingSet(
-        refs: readonly string[],
-        options: IssueWorkingSetOptions,
-      ) {
-        const requested = yield* parseBatchRefs(refs)
-        const page = yield* gateway.issue.workingSet(requested, options)
-        yield* requireBatchRefs(requested, page.nodes)
-        const order = <Node extends { readonly id: string; readonly identifier: string }>(
-          nodes: readonly Node[],
-        ) =>
-          Effect.gen(function* orderWorkingNodes() {
-            const byRef = new Map(
-              Arr.flatMap(nodes, (node) => [
-                [node.id, node] as const,
-                [node.identifier, node] as const,
-              ]),
+    const prepareList = Effect.fn("IssueReader.prepareList")(function* prepareList(
+      context: ResolvedContext,
+      options: IssueListOptions,
+    ) {
+      const teamId = yield* requireTeamId(context)
+      const assigneeId =
+        options.assignee === undefined
+          ? undefined
+          : yield* resolveAssigneeId(gateway, contexts, context, options.assignee)
+      const parentId =
+        options.parent === undefined
+          ? undefined
+          : yield* parseRefOrFail(options.parent).pipe(
+              Effect.flatMap((ref) => resolveIssueId(gateway, ref)),
             )
-            const ordered: Node[] = []
-            for (const ref of requested) {
-              const node = byRef.get(ref)
-              if (node === undefined) {
-                return yield* Effect.die(`The working-set read lost the issue ${ref}.`)
-              }
-              ordered.push(node)
+      return {
+        teamId,
+        input: listInput(options, { assigneeId, parentId, teamId }),
+      }
+    })
+
+    const finishList = Effect.fn("IssueReader.finishList")(function* finishList(
+      context: ResolvedContext,
+      options: IssueListOptions,
+      prepared: PreparedList,
+      page: IssueSummaryConnection,
+    ) {
+      const issues = Arr.map(sortAndLimitNodes(page.nodes, options), toSummary)
+      const result: IssuePage = { issues, pageInfo: page.pageInfo }
+      if (result.issues.length === 0 && prepared.teamId !== undefined) {
+        yield* validateNamedFilters(gateway, contexts, context, options)
+      }
+      return result
+    })
+
+    const list = Effect.fn("IssueReader.list")(function* list(
+      context: ResolvedContext,
+      options: IssueListOptions,
+    ) {
+      const prepared = yield* prepareList(context, options)
+      const page = yield* gateway.issue.list(prepared.input)
+      return yield* finishList(context, options, prepared, page)
+    })
+
+    const search = Effect.fn("IssueReader.search")(function* search(
+      context: ResolvedContext,
+      term: string,
+      options: IssueSearchOptions,
+    ) {
+      const teamId = yield* requireTeamId(context)
+      const page = yield* gateway.issue.search(term, {
+        teamId,
+        after: options.after,
+        limit: options.limit,
+        ...(options.all === undefined ? {} : { all: options.all }),
+      })
+      return {
+        issues: Arr.map(page.nodes, toSummary),
+        pageInfo: page.pageInfo,
+      }
+    })
+
+    const workingSet = Effect.fn("IssueReader.workingSet")(function* readWorkingSet(
+      refs: readonly string[],
+      options: IssueWorkingSetOptions,
+    ) {
+      const requested = yield* parseBatchRefs(refs)
+      const page = yield* gateway.issue.workingSet(requested, options)
+      yield* requireBatchRefs(requested, page.nodes)
+      const order = <Node extends { readonly id: string; readonly identifier: string }>(
+        nodes: readonly Node[],
+      ) =>
+        Effect.gen(function* orderWorkingNodes() {
+          const byRef = new Map(
+            Arr.flatMap(nodes, (node) => [
+              [node.id, node] as const,
+              [node.identifier, node] as const,
+            ]),
+          )
+          const ordered: Node[] = []
+          for (const ref of requested) {
+            const node = byRef.get(ref)
+            if (node === undefined) {
+              return yield* Effect.die(`The working-set read lost the issue ${ref}.`)
             }
-            return ordered
-          })
-        if (page.mode === "summary") {
-          const nodes = yield* order(page.nodes)
-          return { items: Arr.map(nodes, toSummary), pageInfo: page.pageInfo }
-        }
-        if (page.mode === "full") {
-          const nodes = yield* order(page.nodes)
-          return {
-            items: Arr.map(nodes, (node) => toFullWorkingSet(node, options.comments)),
-            pageInfo: page.pageInfo,
+            ordered.push(node)
           }
-        }
+          return ordered
+        })
+      if (page.mode === "summary") {
+        const nodes = yield* order(page.nodes)
+        return { items: Arr.map(nodes, toSummary), pageInfo: page.pageInfo }
+      }
+      if (page.mode === "full") {
         const nodes = yield* order(page.nodes)
         return {
-          items: Arr.map(nodes, (node) => toWorkingSet(node, options.comments)),
+          items: Arr.map(nodes, (node) => toFullWorkingSet(node, options.comments)),
           pageInfo: page.pageInfo,
         }
-      })
+      }
+      const nodes = yield* order(page.nodes)
+      return {
+        items: Arr.map(nodes, (node) => toWorkingSet(node, options.comments)),
+        pageInfo: page.pageInfo,
+      }
+    })
 
-      return IssueReader.of({ list, search, workingSet })
-    }),
-  )
-}
+    return IssueReader.of({ list, search, workingSet })
+  }),
+)
 
 export {
   IssueReader,
@@ -200,4 +200,5 @@ export {
   type IssueReaderShape,
   type IssueWorkingSetError,
   type IssueWorkingSetPage,
+  layer,
 }

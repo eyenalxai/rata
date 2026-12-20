@@ -78,204 +78,203 @@ const readEnvKey = Config.Redacted("LINEAR_API_KEY").pipe(
   Effect.mapError(() => new AuthStoreError({ message: "Could not read LINEAR_API_KEY." })),
 )
 
-class Auth extends Context.Service<Auth, AuthShape>()("rata-cli/config/auth") {
-  static readonly layer = Layer.effect(
-    Auth,
-    Effect.gen(function* authLayer() {
-      const database = yield* Database
-      const fs = yield* FileSystem.FileSystem
-      const path = yield* Path.Path
-      const repoConfig = yield* RepoConfigService
+class Auth extends Context.Service<Auth, AuthShape>()("rata-cli/config/auth") {}
 
-      const openedDatabase = database.open
+const layer = Layer.effect(
+  Auth,
+  Effect.gen(function* authLayer() {
+    const database = yield* Database
+    const fs = yield* FileSystem.FileSystem
+    const path = yield* Path.Path
+    const repoConfig = yield* RepoConfigService
 
-      const storePath = openedDatabase.pipe(
-        Effect.map((opened) => opened.file),
-        Effect.withSpan("Auth.storePath"),
-      )
+    const openedDatabase = database.open
 
-      const readRows = Effect.fn("Auth.readRows")(function* readStoredRows() {
+    const storePath = openedDatabase.pipe(
+      Effect.map((opened) => opened.file),
+      Effect.withSpan("Auth.storePath"),
+    )
+
+    const readRows = Effect.fn("Auth.readRows")(function* readStoredRows() {
+      const opened = yield* openedDatabase
+      return yield* opened.drizzle
+        .select()
+        .from(profiles)
+        .orderBy(profiles.name)
+        .all()
+        .pipe(Effect.mapError(describeQueryFailure("read")))
+    })
+
+    const loadRows = Effect.fn("Auth.loadRows")(function* loadStoredRows() {
+      const stored = yield* readRows()
+      if (stored.length > 0) {
+        return stored
+      }
+      const base = yield* makeConfigHome(path, (message) => new AuthStoreError({ message }))
+      const file = path.join(base, "rata", "auth.json")
+      const exists = yield* fs
+        .exists(file)
+        .pipe(Effect.mapError(describeStoreFailure("read")(file)))
+      if (!exists) {
+        return stored
+      }
+      const content = yield* fs
+        .readFileString(file)
+        .pipe(Effect.mapError(describeStoreFailure("read")(file)))
+      const decoded = Schema.decodeResult(StoredAuthJson)(content)
+      if (Result.isFailure(decoded)) {
+        return yield* new AuthStoreError({
+          message: `The auth file at ${file} is not a valid auth file.`,
+        })
+      }
+      const legacy = normalize(decoded.success)
+      const rows = Arr.map(Rec.toEntries(legacy.workspaces), ([name, profile]) => ({
+        name,
+        apiKey: profile.apiKey,
+        isDefault: legacy.default === name ? 1 : 0,
+      }))
+      if (rows.length > 0) {
         const opened = yield* openedDatabase
-        return yield* opened.drizzle
-          .select()
-          .from(profiles)
-          .orderBy(profiles.name)
-          .all()
-          .pipe(Effect.mapError(describeQueryFailure("read")))
-      })
+        yield* opened.drizzle
+          .insert(profiles)
+          .values(rows)
+          .run()
+          .pipe(Effect.mapError(describeQueryFailure("import")))
+      }
+      yield* fs.remove(file).pipe(Effect.mapError(describeStoreFailure("remove")(file)))
+      yield* Console.error(`Migrated auth profiles from ${file}.`)
+      return yield* readRows()
+    })
 
-      const loadRows = Effect.fn("Auth.loadRows")(function* loadStoredRows() {
-        const stored = yield* readRows()
-        if (stored.length > 0) {
-          return stored
-        }
-        const base = yield* makeConfigHome(path, (message) => new AuthStoreError({ message }))
-        const file = path.join(base, "rata", "auth.json")
-        const exists = yield* fs
-          .exists(file)
-          .pipe(Effect.mapError(describeStoreFailure("read")(file)))
-        if (!exists) {
-          return stored
-        }
-        const content = yield* fs
-          .readFileString(file)
-          .pipe(Effect.mapError(describeStoreFailure("read")(file)))
-        const decoded = Schema.decodeResult(StoredAuthJson)(content)
-        if (Result.isFailure(decoded)) {
-          return yield* new AuthStoreError({
-            message: `The auth file at ${file} is not a valid auth file.`,
-          })
-        }
-        const legacy = normalize(decoded.success)
-        const rows = Arr.map(Rec.toEntries(legacy.workspaces), ([name, profile]) => ({
-          name,
-          apiKey: profile.apiKey,
-          isDefault: legacy.default === name ? 1 : 0,
-        }))
-        if (rows.length > 0) {
-          const opened = yield* openedDatabase
-          yield* opened.drizzle
-            .insert(profiles)
-            .values(rows)
-            .run()
-            .pipe(Effect.mapError(describeQueryFailure("import")))
-        }
-        yield* fs.remove(file).pipe(Effect.mapError(describeStoreFailure("remove")(file)))
-        yield* Console.error(`Migrated auth profiles from ${file}.`)
-        return yield* readRows()
-      })
+    const envKey = readEnvKey.pipe(Effect.withSpan("Auth.envKey"))
 
-      const envKey = readEnvKey.pipe(Effect.withSpan("Auth.envKey"))
-
-      const resolveAuth = Effect.fn("Auth.resolve")(function* resolveAuth() {
-        const env = yield* readEnvKey
-        if (Option.isSome(env)) {
-          return Option.some({
-            key: env.value,
-            source: "env" as const,
-            keySource: "env" as const,
-            profile: Option.none<string>(),
-          })
-        }
-        const requested = Option.flatMap(
-          yield* repoConfig
-            .read(yield* currentDirectory)
-            .pipe(
-              Effect.catchTag(
-                "RepoConfigError",
-                (error): Effect.Effect<never, AuthStoreError | DatabaseError> =>
-                  Schema.is(DatabaseError)(error.cause)
-                    ? Effect.fail(error.cause)
-                    : Effect.fail(
-                        new AuthStoreError({ message: error.message, cause: error.cause }),
-                      ),
-              ),
-            ),
-          (config) => Option.fromUndefinedOr(config.workspace),
+    const resolveAuth = Effect.fn("Auth.resolve")(function* resolveAuth() {
+      const env = yield* readEnvKey
+      if (Option.isSome(env)) {
+        return Option.some({
+          key: env.value,
+          source: "env" as const,
+          keySource: "env" as const,
+          profile: Option.none<string>(),
+        })
+      }
+      const directory = yield* currentDirectory
+      const configResult = yield* repoConfig
+        .read(directory)
+        .pipe(
+          Effect.catchTag(
+            "RepoConfigError",
+            (error): Effect.Effect<never, AuthStoreError | DatabaseError> =>
+              Schema.is(DatabaseError)(error.cause)
+                ? Effect.fail(error.cause)
+                : Effect.fail(new AuthStoreError({ message: error.message, cause: error.cause })),
+          ),
         )
-        const stored = yield* loadRows()
-        if (Option.isSome(requested)) {
-          const name = requested.value
-          const profile = Option.getOrUndefined(Arr.findFirst(stored, (row) => row.name === name))
-          if (profile === undefined) {
-            return yield* noWorkspace(name)
-          }
-          return Option.some({
-            key: Redacted.make(profile.apiKey),
-            source: "profile" as const,
-            keySource: "repo" as const,
-            profile: Option.some(name),
-          })
-        }
-        const defaultProfile = Option.getOrUndefined(
-          Arr.findFirst(stored, (row) => row.isDefault === 1),
-        )
-        if (defaultProfile === undefined) {
-          if (stored.length > 0) {
-            return yield* new AuthStoreError({
-              message: "No default workspace. Run `rata admin workspace use <name>`.",
-            })
-          }
-          return Option.none<ResolvedAuth>()
+      const requested = Option.flatMap(configResult, (config) =>
+        Option.fromUndefinedOr(config.workspace),
+      )
+      const stored = yield* loadRows()
+      if (Option.isSome(requested)) {
+        const name = requested.value
+        const profile = Option.getOrUndefined(Arr.findFirst(stored, (row) => row.name === name))
+        if (profile === undefined) {
+          return yield* noWorkspace(name)
         }
         return Option.some({
-          key: Redacted.make(defaultProfile.apiKey),
+          key: Redacted.make(profile.apiKey),
           source: "profile" as const,
-          keySource: "default" as const,
-          profile: Option.some(defaultProfile.name),
+          keySource: "repo" as const,
+          profile: Option.some(name),
         })
-      })
-
-      const resolve = resolveAuth()
-
-      const requireAuth = Effect.fn("Auth.require")(function* requireAuth() {
-        const resolved = yield* resolve
-        if (Option.isNone(resolved)) {
+      }
+      const defaultProfile = Option.getOrUndefined(
+        Arr.findFirst(stored, (row) => row.isDefault === 1),
+      )
+      if (defaultProfile === undefined) {
+        if (stored.length > 0) {
           return yield* new AuthStoreError({
-            message:
-              "Not authenticated. Run `rata admin auth login --with-token`, or set LINEAR_API_KEY.",
+            message: "No default workspace. Run `rata admin workspace use <name>`.",
           })
         }
-        return resolved.value
+        return Option.none<ResolvedAuth>()
+      }
+      return Option.some({
+        key: Redacted.make(defaultProfile.apiKey),
+        source: "profile" as const,
+        keySource: "default" as const,
+        profile: Option.some(defaultProfile.name),
       })
+    })
 
-      const require = requireAuth()
+    const resolve = resolveAuth()
 
-      const login = Effect.fn("Auth.login")(function* loginWithToken(
-        apiKey: string,
-        workspace: string,
-      ) {
-        yield* loadRows()
-        const opened = yield* openedDatabase
-        yield* storeProfile(opened, apiKey, workspace).pipe(
-          Effect.mapError(describeQueryFailure("write")),
-        )
-      })
+    const requireAuth = Effect.fn("Auth.require")(function* requireAuth() {
+      const resolved = yield* resolve
+      if (Option.isNone(resolved)) {
+        return yield* new AuthStoreError({
+          message:
+            "Not authenticated. Run `rata admin auth login --with-token`, or set LINEAR_API_KEY.",
+        })
+      }
+      return resolved.value
+    })
 
-      const logout = Effect.fn("Auth.logout")(function* logoutStoredKey(
-        workspace: Option.Option<string>,
-      ) {
-        yield* loadRows()
-        const opened = yield* openedDatabase
-        return yield* removeProfile(opened, workspace).pipe(
-          Effect.mapError(describeQueryFailure("remove")),
-        )
-      })
+    const require = requireAuth()
 
-      const use = Effect.fn("Auth.use")(function* useWorkspace(workspace: string) {
-        yield* loadRows()
-        const opened = yield* openedDatabase
-        const selected = yield* selectDefaultProfile(opened, workspace).pipe(
-          Effect.mapError(describeQueryFailure("write")),
-        )
-        if (!selected) {
-          return yield* noWorkspace(workspace)
-        }
-        return yield* Effect.void
-      })
+    const login = Effect.fn("Auth.login")(function* loginWithToken(
+      apiKey: string,
+      workspace: string,
+    ) {
+      yield* loadRows()
+      const opened = yield* openedDatabase
+      yield* storeProfile(opened, apiKey, workspace).pipe(
+        Effect.mapError(describeQueryFailure("write")),
+      )
+    })
 
-      const profilesList: Effect.Effect<readonly StoredProfile[], AuthStoreError | DatabaseError> =
-        Effect.gen(function* listStoredProfiles() {
-          const stored = yield* loadRows()
-          return Arr.map(stored, (row) => ({
-            name: row.name,
-            apiKey: Redacted.make(row.apiKey),
-            isDefault: row.isDefault === 1,
-          }))
-        }).pipe(Effect.withSpan("Auth.profiles"))
+    const logout = Effect.fn("Auth.logout")(function* logoutStoredKey(
+      workspace: Option.Option<string>,
+    ) {
+      yield* loadRows()
+      const opened = yield* openedDatabase
+      return yield* removeProfile(opened, workspace).pipe(
+        Effect.mapError(describeQueryFailure("remove")),
+      )
+    })
 
-      return Auth.of({
-        envKey,
-        login,
-        logout,
-        profiles: profilesList,
-        require,
-        resolve,
-        storePath,
-        use,
-      })
-    }),
-  )
-}
+    const use = Effect.fn("Auth.use")(function* useWorkspace(workspace: string) {
+      yield* loadRows()
+      const opened = yield* openedDatabase
+      const selected = yield* selectDefaultProfile(opened, workspace).pipe(
+        Effect.mapError(describeQueryFailure("write")),
+      )
+      if (!selected) {
+        return yield* noWorkspace(workspace)
+      }
+      return yield* Effect.void
+    })
 
-export { Auth, type KeySource, type ResolvedAuth, type StoredProfile }
+    const profilesList: Effect.Effect<readonly StoredProfile[], AuthStoreError | DatabaseError> =
+      Effect.gen(function* listStoredProfiles() {
+        const stored = yield* loadRows()
+        return Arr.map(stored, (row) => ({
+          name: row.name,
+          apiKey: Redacted.make(row.apiKey),
+          isDefault: row.isDefault === 1,
+        }))
+      }).pipe(Effect.withSpan("Auth.profiles"))
+
+    return Auth.of({
+      envKey,
+      login,
+      logout,
+      profiles: profilesList,
+      require,
+      resolve,
+      storePath,
+      use,
+    })
+  }),
+)
+
+export { Auth, type KeySource, layer, type ResolvedAuth, type StoredProfile }

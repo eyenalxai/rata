@@ -47,7 +47,8 @@ const loginSpec = defineCommand("login", {
           hint: null,
         })
       }
-      const apiKey = Str.trim(yield* readStandardInput())
+      const rawApiKey = yield* readStandardInput()
+      const apiKey = Str.trim(rawApiKey)
       if (apiKey.length === 0) {
         return yield* new TrackerError({
           code: "validation",

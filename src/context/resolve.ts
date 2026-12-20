@@ -30,169 +30,153 @@ import { ContextCache } from "@/local/context-cache"
 
 class ContextResolver extends Context.Service<ContextResolver, ContextResolverShape>()(
   "rata-cli/context/resolve/ContextResolver",
-) {
-  static readonly layer = Layer.effect(
-    ContextResolver,
-    Effect.gen(function* contextResolverLayer() {
-      const auth = yield* Auth
-      const gateway = yield* LinearGateway
-      const teams = yield* TeamService
-      const repoConfig = yield* RepoConfigService
-      const identity = yield* RepositoryIdentity
-      const cache = yield* ContextCache
-      const memo = yield* Ref.make<ReadonlyMap<string, ResolvedContext>>(new Map())
+) {}
 
-      const loadViewer = makeViewerLoader({ cache, gateway })
+const layer = Layer.effect(
+  ContextResolver,
+  Effect.gen(function* contextResolverLayer() {
+    const auth = yield* Auth
+    const gateway = yield* LinearGateway
+    const teams = yield* TeamService
+    const repoConfig = yield* RepoConfigService
+    const identity = yield* RepositoryIdentity
+    const cache = yield* ContextCache
+    const memo = yield* Ref.make<ReadonlyMap<string, ResolvedContext>>(new Map())
 
-      const { loadConfig, loadViewerFor, locateRoot } = makeContextSources({
-        identity,
-        loadViewer,
-        repoConfig,
-      })
+    const loadViewer = makeViewerLoader({ cache, gateway })
 
-      const loadDetail = Effect.fn("ContextResolver.loadDetail")(function* loadTeamDetail(
-        teamId: TeamId,
-        team: Team | null,
+    const { loadConfig, loadViewerFor, locateRoot } = makeContextSources({
+      identity,
+      loadViewer,
+      repoConfig,
+    })
+
+    const loadDetail = Effect.fn("ContextResolver.loadDetail")(function* loadTeamDetail(
+      teamId: TeamId,
+      team: Team | null,
+      profile: string,
+      keyHash: string,
+      refresh: boolean,
+      now: number,
+    ) {
+      if (!refresh) {
+        const cached = yield* cache.readTeam(profile, teamId, keyHash, now)
+        if (Option.isSome(cached)) {
+          return {
+            identity: {
+              id: cached.value.detail.id,
+              key: cached.value.detail.key,
+              name: cached.value.detail.name,
+              timezone: cached.value.detail.timezone,
+            },
+            detail: cached.value.detail,
+            ageSeconds: teamAge(cached.value.fetchedAt, now),
+            fetchedAt: cached.value.fetchedAt,
+          }
+        }
+      }
+      const resolved = team ?? (yield* teams.byId(teamId))
+      const detail = yield* gateway.team.details(resolved)
+      yield* cache.writeTeam(profile, teamId, keyHash, detail, now)
+      return {
+        identity: resolved,
+        detail,
+        ageSeconds: 0,
+        fetchedAt: now,
+      }
+    })
+
+    const loadTeamByRef = Effect.fn("ContextResolver.loadTeamByRef")(function* loadTeamByReference(
+      ref: string,
+      profile: string,
+      keyHash: string,
+      refresh: boolean,
+      now: number,
+    ) {
+      const team = yield* teams.byKey(ref)
+      return yield* loadDetail(team.id, team, profile, keyHash, refresh, now)
+    })
+
+    const resolveLinked = Effect.fn("ContextResolver.resolveLinked")(
+      function* resolveLinkedTeamContext(
+        config: RepoConfig | undefined,
         profile: string,
         keyHash: string,
         refresh: boolean,
         now: number,
-      ) {
-        if (!refresh) {
-          const cached = yield* cache.readTeam(profile, teamId, keyHash, now)
+      ): Effect.fn.Return<LinkedTeam, ContextResolveError> {
+        if (config === undefined || (config.team === undefined && config.teamId === undefined)) {
+          return { missing: false, team: null, warning: null }
+        }
+        const storedId =
+          config.teamId ??
+          (config.team !== undefined && isUuid(config.team) ? config.team : undefined)
+        if (!refresh && storedId !== undefined) {
+          const cached = yield* cache.readTeam(profile, storedId, keyHash, now)
           if (Option.isSome(cached)) {
-            return {
-              identity: {
-                id: cached.value.detail.id,
-                key: cached.value.detail.key,
-                name: cached.value.detail.name,
-                timezone: cached.value.detail.timezone,
-              },
-              detail: cached.value.detail,
-              ageSeconds: teamAge(cached.value.fetchedAt, now),
-              fetchedAt: cached.value.fetchedAt,
-            }
-          }
-        }
-        const resolved = team ?? (yield* teams.byId(teamId))
-        const detail = yield* gateway.team.details(resolved)
-        yield* cache.writeTeam(profile, teamId, keyHash, detail, now)
-        return {
-          identity: resolved,
-          detail,
-          ageSeconds: 0,
-          fetchedAt: now,
-        }
-      })
-
-      const loadTeamByRef = Effect.fn("ContextResolver.loadTeamByRef")(
-        function* loadTeamByReference(
-          ref: string,
-          profile: string,
-          keyHash: string,
-          refresh: boolean,
-          now: number,
-        ) {
-          const team = yield* teams.byKey(ref)
-          return yield* loadDetail(team.id, team, profile, keyHash, refresh, now)
-        },
-      )
-
-      const resolveLinked = Effect.fn("ContextResolver.resolveLinked")(
-        function* resolveLinkedTeamContext(
-          config: RepoConfig | undefined,
-          profile: string,
-          keyHash: string,
-          refresh: boolean,
-          now: number,
-        ): Effect.fn.Return<LinkedTeam, ContextResolveError> {
-          if (config === undefined || (config.team === undefined && config.teamId === undefined)) {
-            return { missing: false, team: null, warning: null }
-          }
-          const storedId =
-            config.teamId ??
-            (config.team !== undefined && isUuid(config.team) ? config.team : undefined)
-          if (!refresh && storedId !== undefined) {
-            const cached = yield* cache.readTeam(profile, storedId, keyHash, now)
-            if (Option.isSome(cached)) {
-              const { id, key, name, timezone } = cached.value.detail
-              const cachedIdentity = { id, key, name, timezone }
-              const warning = yield* repairStoredLink(repoConfig, config, cachedIdentity, false)
-              return {
-                missing: false,
-                team: {
-                  identity: cachedIdentity,
-                  detail: cached.value.detail,
-                  ageSeconds: teamAge(cached.value.fetchedAt, now),
-                  fetchedAt: cached.value.fetchedAt,
-                },
-                warning,
-              }
-            }
-          }
-          const linked = yield* resolveLinkedTeam(config, teams)
-          if (linked.kind === "unlinked") {
-            return { missing: false, team: null, warning: null }
-          }
-          if (linked.kind === "missing") {
-            return {
-              missing: true,
-              team: null,
-              warning: missingWarning(linked.stored, linked.isId),
-            }
-          }
-          const loaded = yield* loadDetail(
-            linked.linked.team.id,
-            linked.linked.team,
-            profile,
-            keyHash,
-            true,
-            now,
-          ).pipe(Effect.catchTag("TeamNotFoundError", () => Effect.succeed(null)))
-          if (loaded === null) {
-            return {
-              missing: true,
-              team: null,
-              warning: missingWarning(linked.linked.team.key),
-            }
-          }
-          const warning = yield* repairStoredLink(repoConfig, config, loaded.detail, true)
-          return { missing: false, team: loaded, warning }
-        },
-      )
-
-      const resolveContextTeam = Effect.fn("ContextResolver.resolveContextTeam")(
-        function* resolveContextTeam(
-          options: ResolveOptions,
-          config: RepoConfig | undefined,
-          profile: string,
-          keyHash: string,
-          now: number,
-        ) {
-          if (options.withTeam === false) {
-            return { missing: false, team: null, warning: null }
-          }
-          if (options.teamId !== undefined) {
+            const { id, key, name, timezone } = cached.value.detail
+            const cachedIdentity = { id, key, name, timezone }
+            const warning = yield* repairStoredLink(repoConfig, config, cachedIdentity, false)
             return {
               missing: false,
-              team: yield* loadDetail(
-                options.teamId,
-                null,
-                profile,
-                keyHash,
-                options.refresh === true,
-                now,
-              ),
-              warning: null,
+              team: {
+                identity: cachedIdentity,
+                detail: cached.value.detail,
+                ageSeconds: teamAge(cached.value.fetchedAt, now),
+                fetchedAt: cached.value.fetchedAt,
+              },
+              warning,
             }
           }
-          if (options.team === undefined) {
-            return yield* resolveLinked(config, profile, keyHash, options.refresh === true, now)
+        }
+        const linked = yield* resolveLinkedTeam(config, teams)
+        if (linked.kind === "unlinked") {
+          return { missing: false, team: null, warning: null }
+        }
+        if (linked.kind === "missing") {
+          return {
+            missing: true,
+            team: null,
+            warning: missingWarning(linked.stored, linked.isId),
           }
+        }
+        const loaded = yield* loadDetail(
+          linked.linked.team.id,
+          linked.linked.team,
+          profile,
+          keyHash,
+          true,
+          now,
+        ).pipe(Effect.catchTag("TeamNotFoundError", () => Effect.succeed(null)))
+        if (loaded === null) {
+          return {
+            missing: true,
+            team: null,
+            warning: missingWarning(linked.linked.team.key),
+          }
+        }
+        const warning = yield* repairStoredLink(repoConfig, config, loaded.detail, true)
+        return { missing: false, team: loaded, warning }
+      },
+    )
+
+    const resolveContextTeam = Effect.fn("ContextResolver.resolveContextTeam")(
+      function* resolveContextTeam(
+        options: ResolveOptions,
+        config: RepoConfig | undefined,
+        profile: string,
+        keyHash: string,
+        now: number,
+      ) {
+        if (options.withTeam === false) {
+          return { missing: false, team: null, warning: null }
+        }
+        if (options.teamId !== undefined) {
           return {
             missing: false,
-            team: yield* loadTeamByRef(
-              options.team,
+            team: yield* loadDetail(
+              options.teamId,
+              null,
               profile,
               keyHash,
               options.refresh === true,
@@ -200,93 +184,99 @@ class ContextResolver extends Context.Service<ContextResolver, ContextResolverSh
             ),
             warning: null,
           }
-        },
-      )
-
-      const buildContext = Effect.fn("ContextResolver.buildContext")(function* buildResolvedContext(
-        options: ResolveOptions,
-      ): Effect.fn.Return<ResolvedContext, ContextResolveError> {
-        const resolvedAuth = yield* auth.require
-        const now = yield* Clock.currentTimeMillis
-        const profile = Option.getOrNull(resolvedAuth.profile)
-        const keyHash = hashApiKey(Redacted.value(resolvedAuth.key))
-        const root = yield* locateRoot()
-        const withTeam = options.withTeam !== false
-        const config = Option.getOrUndefined(yield* loadConfig(withTeam))
-        const viewer = yield* loadViewerFor(options, profileKey(profile), keyHash, now)
-        const resolvedTeam = yield* resolveContextTeam(
-          options,
-          config,
-          profileKey(profile),
-          keyHash,
-          now,
-        )
-        if (options.requireTeam === true && resolvedTeam.team === null) {
-          return yield* requireTeamError(
-            resolvedTeam.missing,
-            config?.team ?? config?.teamId ?? null,
-          )
         }
-        const detail = resolvedTeam.team?.detail ?? null
+        if (options.team === undefined) {
+          return yield* resolveLinked(config, profile, keyHash, options.refresh === true, now)
+        }
         return {
-          root,
-          profile,
-          keySource: resolvedAuth.keySource,
-          viewer,
-          team: resolvedTeam.team,
-          states: detail?.states ?? [],
-          labels: detail?.labels ?? [],
-          defaults: issueDefaults(config),
-          project: config?.project ?? null,
-          storedTeam: config?.team ?? config?.teamId ?? null,
-          teamMissing: resolvedTeam.missing,
-          warning: resolvedTeam.warning,
+          missing: false,
+          team: yield* loadTeamByRef(options.team, profile, keyHash, options.refresh === true, now),
+          warning: null,
         }
-      })
+      },
+    )
 
-      const viewer = Effect.fn("ContextResolver.viewer")(function* resolveViewer(
-        context: ResolvedContext,
-      ) {
-        if (context.viewer !== null) {
-          return context.viewer
+    const buildContext = Effect.fn("ContextResolver.buildContext")(function* buildResolvedContext(
+      options: ResolveOptions,
+    ): Effect.fn.Return<ResolvedContext, ContextResolveError> {
+      const resolvedAuth = yield* auth.require
+      const now = yield* Clock.currentTimeMillis
+      const profile = Option.getOrNull(resolvedAuth.profile)
+      const keyHash = hashApiKey(Redacted.value(resolvedAuth.key))
+      const root = yield* locateRoot()
+      const withTeam = options.withTeam !== false
+      const loadedConfig = yield* loadConfig(withTeam)
+      const config = Option.getOrUndefined(loadedConfig)
+      const viewer = yield* loadViewerFor(options, profileKey(profile), keyHash, now)
+      const resolvedTeam = yield* resolveContextTeam(
+        options,
+        config,
+        profileKey(profile),
+        keyHash,
+        now,
+      )
+      if (options.requireTeam === true && resolvedTeam.team === null) {
+        return yield* requireTeamError(resolvedTeam.missing, config?.team ?? config?.teamId ?? null)
+      }
+      const detail = resolvedTeam.team?.detail ?? null
+      return {
+        root,
+        profile,
+        keySource: resolvedAuth.keySource,
+        viewer,
+        team: resolvedTeam.team,
+        states: detail?.states ?? [],
+        labels: detail?.labels ?? [],
+        defaults: issueDefaults(config),
+        project: config?.project ?? null,
+        storedTeam: config?.team ?? config?.teamId ?? null,
+        teamMissing: resolvedTeam.missing,
+        warning: resolvedTeam.warning,
+      }
+    })
+
+    const viewer = Effect.fn("ContextResolver.viewer")(function* resolveViewer(
+      context: ResolvedContext,
+    ) {
+      if (context.viewer !== null) {
+        return context.viewer
+      }
+      const resolvedAuth = yield* auth.require
+      const now = yield* Clock.currentTimeMillis
+      const profile = Option.getOrNull(resolvedAuth.profile)
+      const keyHash = hashApiKey(Redacted.value(resolvedAuth.key))
+      return yield* loadViewer(profileKey(profile), keyHash, false, now)
+    })
+
+    const nameResolution = yield* makeNameResolution()
+
+    const resolve = Effect.fn("ContextResolver.resolve")(function* resolveContext(
+      options: ResolveOptions = {},
+    ): Effect.fn.Return<ResolvedContext, ContextResolveError> {
+      const key = resolveKey(options)
+      const cached = (yield* Ref.get(memo)).get(key)
+      if (options.refresh !== true && cached !== undefined) {
+        if (options.requireTeam === true && cached.team === null) {
+          return yield* requireTeamError(cached.teamMissing, cached.storedTeam)
         }
-        const resolvedAuth = yield* auth.require
-        const now = yield* Clock.currentTimeMillis
-        const profile = Option.getOrNull(resolvedAuth.profile)
-        const keyHash = hashApiKey(Redacted.value(resolvedAuth.key))
-        return yield* loadViewer(profileKey(profile), keyHash, false, now)
-      })
+        return cached
+      }
+      if (options.refresh === true) {
+        yield* Ref.set(memo, new Map())
+        yield* nameResolution.reset()
+      }
+      const context = yield* buildContext(options)
+      yield* Ref.update(memo, (entries) => new Map(entries).set(key, context))
+      if (options.refresh === true) {
+        yield* nameResolution.remember(context)
+      }
+      return context
+    })
 
-      const nameResolution = yield* makeNameResolution()
+    yield* nameResolution.connect(resolve)
 
-      const resolve = Effect.fn("ContextResolver.resolve")(function* resolveContext(
-        options: ResolveOptions = {},
-      ): Effect.fn.Return<ResolvedContext, ContextResolveError> {
-        const key = resolveKey(options)
-        const cached = (yield* Ref.get(memo)).get(key)
-        if (options.refresh !== true && cached !== undefined) {
-          if (options.requireTeam === true && cached.team === null) {
-            return yield* requireTeamError(cached.teamMissing, cached.storedTeam)
-          }
-          return cached
-        }
-        if (options.refresh === true) {
-          yield* Ref.set(memo, new Map())
-          yield* nameResolution.reset()
-        }
-        const context = yield* buildContext(options)
-        yield* Ref.update(memo, (entries) => new Map(entries).set(key, context))
-        if (options.refresh === true) {
-          yield* nameResolution.remember(context)
-        }
-        return context
-      })
+    return ContextResolver.of({ resolve, resolveNames: nameResolution.resolveNames, viewer })
+  }),
+)
 
-      yield* nameResolution.connect(resolve)
-
-      return ContextResolver.of({ resolve, resolveNames: nameResolution.resolveNames, viewer })
-    }),
-  )
-}
-
-export { ContextResolver }
+export { ContextResolver, layer }

@@ -24,13 +24,16 @@ const CodedError = Schema.Struct({
 })
 type CodedError = typeof CodedError.Type
 
-class TrackerError extends Schema.TaggedError<TrackerError>()("TrackerError", {
-  code: ErrorCodeSchema,
-  message: Schema.String,
-  hint: Schema.NullOr(Schema.String),
-  retryAfterSeconds: Schema.optional(Schema.Finite),
-  details: Schema.optional(Schema.Record(Schema.String, Schema.Unknown)),
-  cause: Schema.optional(Schema.Defect()),
-}) {}
+class TrackerError extends Schema.TaggedError<TrackerError, { readonly brand: unique symbol }>()(
+  "TrackerError",
+  {
+    code: ErrorCodeSchema,
+    message: Schema.String,
+    hint: Schema.NullOr(Schema.String),
+    retryAfterSeconds: Schema.optional(Schema.Finite),
+    details: Schema.optional(Schema.Record(Schema.String, Schema.Unknown)),
+    cause: Schema.optional(Schema.Defect()),
+  },
+) {}
 
 export { CodedError, type ErrorCode, ErrorCodeSchema, TrackerError }

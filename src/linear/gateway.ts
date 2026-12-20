@@ -59,15 +59,15 @@ const makeLinearGateway = (client: LinearClientShape): LinearGatewayShape => ({
 
 class LinearGateway extends Context.Service<LinearGateway, LinearGatewayShape>()(
   "rata-cli/linear/gateway/LinearGateway",
-) {
-  static readonly layer = Layer.effect(
-    LinearGateway,
-    Effect.gen(function* linearGatewayLayer() {
-      const auth = yield* Auth
-      const http = yield* HttpClient.HttpClient
-      return LinearGateway.of(makeLinearGateway(makeClient(http, authKey(auth))))
-    }),
-  )
-}
+) {}
 
-export { authKey, LinearGateway, type LinearGatewayShape, makeLinearGateway }
+const layer = Layer.effect(
+  LinearGateway,
+  Effect.gen(function* linearGatewayLayer() {
+    const auth = yield* Auth
+    const http = yield* HttpClient.HttpClient
+    return LinearGateway.of(makeLinearGateway(makeClient(http, authKey(auth))))
+  }),
+)
+
+export { authKey, layer, LinearGateway, type LinearGatewayShape, makeLinearGateway }

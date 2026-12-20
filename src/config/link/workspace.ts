@@ -216,7 +216,13 @@ const resolveLinkTarget = Effect.fn("LinkWorkspace.resolve")(function* resolveLi
   if (profiles.length > 0) {
     const isTerminal = yield* deps.stdio.stdinIsTerminal
     if (isTerminal) {
-      const choices = yield* Effect.forEach(profiles, (profile) => choiceOf(deps.gateway, profile))
+      const choices = yield* Effect.forEach(
+        profiles,
+        (profile) => choiceOf(deps.gateway, profile),
+        {
+          concurrency: 1,
+        },
+      )
       const choice = yield* promptForWorkspace(choices)
       return yield* linkIn(choice.apiKey, Option.some(choice.name), options, target)
     }

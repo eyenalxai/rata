@@ -88,19 +88,25 @@ const makeRelationResolvers = ({ client }: RelationResolverDependencies) => {
     const entries = Arr.flatMap(relationGroups(changes), ([kind, targets]) =>
       Arr.map(targets, (target) => ({ kind, target })),
     )
-    const parsed = yield* Effect.forEach(entries, (entry) =>
-      parseRefOrFail(entry.target).pipe(Effect.map((target) => ({ ...entry, parsed: target }))),
+    const parsed = yield* Effect.forEach(
+      entries,
+      (entry) =>
+        parseRefOrFail(entry.target).pipe(Effect.map((target) => ({ ...entry, parsed: target }))),
+      { concurrency: 1 },
     )
     const ids = yield* resolveIssueIds([source, ...Arr.map(parsed, (entry) => entry.parsed)])
     const sourceId = yield* requireIssueId(ids, source)
-    const targets = yield* Effect.forEach(parsed, (entry) =>
-      requireIssueId(ids, entry.parsed).pipe(
-        Effect.map((targetId): ResolvedRelationTarget => ({
-          kind: entry.kind,
-          target: entry.target,
-          targetId,
-        })),
-      ),
+    const targets = yield* Effect.forEach(
+      parsed,
+      (entry) =>
+        requireIssueId(ids, entry.parsed).pipe(
+          Effect.map((targetId): ResolvedRelationTarget => ({
+            kind: entry.kind,
+            target: entry.target,
+            targetId,
+          })),
+        ),
+      { concurrency: 1 },
     )
     return { issueId: sourceId, targets }
   })

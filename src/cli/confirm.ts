@@ -3,7 +3,10 @@ import { Prompt } from "effect/cli"
 
 import { runPrompt } from "@/config/prompt"
 
-class PromptRequiredError extends Schema.TaggedError<PromptRequiredError>()("PromptRequiredError", {
+class PromptRequiredError extends Schema.TaggedError<
+  PromptRequiredError,
+  { readonly brand: unique symbol }
+>()("PromptRequiredError", {
   code: Schema.tag("validation"),
   message: Schema.String,
 }) {}

@@ -40,11 +40,14 @@ const CommandMetadata = Context.Reference<CommandMetadata | null>(
 
 const CommandSurface = Context.Service<Surface, Surface>()("rata-cli/cli/surface/CommandSurface")
 
-class SurfaceError extends Schema.TaggedError<SurfaceError>()("SurfaceError", {
-  code: Schema.tag("internal"),
-  message: Schema.String,
-  cause: Schema.optional(Schema.Defect()),
-}) {}
+class SurfaceError extends Schema.TaggedError<SurfaceError, { readonly brand: unique symbol }>()(
+  "SurfaceError",
+  {
+    code: Schema.tag("internal"),
+    message: Schema.String,
+    cause: Schema.optional(Schema.Defect()),
+  },
+) {}
 
 const collectParams = (config: CliCommand.Command.Config): readonly Param.Any[] => {
   const params: Param.Any[] = []
@@ -133,13 +136,17 @@ const paramDocOf = (
 const paramDocsOf = (
   params: readonly Param.Any[],
 ): Effect.Effect<readonly SurfaceParam[], SurfaceError> =>
-  Effect.forEach(params, (param) =>
-    Effect.flatMap(shapeOf(param), (shape) =>
-      Effect.forEach(
-        Arr.filter(shape.singles, (single) => !single.hidden),
-        (single) => paramDocOf(shape, single),
+  Effect.forEach(
+    params,
+    (param) =>
+      Effect.flatMap(shapeOf(param), (shape) =>
+        Effect.forEach(
+          Arr.filter(shape.singles, (single) => !single.hidden),
+          (single) => paramDocOf(shape, single),
+          { concurrency: 1 },
+        ),
       ),
-    ),
+    { concurrency: 1 },
   ).pipe(Effect.map((groups) => groups.flat()))
 
 const paramDocs = (
@@ -159,6 +166,7 @@ const nodeOf = (
         (child) => !child.unlisted,
       ),
       (child) => nodeOf(child, path),
+      { concurrency: 1 },
     )
     const params = metadata === null ? [] : yield* paramDocs(metadata.input)
     return {
@@ -180,6 +188,7 @@ const surfaceOf = (
     const roots = yield* Effect.forEach(
       Arr.filter(commands, (command) => !command.unlisted),
       (command) => nodeOf(command, []),
+      { concurrency: 1 },
     )
     const params = yield* paramDocsOf(globalParams)
     return { roots, globalParams: params }

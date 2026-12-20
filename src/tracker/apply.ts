@@ -78,36 +78,36 @@ const makePlan = Effect.fn("IssueApply.makePlan")(function* planIssueDocument(
 
 class IssueApply extends Context.Service<IssueApply, IssueApplyShape>()(
   "rata-cli/tracker/apply/IssueApply",
-) {
-  static readonly layer = Layer.effect(
-    IssueApply,
-    Effect.gen(function* issueApplyLayer() {
-      const gateway = yield* LinearGateway
-      const contexts = yield* ContextResolver
-      const reader = yield* IssueReader
-      const client = gateway.client
-      const mutations = makeMutationRunner(client)
-      const resolvers = makeIssueWriteResolvers({ client, mutations, contexts, gateway })
-      const comments = makeCommentWrites({
-        client,
-        mutations,
-        resolvers,
-        visibility: makeVisibilityChecks({ client }),
-      })
-      const dependencies: ApplyDependencies = {
-        mutations,
-        gateway,
-        contexts,
-        reader,
-        resolvers,
-        comments,
-      }
-      return IssueApply.of({
-        plan: (context, ref, document, options = {}) =>
-          makePlan(options.command ?? "apply", dependencies, context, ref, document, options),
-      })
-    }),
-  )
-}
+) {}
 
-export { IssueApply, type IssueApplyShape, readApplySnapshot }
+const layer = Layer.effect(
+  IssueApply,
+  Effect.gen(function* issueApplyLayer() {
+    const gateway = yield* LinearGateway
+    const contexts = yield* ContextResolver
+    const reader = yield* IssueReader
+    const client = gateway.client
+    const mutations = makeMutationRunner(client)
+    const resolvers = makeIssueWriteResolvers({ client, mutations, contexts, gateway })
+    const comments = makeCommentWrites({
+      client,
+      mutations,
+      resolvers,
+      visibility: makeVisibilityChecks({ client }),
+    })
+    const dependencies: ApplyDependencies = {
+      mutations,
+      gateway,
+      contexts,
+      reader,
+      resolvers,
+      comments,
+    }
+    return IssueApply.of({
+      plan: (context, ref, document, options = {}) =>
+        makePlan(options.command ?? "apply", dependencies, context, ref, document, options),
+    })
+  }),
+)
+
+export { IssueApply, type IssueApplyShape, layer, readApplySnapshot }

@@ -65,7 +65,7 @@ describe("reportFailure", () => {
   test("maps a duplicate label to conflict", async () => {
     const lines: string[] = []
     await runReport(
-      new LabelCreateError({ name: "bug", message: "The label already exists." }),
+      new LabelCreateError({ labelName: "bug", message: "The label already exists." }),
       {},
       lines,
       true,

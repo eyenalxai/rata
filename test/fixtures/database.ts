@@ -59,56 +59,68 @@ const seededDatabaseLayer = (
     Effect.gen(function* openTestDatabase() {
       const drizzle = yield* makeWithDefaults()
       yield* migrate(drizzle, { migrationsFolder })
-      yield* Effect.forEach(seed, (row) =>
-        drizzle
-          .insert(repositories)
-          .values({
-            key: row.key,
-            team: row.team ?? null,
-            teamId: row.teamId ?? null,
-            project: row.project ?? null,
-            workspace: row.workspace ?? null,
-            defaultAssignee: row.defaultAssignee ?? null,
-            defaultLabels:
-              row.defaultLabels === undefined || row.defaultLabels.length === 0
-                ? null
-                : JSON.stringify(row.defaultLabels),
-            defaultPriority: row.defaultPriority ?? null,
-          })
-          .run(),
+      yield* Effect.forEach(
+        seed,
+        (row) =>
+          drizzle
+            .insert(repositories)
+            .values({
+              key: row.key,
+              team: row.team ?? null,
+              teamId: row.teamId ?? null,
+              project: row.project ?? null,
+              workspace: row.workspace ?? null,
+              defaultAssignee: row.defaultAssignee ?? null,
+              defaultLabels:
+                row.defaultLabels === undefined || row.defaultLabels.length === 0
+                  ? null
+                  : JSON.stringify(row.defaultLabels),
+              defaultPriority: row.defaultPriority ?? null,
+            })
+            .run(),
+        { concurrency: 1 },
       )
-      yield* Effect.forEach(profileSeed, (profile) =>
-        drizzle
-          .insert(profiles)
-          .values({
-            name: profile.name,
-            apiKey: profile.apiKey,
-            isDefault: profile.isDefault === true ? 1 : 0,
-          })
-          .run(),
+      yield* Effect.forEach(
+        profileSeed,
+        (profile) =>
+          drizzle
+            .insert(profiles)
+            .values({
+              name: profile.name,
+              apiKey: profile.apiKey,
+              isDefault: profile.isDefault === true ? 1 : 0,
+            })
+            .run(),
+        { concurrency: 1 },
       )
-      yield* Effect.forEach(cacheSeed.teams ?? [], (row) =>
-        drizzle
-          .insert(contextCache)
-          .values({
-            profile: row.profile,
-            teamId: row.teamId,
-            keyHash: row.keyHash,
-            detail: JSON.stringify(row.detail),
-            fetchedAt: row.fetchedAt,
-          })
-          .run(),
+      yield* Effect.forEach(
+        cacheSeed.teams ?? [],
+        (row) =>
+          drizzle
+            .insert(contextCache)
+            .values({
+              profile: row.profile,
+              teamId: row.teamId,
+              keyHash: row.keyHash,
+              detail: JSON.stringify(row.detail),
+              fetchedAt: row.fetchedAt,
+            })
+            .run(),
+        { concurrency: 1 },
       )
-      yield* Effect.forEach(cacheSeed.viewers ?? [], (row) =>
-        drizzle
-          .insert(viewerCache)
-          .values({
-            profile: row.profile,
-            keyHash: row.keyHash,
-            viewer: JSON.stringify(row.viewer),
-            fetchedAt: row.fetchedAt,
-          })
-          .run(),
+      yield* Effect.forEach(
+        cacheSeed.viewers ?? [],
+        (row) =>
+          drizzle
+            .insert(viewerCache)
+            .values({
+              profile: row.profile,
+              keyHash: row.keyHash,
+              viewer: JSON.stringify(row.viewer),
+              fetchedAt: row.fetchedAt,
+            })
+            .run(),
+        { concurrency: 1 },
       )
       return Database.of({ open: Effect.succeed({ drizzle, file: ":memory:" }) })
     }),

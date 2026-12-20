@@ -75,7 +75,8 @@ const listSpec = defineCommand("list", {
   run: (input) =>
     Effect.gen(function* listIssues() {
       yield* requirePageSize(input.limit)
-      const priority = Option.getOrUndefined(yield* resolvePriority(input.priority))
+      const resolvedPriority = yield* resolvePriority(input.priority)
+      const priority = Option.getOrUndefined(resolvedPriority)
       const reader = yield* IssueReader
       const context = yield* resolveIssueContext({
         team: Option.getOrUndefined(input.team),

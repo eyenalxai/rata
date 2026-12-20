@@ -57,10 +57,13 @@ const resolveStateMap = (
   context: ResolvedContext,
   names: readonly string[],
 ): Effect.Effect<ReadonlyMap<string, string>, PublishPlanError> =>
-  Effect.forEach(uniqueNames(names), (name) =>
-    resolveStateName(dependencies.contexts, context, name).pipe(
-      Effect.map((state) => [Str.toLowerCase(name), String(state.id)] as const),
-    ),
+  Effect.forEach(
+    uniqueNames(names),
+    (name) =>
+      resolveStateName(dependencies.contexts, context, name).pipe(
+        Effect.map((state) => [Str.toLowerCase(name), String(state.id)] as const),
+      ),
+    { concurrency: 1 },
   ).pipe(Effect.map((entries) => new Map(entries)))
 
 const resolveAssigneeMap = (
@@ -68,10 +71,13 @@ const resolveAssigneeMap = (
   context: ResolvedContext,
   values: readonly string[],
 ): Effect.Effect<ReadonlyMap<string, string>, PublishPlanError> =>
-  Effect.forEach(uniqueValues(values), (value) =>
-    dependencies.resolvers
-      .resolveAssignee(context, value)
-      .pipe(Effect.map((id) => [value, String(id)] as const)),
+  Effect.forEach(
+    uniqueValues(values),
+    (value) =>
+      dependencies.resolvers
+        .resolveAssignee(context, value)
+        .pipe(Effect.map((id) => [value, String(id)] as const)),
+    { concurrency: 1 },
   ).pipe(Effect.map((entries) => new Map(entries)))
 
 export {

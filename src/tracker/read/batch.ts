@@ -4,14 +4,14 @@ import type { IssueRef } from "@/domain/issue-ref"
 
 import { parseRefOrFail } from "@/domain/issue-ref"
 
-class IssueRefNotFoundError extends Schema.TaggedError<IssueRefNotFoundError>()(
-  "IssueRefNotFoundError",
-  {
-    code: Schema.tag("not_found"),
-    refs: Schema.Array(Schema.String),
-    message: Schema.String,
-  },
-) {}
+class IssueRefNotFoundError extends Schema.TaggedError<
+  IssueRefNotFoundError,
+  { readonly brand: unique symbol }
+>()("IssueRefNotFoundError", {
+  code: Schema.tag("not_found"),
+  refs: Schema.Array(Schema.String),
+  message: Schema.String,
+}) {}
 
 type IssueIdentity = {
   readonly id: string
@@ -21,10 +21,7 @@ type IssueIdentity = {
 const parseBatchRefs = Effect.fn("IssueBatch.parseRefs")(function* parseBatchRefs(
   refs: readonly string[],
 ) {
-  const parsed: IssueRef[] = []
-  for (const ref of refs) {
-    parsed.push(yield* parseRefOrFail(ref))
-  }
+  const parsed = yield* Effect.forEach(refs, (ref) => parseRefOrFail(ref), { concurrency: 1 })
   return [...new Set(parsed)]
 })
 

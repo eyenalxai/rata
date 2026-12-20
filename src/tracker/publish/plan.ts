@@ -68,7 +68,8 @@ const makePublishPlan = Effect.fn("IssuePublish.plan")(function* planPublishDocu
     externalTokens(document.nodes, keys),
     (token) => token !== document.parent,
   )
-  const references = new Map(yield* resolveReferences(dependencies, tokens))
+  const resolvedReferences = yield* resolveReferences(dependencies, tokens)
+  const references = new Map(resolvedReferences)
   if (document.parent !== undefined && parentSummary !== null) {
     references.set(document.parent, parentSummary.id)
   }
@@ -80,7 +81,7 @@ const makePublishPlan = Effect.fn("IssuePublish.plan")(function* planPublishDocu
     document.parent,
     teamId,
   )
-  const refs = yield* Effect.forEach(drafts, (draft) => toIssueRef(draft.id))
+  const refs = yield* Effect.forEach(drafts, (draft) => toIssueRef(draft.id), { concurrency: 1 })
   const existing = yield* dependencies.gateway.issue.list({
     after: null,
     ids: refs,
@@ -110,58 +111,62 @@ const makePublishPlan = Effect.fn("IssuePublish.plan")(function* planPublishDocu
   const labels = yield* resolveLabelMap(dependencies, target, labelNames)
   const states = yield* resolveStateMap(dependencies, target, stateNames)
   const assignees = yield* resolveAssigneeMap(dependencies, target, assigneeValues)
-  const nodes = yield* Effect.forEach(drafts, (draft): Effect.Effect<PublishNodePlan> => {
-    const found = existingById.get(draft.id)
-    if (found !== undefined) {
-      const changes = changedFields(draft, document, target, found)
-      return Effect.succeed({
-        key: draft.node.key,
-        kind: null,
-        title: found.title,
-        id: String(found.id),
-        parent: found.parent?.identifier ?? null,
-        labels: Arr.map(found.labels, (label) => label.name),
-        priority: found.priority,
-        state: found.state.name,
-        assignee: found.assignee?.id ?? null,
-        body: null,
-        changed: changes.length > 0,
-        changes,
-        action: "reuse",
-        existing: found,
-        input: null,
-      })
-    }
-    return Effect.gen(function* buildCreateNode() {
-      const nodeLabels = yield* resolvedNodeLabels(draft.node, document, target, labels)
-      const input = yield* createInput(
-        draft,
-        document,
-        target,
-        teamId,
-        nodeLabels,
-        states,
-        assignees,
-      )
-      return {
-        key: draft.node.key,
-        kind: draft.node.kind,
-        title: draft.node.title,
-        id: draft.id,
-        parent: draft.parent,
-        labels: Arr.map(nodeLabels, (label) => label.name),
-        priority: effectivePriority(draft.node, document, target),
-        state: effectiveState(draft.node, document) ?? null,
-        assignee: effectiveAssignee(draft.node, document, target) ?? null,
-        body: draft.node.body ?? null,
-        changed: false,
-        changes: [],
-        action: "create",
-        existing: null,
-        input,
+  const nodes = yield* Effect.forEach(
+    drafts,
+    (draft): Effect.Effect<PublishNodePlan> => {
+      const found = existingById.get(draft.id)
+      if (found !== undefined) {
+        const changes = changedFields(draft, document, target, found)
+        return Effect.succeed({
+          key: draft.node.key,
+          kind: null,
+          title: found.title,
+          id: String(found.id),
+          parent: found.parent?.identifier ?? null,
+          labels: Arr.map(found.labels, (label) => label.name),
+          priority: found.priority,
+          state: found.state.name,
+          assignee: found.assignee?.id ?? null,
+          body: null,
+          changed: changes.length > 0,
+          changes,
+          action: "reuse",
+          existing: found,
+          input: null,
+        })
       }
-    })
-  })
+      return Effect.gen(function* buildCreateNode() {
+        const nodeLabels = yield* resolvedNodeLabels(draft.node, document, target, labels)
+        const input = yield* createInput(
+          draft,
+          document,
+          target,
+          teamId,
+          nodeLabels,
+          states,
+          assignees,
+        )
+        return {
+          key: draft.node.key,
+          kind: draft.node.kind,
+          title: draft.node.title,
+          id: draft.id,
+          parent: draft.parent,
+          labels: Arr.map(nodeLabels, (label) => label.name),
+          priority: effectivePriority(draft.node, document, target),
+          state: effectiveState(draft.node, document) ?? null,
+          assignee: effectiveAssignee(draft.node, document, target) ?? null,
+          body: draft.node.body ?? null,
+          changed: false,
+          changes: [],
+          action: "create",
+          existing: null,
+          input,
+        }
+      })
+    },
+    { concurrency: 1 },
+  )
   const edges = yield* makeEdges(drafts, references, existingById)
   const createNodes = Arr.filter(
     nodes,

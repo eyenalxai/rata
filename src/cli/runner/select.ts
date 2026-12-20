@@ -61,7 +61,8 @@ const resolveSelect = (
           hint: "This command does not declare a selectable output. Use --format json and jq.",
         })
       }
-      return Option.some(yield* parseSelector("--select", select.value, format))
+      const parsed = yield* parseSelector("--select", select.value, format)
+      return Option.some(parsed)
     }
     if (Option.isSome(fields)) {
       if (!supportsSelect(output)) {
@@ -71,7 +72,8 @@ const resolveSelect = (
           hint: "This command does not declare a selectable output. Use --format json and jq.",
         })
       }
-      return Option.some(yield* parseSelector("--fields", fields.value, format))
+      const parsed = yield* parseSelector("--fields", fields.value, format)
+      return Option.some(parsed)
     }
     return Option.none()
   })

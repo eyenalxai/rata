@@ -51,13 +51,15 @@ const planLabels = Effect.fn("IssueApply.planLabels")(function* planIssueLabels(
   const resolvedAdd =
     add.length === 0
       ? []
-      : uniqueResolved(yield* dependencies.resolvers.resolveIssueLabels(context, snapshot.id, add))
+      : yield* dependencies.resolvers
+          .resolveIssueLabels(context, snapshot.id, add)
+          .pipe(Effect.map(uniqueResolved))
   const resolvedRemove =
     remove.length === 0
       ? []
-      : uniqueResolved(
-          yield* dependencies.resolvers.resolveIssueLabels(context, snapshot.id, remove),
-        )
+      : yield* dependencies.resolvers
+          .resolveIssueLabels(context, snapshot.id, remove)
+          .pipe(Effect.map(uniqueResolved))
   const removed = new Set(Arr.map(resolvedRemove, (label) => label.id))
   const conflict = Option.getOrUndefined(
     Arr.findFirst(resolvedAdd, (label) => removed.has(label.id)),

@@ -67,7 +67,9 @@ const nodesInOrder = Effect.fnUntraced(function* orderedNodes(
   plan: PublishPlan,
   nodes: NodeResults,
 ): Effect.fn.Return<readonly PublishNodeResult[]> {
-  return yield* Effect.forEach(plan.nodes, (node) => nodeResult(nodes, node.key))
+  return yield* Effect.forEach(plan.nodes, (node) => nodeResult(nodes, node.key), {
+    concurrency: 1,
+  })
 })
 
 const statusOfNode = (action: PublishNodeResult["action"]): PlanStatus | undefined => {

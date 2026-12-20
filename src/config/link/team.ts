@@ -28,11 +28,14 @@ type LinkTeamDependencies = {
   readonly stdio: Stdio.Stdio
 }
 
-class LinkError extends Schema.TaggedError<LinkError>()("LinkError", {
-  code: Schema.tag("validation"),
-  message: Schema.String,
-  cause: Schema.optional(Schema.Defect()),
-}) {}
+class LinkError extends Schema.TaggedError<LinkError, { readonly brand: unique symbol }>()(
+  "LinkError",
+  {
+    code: Schema.tag("validation"),
+    message: Schema.String,
+    cause: Schema.optional(Schema.Defect()),
+  },
+) {}
 
 const invalidLinkOptions = (options: LinkTargetOptions): Option.Option<LinkError> => {
   if (options.create && Option.isNone(options.team)) {

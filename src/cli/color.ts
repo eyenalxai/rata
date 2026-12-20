@@ -2,7 +2,10 @@ import { Effect, Option, Result, Schema } from "effect"
 
 import { parseLabelColor } from "@/domain/label"
 
-class ColorInputError extends Schema.TaggedError<ColorInputError>()("ColorInputError", {
+class ColorInputError extends Schema.TaggedError<
+  ColorInputError,
+  { readonly brand: unique symbol }
+>()("ColorInputError", {
   code: Schema.tag("validation"),
   message: Schema.String,
 }) {}

@@ -22,7 +22,10 @@ type CachedViewer = {
   readonly fetchedAt: number
 }
 
-class ContextCacheError extends Schema.TaggedError<ContextCacheError>()("ContextCacheError", {
+class ContextCacheError extends Schema.TaggedError<
+  ContextCacheError,
+  { readonly brand: unique symbol }
+>()("ContextCacheError", {
   code: Schema.tag("internal"),
   message: Schema.String,
   cause: Schema.optional(Schema.Defect()),
@@ -83,150 +86,150 @@ type ContextCacheShape = {
 
 class ContextCache extends Context.Service<ContextCache, ContextCacheShape>()(
   "rata-cli/local/context-cache/ContextCache",
-) {
-  static readonly layer = Layer.effect(
-    ContextCache,
-    Effect.gen(function* contextCacheLayer() {
-      const database = yield* Database
-      const openedDatabase = database.open.pipe(
-        Effect.mapError((cause) => new ContextCacheError({ message: cause.message, cause })),
-      )
+) {}
 
-      const readTeam = Effect.fn("ContextCache.readTeam")(function* readStoredTeam(
+const layer = Layer.effect(
+  ContextCache,
+  Effect.gen(function* contextCacheLayer() {
+    const database = yield* Database
+    const openedDatabase = database.open.pipe(
+      Effect.mapError((cause) => new ContextCacheError({ message: cause.message, cause })),
+    )
+
+    const readTeam = Effect.fn("ContextCache.readTeam")(function* readStoredTeam(
+      profile: string,
+      teamId: string,
+      keyHash: string,
+      now: number,
+    ) {
+      const opened = yield* openedDatabase
+      const rows = yield* opened.drizzle
+        .select()
+        .from(contextCache)
+        .where(
+          and(
+            eq(contextCache.profile, profile),
+            eq(contextCache.teamId, teamId),
+            eq(contextCache.keyHash, keyHash),
+            gte(contextCache.fetchedAt, now - contextCacheTtlMillis),
+          ),
+        )
+        .all()
+        .pipe(Effect.mapError(describeQueryFailure("read")))
+      const row = rows[0]
+      if (row === undefined) {
+        return Option.none<CachedTeamDetail>()
+      }
+      const detail = decodeTeam(row.detail)
+      if (Option.isNone(detail)) {
+        return Option.none<CachedTeamDetail>()
+      }
+      if (!isUuid(detail.value.id) || detail.value.id !== row.teamId) {
+        return Option.none<CachedTeamDetail>()
+      }
+      return Option.some({ detail: detail.value, fetchedAt: row.fetchedAt })
+    })
+
+    const writeTeam = Effect.fn("ContextCache.writeTeam")(
+      function* writeStoredTeam(
         profile: string,
         teamId: string,
         keyHash: string,
-        now: number,
+        detail: TeamDetail,
+        fetchedAt: number,
       ) {
+        const encoded = yield* Schema.encodeEffect(TeamDetailJson)(detail).pipe(
+          Effect.mapError(describeEncodeFailure("team")),
+        )
+        const columns = { keyHash, detail: encoded, fetchedAt }
         const opened = yield* openedDatabase
-        const rows = yield* opened.drizzle
-          .select()
-          .from(contextCache)
+        yield* opened.drizzle
+          .insert(contextCache)
+          .values({ profile, teamId, ...columns })
+          .onConflictDoUpdate({
+            target: [contextCache.profile, contextCache.teamId, contextCache.keyHash],
+            set: columns,
+          })
+          .run()
+          .pipe(Effect.mapError(describeQueryFailure("write")))
+      },
+      Effect.catchTag("ContextCacheError", advisoryWriteFailure),
+    )
+
+    const invalidateTeam = Effect.fn("ContextCache.invalidateTeam")(
+      function* invalidateStoredTeam(profile: string, teamId: string, keyHash: string) {
+        const opened = yield* openedDatabase
+        yield* opened.drizzle
+          .delete(contextCache)
           .where(
             and(
               eq(contextCache.profile, profile),
               eq(contextCache.teamId, teamId),
               eq(contextCache.keyHash, keyHash),
-              gte(contextCache.fetchedAt, now - contextCacheTtlMillis),
             ),
           )
-          .all()
-          .pipe(Effect.mapError(describeQueryFailure("read")))
-        const row = rows[0]
-        if (row === undefined) {
-          return Option.none<CachedTeamDetail>()
-        }
-        const detail = decodeTeam(row.detail)
-        if (Option.isNone(detail)) {
-          return Option.none<CachedTeamDetail>()
-        }
-        if (!isUuid(detail.value.id) || detail.value.id !== row.teamId) {
-          return Option.none<CachedTeamDetail>()
-        }
-        return Option.some({ detail: detail.value, fetchedAt: row.fetchedAt })
-      })
+          .run()
+          .pipe(Effect.mapError(describeQueryFailure("invalidate")))
+      },
+      Effect.catchTag("ContextCacheError", advisoryInvalidateFailure),
+    )
 
-      const writeTeam = Effect.fn("ContextCache.writeTeam")(
-        function* writeStoredTeam(
-          profile: string,
-          teamId: string,
-          keyHash: string,
-          detail: TeamDetail,
-          fetchedAt: number,
-        ) {
-          const encoded = yield* Schema.encodeEffect(TeamDetailJson)(detail).pipe(
-            Effect.mapError(describeEncodeFailure("team")),
-          )
-          const columns = { keyHash, detail: encoded, fetchedAt }
-          const opened = yield* openedDatabase
-          yield* opened.drizzle
-            .insert(contextCache)
-            .values({ profile, teamId, ...columns })
-            .onConflictDoUpdate({
-              target: [contextCache.profile, contextCache.teamId, contextCache.keyHash],
-              set: columns,
-            })
-            .run()
-            .pipe(Effect.mapError(describeQueryFailure("write")))
-        },
-        Effect.catchTag("ContextCacheError", advisoryWriteFailure),
-      )
+    const readViewer = Effect.fn("ContextCache.readViewer")(function* readStoredViewer(
+      profile: string,
+      keyHash: string,
+      now: number,
+    ) {
+      const opened = yield* openedDatabase
+      const rows = yield* opened.drizzle
+        .select()
+        .from(viewerCache)
+        .where(
+          and(
+            eq(viewerCache.profile, profile),
+            eq(viewerCache.keyHash, keyHash),
+            gte(viewerCache.fetchedAt, now - contextCacheTtlMillis),
+          ),
+        )
+        .all()
+        .pipe(Effect.mapError(describeQueryFailure("read")))
+      const row = rows[0]
+      if (row === undefined) {
+        return Option.none<CachedViewer>()
+      }
+      const viewer = decodeViewer(row.viewer)
+      if (Option.isNone(viewer)) {
+        return Option.none<CachedViewer>()
+      }
+      return Option.some({ viewer: viewer.value, fetchedAt: row.fetchedAt })
+    })
 
-      const invalidateTeam = Effect.fn("ContextCache.invalidateTeam")(
-        function* invalidateStoredTeam(profile: string, teamId: string, keyHash: string) {
-          const opened = yield* openedDatabase
-          yield* opened.drizzle
-            .delete(contextCache)
-            .where(
-              and(
-                eq(contextCache.profile, profile),
-                eq(contextCache.teamId, teamId),
-                eq(contextCache.keyHash, keyHash),
-              ),
-            )
-            .run()
-            .pipe(Effect.mapError(describeQueryFailure("invalidate")))
-        },
-        Effect.catchTag("ContextCacheError", advisoryInvalidateFailure),
-      )
-
-      const readViewer = Effect.fn("ContextCache.readViewer")(function* readStoredViewer(
+    const writeViewer = Effect.fn("ContextCache.writeViewer")(
+      function* writeStoredViewer(
         profile: string,
         keyHash: string,
-        now: number,
+        viewer: Viewer,
+        fetchedAt: number,
       ) {
+        const encoded = yield* Schema.encodeEffect(ViewerJson)(viewer).pipe(
+          Effect.mapError(describeEncodeFailure("viewer")),
+        )
         const opened = yield* openedDatabase
-        const rows = yield* opened.drizzle
-          .select()
-          .from(viewerCache)
-          .where(
-            and(
-              eq(viewerCache.profile, profile),
-              eq(viewerCache.keyHash, keyHash),
-              gte(viewerCache.fetchedAt, now - contextCacheTtlMillis),
-            ),
-          )
-          .all()
-          .pipe(Effect.mapError(describeQueryFailure("read")))
-        const row = rows[0]
-        if (row === undefined) {
-          return Option.none<CachedViewer>()
-        }
-        const viewer = decodeViewer(row.viewer)
-        if (Option.isNone(viewer)) {
-          return Option.none<CachedViewer>()
-        }
-        return Option.some({ viewer: viewer.value, fetchedAt: row.fetchedAt })
-      })
+        yield* opened.drizzle
+          .insert(viewerCache)
+          .values({ profile, keyHash, viewer: encoded, fetchedAt })
+          .onConflictDoUpdate({
+            target: [viewerCache.profile, viewerCache.keyHash],
+            set: { viewer: encoded, fetchedAt },
+          })
+          .run()
+          .pipe(Effect.mapError(describeQueryFailure("write")))
+      },
+      Effect.catchTag("ContextCacheError", advisoryWriteFailure),
+    )
 
-      const writeViewer = Effect.fn("ContextCache.writeViewer")(
-        function* writeStoredViewer(
-          profile: string,
-          keyHash: string,
-          viewer: Viewer,
-          fetchedAt: number,
-        ) {
-          const encoded = yield* Schema.encodeEffect(ViewerJson)(viewer).pipe(
-            Effect.mapError(describeEncodeFailure("viewer")),
-          )
-          const opened = yield* openedDatabase
-          yield* opened.drizzle
-            .insert(viewerCache)
-            .values({ profile, keyHash, viewer: encoded, fetchedAt })
-            .onConflictDoUpdate({
-              target: [viewerCache.profile, viewerCache.keyHash],
-              set: { viewer: encoded, fetchedAt },
-            })
-            .run()
-            .pipe(Effect.mapError(describeQueryFailure("write")))
-        },
-        Effect.catchTag("ContextCacheError", advisoryWriteFailure),
-      )
-
-      return ContextCache.of({ invalidateTeam, readTeam, readViewer, writeTeam, writeViewer })
-    }),
-  )
-}
+    return ContextCache.of({ invalidateTeam, readTeam, readViewer, writeTeam, writeViewer })
+  }),
+)
 
 export {
   type CachedTeamDetail,
@@ -234,4 +237,5 @@ export {
   ContextCache,
   ContextCacheError,
   contextCacheTtlMillis,
+  layer,
 }

@@ -7,27 +7,27 @@ import type { Viewer } from "@/linear/decode/viewer"
 
 import { TeamId as TeamIdSchema } from "@/domain/id"
 
-class ContextStateNotFoundError extends Schema.TaggedError<ContextStateNotFoundError>()(
-  "ContextStateNotFoundError",
-  {
-    code: Schema.tag("not_found"),
-    value: Schema.String,
-    teamId: TeamIdSchema,
-    valid: Schema.Array(Schema.String),
-    message: Schema.String,
-  },
-) {}
+class ContextStateNotFoundError extends Schema.TaggedError<
+  ContextStateNotFoundError,
+  { readonly brand: unique symbol }
+>()("ContextStateNotFoundError", {
+  code: Schema.tag("not_found"),
+  value: Schema.String,
+  teamId: TeamIdSchema,
+  valid: Schema.Array(Schema.String),
+  message: Schema.String,
+}) {}
 
-class ContextLabelNotFoundError extends Schema.TaggedError<ContextLabelNotFoundError>()(
-  "ContextLabelNotFoundError",
-  {
-    code: Schema.tag("not_found"),
-    value: Schema.String,
-    teamId: TeamIdSchema,
-    valid: Schema.Array(Schema.String),
-    message: Schema.String,
-  },
-) {}
+class ContextLabelNotFoundError extends Schema.TaggedError<
+  ContextLabelNotFoundError,
+  { readonly brand: unique symbol }
+>()("ContextLabelNotFoundError", {
+  code: Schema.tag("not_found"),
+  value: Schema.String,
+  teamId: TeamIdSchema,
+  valid: Schema.Array(Schema.String),
+  message: Schema.String,
+}) {}
 
 type ResolvedTeam = {
   readonly identity: Team

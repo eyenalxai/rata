@@ -97,10 +97,10 @@ const runSpec = <Name extends string, Config extends CliCommand.Command.Config, 
     const stdio = yield* Stdio.Stdio
     const fs = yield* FileSystem.FileSystem
     const stdoutIsTerminal = yield* stdio.stdoutIsTerminal
-    const json = OptionValue.getOrElse(yield* Effect.serviceOption(JsonOutput), () => false)
-    const fields = OptionValue.getOrElse(yield* Effect.serviceOption(OutputFields), () =>
-      OptionValue.none<string>(),
-    )
+    const jsonOutput = yield* Effect.serviceOption(JsonOutput)
+    const json = OptionValue.getOrElse(jsonOutput, () => false)
+    const outputFields = yield* Effect.serviceOption(OutputFields)
+    const fields = OptionValue.getOrElse(outputFields, () => OptionValue.none<string>())
     const requestedFormat = yield* Format
     const selectedFields = yield* OutputSelect
     const format = resolveFormat({

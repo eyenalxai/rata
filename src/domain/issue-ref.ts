@@ -25,7 +25,10 @@ const IssueUuid = Schema.String.pipe(
 const IssueRef = Schema.Union([IssueIdentifier, IssueUuid]).pipe(Schema.brand("IssueRef"))
 type IssueRef = typeof IssueRef.Type
 
-class InvalidIssueRef extends Schema.TaggedError<InvalidIssueRef>()("InvalidIssueRef", {
+class InvalidIssueRef extends Schema.TaggedError<
+  InvalidIssueRef,
+  { readonly brand: unique symbol }
+>()("InvalidIssueRef", {
   code: Schema.tag("validation"),
   input: Schema.String,
   message: Schema.String,
