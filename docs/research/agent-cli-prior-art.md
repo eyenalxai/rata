@@ -593,7 +593,7 @@ at commit `87d638c0b151575505d36822839324d2287f2e06` (`@linear/sdk` 102.0.0).
 ### Wrangler
 
 - `wrangler deploy --dry-run` compiles without deploying, and `wrangler delete
---dry-run` reports without deleting: Cloudflare, "Workers commands", sections
+  --dry-run` reports without deleting: Cloudflare, "Workers commands", sections
   `deploy` and `delete`,
   https://developers.cloudflare.com/workers/wrangler/commands/workers/, last
   updated 2026-10-26.
@@ -626,7 +626,7 @@ at commit `87d638c0b151575505d36822839324d2287f2e06` (`@linear/sdk` 102.0.0).
   Version 2" and "Pathname Format Notes and -z",
   https://git-scm.com/docs/git-status, fetched 2026-11-12.
 - `git diff --numstat` is machine friendly, and `-z` avoids path quoting: `git
-help diff` (git 2.56.0), options `--numstat` and `-z`.
+  help diff` (git 2.56.0), options `--numstat` and `-z`.
 - `git cat-file --batch` reads objects from stdin, one per line, and prints them
   in the same order: `git help cat-file` (git 2.56.0), section "BATCH OUTPUT".
 - `git update-ref --stdin` performs all modifications together, with

@@ -24,7 +24,7 @@ costs are not missing aliases. They fall into four groups:
    decision already names.
 3. `issue status` makes 3 requests and drops the body it already fetched.
    `issue link` makes 1 request per target plus 2 relation reads. `section
-replace` makes the minimum 2 requests.
+   replace` makes the minimum 2 requests.
 4. Batch reads and empty-result checks are absent. `issue show A B C` prints 39
    lines of help. A state, label or project typo returns an empty list with no
    warning.
@@ -279,13 +279,13 @@ command. The `--fields` error names the problem but not the next step.
 - `issue update ... --label`: hint `rata issue label add <ref> <label>`. For
   removal, `rata issue label remove <ref> <label>`.
 - `issue create ... --blocked-by`: hint `Create the issue, then run rata issue
-link <new-ref> --blocked-by <ref>.` Do not add a second create form.
+  link <new-ref> --blocked-by <ref>.` Do not add a second create form.
 - `issue update ... --blocked-by`: hint `rata issue link <ref> --blocked-by
-<target>`.
+  <target>`.
 - `issue link <ref>` with no relation flag: hint `rata issue link <ref>
---blocked-by <blocker>`.
+  --blocked-by <blocker>`.
 - `--fields` on any write: add the hint `--fields applies to reads only. Use
---json and jq on the write result.` in `rejectFields`.
+  --json and jq on the write result.` in `rejectFields`.
 
 **Effort.** Small.
 
@@ -651,17 +651,17 @@ Change the docs and the skill instead:
   blockers, PRs and the next child.
 - Header only: `rata issue show <ref> --summary --json`. It is 583 B.
 - Body only: `rata issue show <ref> --json --no-comments --no-relations
---no-children --no-attachments`.
+  --no-children --no-attachments`.
 - Blockers only: `rata issue show <ref> --json --no-comments --no-body
---no-children --no-attachments --fields
-identifier,title,state.name,relations.blockedBy`. It is 174 B.
+  --no-children --no-attachments --fields
+  identifier,title,state.name,relations.blockedBy`. It is 174 B.
 - Comments only: `rata issue show <ref> --json --comments --no-body
---no-relations --no-children --no-attachments --fields comments`. It is 780 B
+  --no-relations --no-children --no-attachments --fields comments`. It is 780 B
   and 2 requests.
 - Children only: `rata issue show <ref> --json --no-comments --no-body
---no-relations --no-attachments --fields children`. It is 4.3 KB.
+  --no-relations --no-attachments --fields children`. It is 4.3 KB.
 - List with edges: `rata issue list --parent <ref> --all --json --include
-relations --fields identifier,title,state.name,relations.blockedBy`. Six rows
+  relations --fields identifier,title,state.name,relations.blockedBy`. Six rows
   are 11,027 B, against 35,740 B for the full shape.
 - Full detail: `rata issue show <ref> --json` only when the body, comments,
   children and attachments are all needed.
@@ -835,7 +835,7 @@ write result.` Effort: small. Contract conflict: none.
   not make `--fields` the default. Use docs and the skill.
 - **`issue show A B C` would conflict with the one-read-shape rule.** A
   multi-issue result is a collection. Use `issue list --ids` and keep `issue
-show` for one resource.
+  show` for one resource.
 - **`--skip-check` on `issue link` trades idempotency for speed.** This needs an
   owner decision. The default should keep the check. The flag is for bulk work
   where the caller knows the edges are new.

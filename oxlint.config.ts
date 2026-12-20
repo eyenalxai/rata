@@ -142,6 +142,24 @@ const disabledEffectRules: RuleConfig = {
   // module is marked unstable as a whole, so the rule fires on every command
   // definition. The signal is not actionable here.
   "effecttsgo/unstable-api-usage": "off",
+  // Effect v4 marks the modules that rata exports in its types as unstable as a
+  // whole, so their public surfaces trip this maintainer rule.
+  "effecttsgo/api-stability-leak": "off",
+  // These rules are enabled with their code migrations in the stacked lint
+  // changes. The collection rules wait for the Effect API migration.
+  "effecttsgo/prefer-effect-array": "off",
+  "effecttsgo/prefer-effect-number": "off",
+  "effecttsgo/prefer-effect-record": "off",
+  "effecttsgo/prefer-effect-string": "off",
+  // These wait for the schema brand and error payload fixes.
+  "effecttsgo/schema-class-missing-brand": "off",
+  "effecttsgo/error-payload-shadows-name": "off",
+  // These wait for the generator, concurrency and layer wiring fixes.
+  "effecttsgo/yield-in-call-argument": "off",
+  "effecttsgo/missing-concurrency-option": "off",
+  "effecttsgo/provide-merge-all-to-array": "off",
+  "effecttsgo/for-loop-push-to-for-each": "off",
+  "effecttsgo/no-static-layer-on-service": "off",
 }
 
 const ignorePatterns = [
@@ -233,6 +251,8 @@ export default defineConfig({
         "effecttsgo/async-function": "off",
         // Tests own their layers and provide them per case.
         "effecttsgo/strict-effect-provide": "off",
+        // Tests build and parse wire JSON directly to assert CLI output.
+        "effecttsgo/global-json": "off",
         // Behaviour tests read one field from one result. Splitting every case into
         // a local binding hides the assertion.
         "unicorn/no-await-expression-member": "off",

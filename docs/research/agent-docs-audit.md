@@ -546,7 +546,7 @@ Sections an agent needs but must hunt for:
    F:287 accept `issue update --assignee`, which is a second way to assign. The
    CLI accepts both. Recommended rule: say "one spelling per operation" and
    name the compound forms (`issue update --assignee`, `issue assign --assignee
-none`, `issue update --state <completed>`) as explicit alternatives.
+   none`, `issue update --state <completed>`) as explicit alternatives.
 9. **Triage label strings.** L:3-4 and L:23 define a mapping. S:205-206 and
    R:1370-1372 hardcode the strings. The mapping is identical today, so the
    conflict is latent. Recommended rule: S and R say "read
@@ -570,7 +570,7 @@ none`, `issue update --state <completed>`) as explicit alternatives.
   and F:234-245 describe `search`; R:794 and F:213 describe `--text`. The docs
   do not choose.
 - No guidance on when to use `issue close` instead of `issue update --state
-<completed>`. R:1124 and R:1232 teach the second form; R:1367-1368 and T:124
+  <completed>`. R:1124 and R:1232 teach the second form; R:1367-1368 and T:124
   teach the first.
 - No exact reproduction of the prior 562/44/132/413 count. The closest current
   read-tool count is 538/46/130/391. The difference is data growth and the

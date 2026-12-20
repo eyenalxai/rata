@@ -403,12 +403,12 @@ spec, follow with the child list with relations. For a leaf ticket, follow with
 - `rata issue list --parent RATA-83 --all --json --include relations` returns 18
   rows, each with the six relation groups. It is 35,740 bytes for this map.
 - `rata issue show RATA-83 --json` is 28,659 bytes. `rata issue status RATA-83
---json` is 1,418 bytes. The lean read is 20 times smaller.
+  --json` is 1,418 bytes. The lean read is 20 times smaller.
 - `rata issue show RATA-83 --json --fields issue.identifier` exits 2 with
   `Unknown field path: issue.identifier`. This is the old envelope shape.
 - `rata issue list --parent RATA-83 --json --fields identifier,labels.name` exits
   2 with `The field path enters the array labels.` The hint says `Select labels
-as a whole`.
+  as a whole`.
 - `rata issue section get RATA-83 "Decisions so far" --json` returns
   `{ "heading", "level", "content" }`.
 - `rata label --help` lists `list`, `create`, `edit`. It has no `ensure`.

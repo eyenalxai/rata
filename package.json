@@ -11,14 +11,14 @@
   "scripts": {
     "rata": "bun run src/main.ts",
     "db:generate": "drizzle-kit generate",
-    "format": "oxfmt",
-    "format:check": "oxfmt --check",
+    "format": "oxfmt --check",
+    "format:fix": "oxfmt",
     "lint": "oxlint --type-aware",
     "lint:fix": "oxlint --type-aware --fix",
-    "tsc": "tsc --noEmit",
+    "tsc": "tsrs --noEmit",
     "test": "bun test --only-failures",
-    "check": "bun run format:check && bun run lint && bun run tsc && bun run test",
-    "prepare": "effect-tsgo patch --no-typescript --oxlint"
+    "check": "bun run format && bun run lint && bun run tsc && bun run test",
+    "prepare": "effect-tsgo patch --no-typescript --oxlint --tsrs"
   },
   "dependencies": {
     "@effect/platform-bun": "4.0.0",
@@ -27,16 +27,15 @@
     "effect": "4.0.0"
   },
   "devDependencies": {
-    "@effect/tsgo": "0.47.2",
-    "@types/bun": "1.4.2",
+    "@effect/tsgo": "0.79.0",
+    "@types/bun": "1.4.5",
     "drizzle-kit": "1.0.0-rc.5-5935859",
-    "oxfmt": "0.71.0",
-    "oxlint": "1.86.0",
-    "oxlint-tsgolint": "7.0.2003",
-    "typescript": "7.0.2"
+    "oxfmt": "0.82.0",
+    "oxlint": "1.98.0",
+    "tsrs": "7.1.0-rc.5"
   },
   "engines": {
-    "bun": "1.4.2"
+    "bun": "1.4.5"
   },
-  "packageManager": "bun@1.4.2"
+  "packageManager": "bun@1.4.5"
 }

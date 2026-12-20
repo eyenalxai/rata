@@ -544,14 +544,14 @@ Source: `final.ts`, `repetition`; the output share uses `cost.ts` total.
   have mean 20.4 calls, median 17, p90 39. Subagent threads have mean 2.4,
   median 2, p90 4. Source: the main/sub split run on 2026-11-12.
 - **A clean one-issue loop is 11 calls.** The `Add DOCX support to knowledge
-uploads` session in founders-app runs search, two list calls, create, three
+  uploads` session in founders-app runs search, two list calls, create, three
   show calls, three update calls, and close with a comment. Read 6, write 5.
   Source: `commands.json`, thread `817f7ac3-...`, 2026-11-03.
 - **A mission session is 15 calls per issue.** The `Improve Codebase
-Architecture` session in kachito makes 121 calls for 8 issues, with 42 section
+  Architecture` session in kachito makes 121 calls for 8 issues, with 42 section
   replaces, 17 updates, and 45 shows. Source: `final.ts`, `reps`.
 - **A batch ticket session is 8 calls per issue.** The `Align CRM UI with ReUI
-patterns` session in founders-app makes 123 calls for 16 issues, with 104
+  patterns` session in founders-app makes 123 calls for 16 issues, with 104
   writes and 19 reads. It also has 17 failures. Source: `final.ts`, `reps`.
 - **The read phase is 60.5% of calls but 94.9% of tokens.** The write phase is
   35.7% of calls and 3.8% of tokens. Source: `metrics.ts`, `phases` and

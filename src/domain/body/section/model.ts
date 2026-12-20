@@ -83,11 +83,11 @@ type Heading = HeadingMatch & {
 
 const scanHeadings = (lines: readonly string[]): readonly Heading[] => {
   const headings: Heading[] = []
-  let fence: Fence | undefined = undefined
+  let fence: Fence | null = null
   for (const [index, line] of lines.entries()) {
-    if (fence !== undefined) {
+    if (fence !== null) {
       if (fenceClose(line, fence)) {
-        fence = undefined
+        fence = null
       }
       continue
     }
