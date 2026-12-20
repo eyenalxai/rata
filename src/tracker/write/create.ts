@@ -15,7 +15,6 @@ import { mutationValue } from "@/linear/mutation"
 import { toSummary } from "@/tracker/model"
 import { requireTeamId, resolveStateName } from "@/tracker/resolve"
 import { createIssueMutation } from "@/tracker/write/documents"
-import { isNoneValue } from "@/tracker/write/model"
 
 type CreateDependencies = {
   readonly mutations: MutationRunner
@@ -27,13 +26,6 @@ const labelsFor = (options: IssueCreateOptions, defaults: IssueDefaults): readon
   ...defaults.labels,
   ...(options.labels ?? []),
 ]
-
-const assigneeFor = (options: IssueCreateOptions, defaults: IssueDefaults): string | null => {
-  if (options.assignee === undefined) {
-    return defaults.assignee
-  }
-  return isNoneValue(options.assignee) ? null : options.assignee
-}
 
 const priorityFor = (options: IssueCreateOptions, defaults: IssueDefaults): Priority | null => {
   const priority = options.priority ?? defaults.priority
@@ -58,6 +50,10 @@ const makeCreateWrites = ({ mutations, contexts, resolvers }: CreateDependencies
     options: IssueCreateOptions,
   ) {
     const teamId = yield* requireTeamId(context)
+    const assigneeInput = options.assignee ?? context.defaults.assignee ?? undefined
+    const resolvedAssignee =
+      assigneeInput === undefined ? null : yield* resolvers.resolveAssignee(context, assigneeInput)
+    const assignee = resolvedAssignee === null ? null : resolvedAssignee.value
     const names = labelsFor(options, context.defaults)
     const resolved = names.length === 0 ? [] : yield* resolvers.resolveLabels(context, names)
     const labels = dedupeLabels(resolved)
@@ -80,9 +76,8 @@ const makeCreateWrites = ({ mutations, contexts, resolvers }: CreateDependencies
     if (project !== null) {
       input.projectId = yield* resolvers.resolveProjectId(project)
     }
-    const assignee = assigneeFor(options, context.defaults)
-    if (assignee !== null) {
-      input.assigneeId = yield* resolvers.resolveAssignee(context, assignee)
+    if (resolvedAssignee !== null && resolvedAssignee.id !== null) {
+      input.assigneeId = resolvedAssignee.id
     }
     const priority = priorityFor(options, context.defaults)
     if (priority !== null) {

@@ -149,7 +149,7 @@ rata issue list [flags]
 | `--state-type <triage\|backlog\|unstarted\|started\|completed\|canceled\|duplicate>` | `choice (triage\|backlog\|unstarted\|started\|completed\|canceled\|duplicate)` | no       | Filter by workflow state type                                                   |
 | `--priority <string>`                                                                | `string`                                                                       | no       | Priority: none, urgent, high, medium, low, or 0-4                               |
 | `--label <string>`                                                                   | `string`                                                                       | no       | Filter by label name                                                            |
-| `--assignee <string>`                                                                | `string`                                                                       | no       | Filter by assignee: `me` or a user id                                           |
+| `--assignee <string>`                                                                | `string`                                                                       | no       | Filter by assignee: `me`, a user UUID, or `none`                                |
 | `--project <string>`                                                                 | `string`                                                                       | no       | Filter by project id or name                                                    |
 | `--parent <string>`                                                                  | `string`                                                                       | no       | Filter by parent issue reference                                                |
 | `--text <string>`                                                                    | `string`                                                                       | no       | Filter by text in the title or the description                                  |
@@ -214,7 +214,7 @@ rata issue create [flags]
 | `--parent <string>`    | `string`  | no       | Parent issue reference                                      |
 | `--project <string>`   | `string`  | no       | Project id or name                                          |
 | `--state <string>`     | `string`  | no       | Workflow state name                                         |
-| `--assignee <string>`  | `string`  | no       | Assignee: `me`, a user id, or `none`                        |
+| `--assignee <string>`  | `string`  | no       | Assignee: `me`, a user UUID, or `none`                      |
 | `--priority <string>`  | `string`  | no       | Priority: none, urgent, high, medium, low, or 0-4           |
 | `--dry-run`            | `boolean` | no       | Resolve the targets and print the actions without writing   |
 
@@ -604,7 +604,7 @@ rata admin config set [flags]
 
 | Name                  | Type      | Required | Description                                               |
 | --------------------- | --------- | -------- | --------------------------------------------------------- |
-| `--assignee <string>` | `string`  | no       | Default assignee: `me`, a user id, or `none`              |
+| `--assignee <string>` | `string`  | no       | Default assignee: `me`, a user UUID, or `none`            |
 | `--label <string>`    | `string`  | no       | Default label name. Repeat to replace the list            |
 | `--priority <string>` | `string`  | no       | Default priority: none, urgent, high, medium, low, or 0-4 |
 | `--dry-run`           | `boolean` | no       | Resolve the targets and print the actions without writing |
@@ -947,9 +947,11 @@ makes no Linear request; `--refresh` reads Linear and replaces the cache. `admin
 link [--team] [--project] [--workspace] [--create --name]` links the repo and
 stores the team UUID; without `--team` it prompts and sets the team timezone.
 `admin config show`, `admin config set` and `admin config unset` manage the issue
-defaults; `--label` replaces the list. `admin config set --dry-run` and
-`admin config unset --dry-run` print `{ dryRun, actions }`, and each action
-carries `action`, `target`, `status` and `changes`.
+defaults; `--label` replaces the list, and `admin config set` checks the default
+assignee before storing it (malformed syntax is `validation`, an unknown user
+UUID is `not_found`, and the stored defaults stay unchanged). `admin config set
+--dry-run` and `admin config unset --dry-run` print `{ dryRun, actions }`, and
+each action carries `action`, `target`, `status` and `changes`.
 `admin api --query` or a query on stdin runs one read-only GraphQL request and
 returns its `data`.
 
@@ -1057,8 +1059,9 @@ to every row with one request per page.
 
 On an empty page, `--state`, `--label` and `--project` are checked for
 existence. An unknown name is `not_found` with the valid names; a valid name
-with no matches stays empty. `--assignee` accepts `me` or a user UUID; a
-malformed value is `validation`, an unknown UUID is `not_found`.
+with no matches stays empty. `--assignee` accepts `me`, `none`, or a user UUID;
+`none` keeps unassigned issues like `--unassigned`. A malformed value is
+`validation`, and an unknown UUID is `not_found`.
 
 `--sort priority` orders urgent first and none last; ties go to the oldest.
 `--limit` stays the page size and `--after` continues the sorted result.
@@ -1100,10 +1103,12 @@ one JSON document:
 ```
 
 The fields are `title`, `state`, `assignee`, `priority`, `project` and `parent`.
-`assignee`, `project` and `parent` accept `null` to clear them. The engine plans
-every action before it writes. It touches only named fields and objects. A bad
-state, label or heading fails before the first write. A partial failure returns
-the applied actions, `failed` and `error`; the exit code is the failed action's.
+`assignee` accepts `me`, a user UUID, `null`, or `none` to clear it; `project`
+and `parent` accept `null` to clear them. An invalid or unknown assignee fails
+the plan before any write. The engine plans every action before it writes. It
+touches only named fields and objects. A bad state, label or heading fails before
+the first write. A partial failure returns the applied actions, `failed` and
+`error`; the exit code is the failed action's.
 
 `--dry-run` returns the same `{ issue, result, warning }` with `dryRun: true`
 and writes nothing. `--if-unchanged <snapshot>` checks `result.snapshot` once
@@ -1132,9 +1137,11 @@ alone. `issue relate <ref> (--blocks|--blocked-by|--related|--duplicate)
 `issue publish --file - [--dry-run]` reads one JSON document with `team`,
 `parent`, `defaults` and `nodes`. Each node requires `key`, `kind` and `title`;
 `body`, `priority`, `labels`, `assignee`, `state`, `parent` and `blockedBy` are
-optional. A parent or a blocker may name a node key or an existing issue
-reference. Use a unique `key` per child. The key is the node identity: a retry
-with the same key reuses the issue, and a new key creates a new issue. The
+optional. `assignee` accepts `me`, a user UUID, `null`, or `none` to clear it; an
+invalid or unknown assignee fails before the first write. A parent or a blocker
+may name a node key or an existing issue reference. Use a unique `key` per
+child. The key is the node identity: a retry with the same key reuses the issue,
+and a new key creates a new issue. The
 engine orders the nodes, derives a stable client UUID from the parent and key
 (the team scopes a top-level node), reads the existing ids before it creates,
 and creates up to 50 nodes per `issueBatchCreate`. It adds only the missing

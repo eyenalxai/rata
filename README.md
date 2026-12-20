@@ -875,14 +875,16 @@ rata admin config unset --label
 
 | Flag         | Meaning                                                                                       |
 | ------------ | --------------------------------------------------------------------------------------------- |
-| `--assignee` | `me`, a user id, or `none` to clear it. `me` follows the current viewer.                      |
+| `--assignee` | `me`, a user UUID, or `none` to clear it. `me` follows the current viewer.                    |
 | `--label`    | Label name. Repeat to replace the default list. `admin config unset --label` clears the list. |
 | `--priority` | `none`, `urgent`, `high`, `medium`, `low`, or `0`-`4`. `none` and `0` clear it.               |
 
 `admin config set` needs a linked team because labels are team-scoped. It
 resolves every label against the team and fails with `not_found` for a missing
-label. `admin config set --label` replaces the default list; `admin config
-unset` clears only the named fields.
+label. It also checks the default assignee before storing it: malformed syntax
+fails with `validation`, and an unknown user UUID fails with `not_found`,
+leaving the stored defaults unchanged. `admin config set --label` replaces the
+default list; `admin config unset` clears only the named fields.
 
 `admin config show --format json` prints:
 
@@ -983,7 +985,7 @@ rata issue list --priority urgent --sort priority --limit 10
 | `--state-type` | One of `triage`, `backlog`, `unstarted`, `started`, `completed`, `canceled`, `duplicate`.                                                                                                     |
 | `--priority`   | `none`, `urgent`, `high`, `medium`, `low`, or `0`-`4`.                                                                                                                                        |
 | `--label`      | Label name.                                                                                                                                                                                   |
-| `--assignee`   | `me`, or a user id.                                                                                                                                                                           |
+| `--assignee`   | `me`, a user UUID, or `none` for unassigned issues.                                                                                                                                           |
 | `--project`    | Project id or name.                                                                                                                                                                           |
 | `--parent`     | Parent issue reference.                                                                                                                                                                       |
 | `--text`       | Text that appears in the title or the description.                                                                                                                                            |
@@ -1003,8 +1005,9 @@ with every filter, `--all` and `--select`. Without the flag, a row has no
 On an empty page, `--state`, `--label` and `--project` are checked for
 existence. An unknown name is `not_found`, and the hint lists the valid names. A
 valid name with no matching issues stays an empty page and exits 0. `--assignee`
-accepts `me` or a user UUID; a malformed value is `validation`, and an unknown
-UUID is `not_found`.
+accepts `me`, `none`, or a user UUID; `none` keeps unassigned issues like
+`--unassigned`. A malformed value is `validation`, and an unknown UUID is
+`not_found`.
 
 `--priority` keeps issues with exactly one priority value. `none` and `0`
 select the issues with no priority. `--sort priority` orders the results
@@ -1107,7 +1110,9 @@ printf 'Started work.' | rata issue comment RAT-42 --body-file - --dedupe-key st
 The apply document has optional `title`, `state`, `assignee`, `priority`,
 `project`, `parent`, `labels` (`add` and `remove`), `sections`, `comment` and
 `relations` (`blocks`, `blockedBy`, `related`, `duplicate`). Omit a field to
-leave it alone. `assignee`, `project` and `parent` accept `null` to clear them.
+leave it alone. `assignee` accepts `me`, a user UUID, `null`, or `none` to clear
+it. `project` and `parent` accept `null` to clear them. An invalid or unknown
+assignee fails the plan before any write.
 Sections take `mode: "replace"` or `"append"`; replace needs the heading, and
 append creates a missing heading at the end. A duplicate heading is `ambiguous`.
 An edit to a parent section and an edit to its nested child in one document are
@@ -1121,10 +1126,12 @@ once, and the same comment is skipped.
 
 The publish document has `team`, `parent`, `defaults` and `nodes`. Each node
 requires `key`, `kind` and `title`; `body`, `priority`, `labels`, `assignee`,
-`state`, `parent` and `blockedBy` are optional. A parent or a blocker may name a
-node key or an existing issue reference. Use a unique `key` per child. The key is
-the node identity: a retry with the same key reuses the issue, and a new key
-creates a new issue. The engine orders the nodes, derives a stable client UUID
+`state`, `parent` and `blockedBy` are optional. `assignee` accepts `me`, a user
+UUID, `null`, or `none` to clear it; an invalid or unknown assignee fails before
+the first write. A parent or a blocker may name a node key or an existing issue
+reference. Use a unique `key` per child. The key is the node identity: a retry
+with the same key reuses the issue, and a new key creates a new issue. The engine
+orders the nodes, derives a stable client UUID
 from the parent and key (the team scopes a top-level node), reads the existing
 ids before it creates, and creates up to fifty nodes per `issueBatchCreate`. It
 then adds only the blocking edges that are missing. A cycle or an unknown key

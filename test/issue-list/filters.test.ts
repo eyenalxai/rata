@@ -1,9 +1,10 @@
 import type { MemorySeed } from "@test/fake-linear/gateway/model"
 
+import { makeIssue, seed as applySeed } from "@test/apply/fixtures"
 import { lastJsonRecord, runIssueMemory } from "@test/cli-harness"
 import { defaultViewer } from "@test/fake-linear/model"
 import { describe, expect, test } from "bun:test"
-import { Option, Schema } from "effect"
+import { Array as Arr, Option, Schema } from "effect"
 
 import { labelId, projectId, teamId, userId, workflowStateId } from "@/domain/id"
 import { Viewer } from "@/linear/decode/viewer"
@@ -207,6 +208,28 @@ describe("issue list filter existence", () => {
       issues: [],
       pageInfo: { hasNextPage: false, endCursor: null },
     })
+  })
+
+  test("accepts none to keep unassigned issues", async () => {
+    const assigned = makeIssue({
+      identifier: "RAT-70",
+      assignee: { id: viewer.id, name: viewer.name, displayName: viewer.displayName },
+    })
+    const unassigned = makeIssue({ identifier: "RAT-71" })
+    const lines: string[] = []
+    const exit = await runIssueMemory(
+      { ...applySeed(), issues: [assigned, unassigned] },
+      ["list", "--assignee", "none", "--format", "json"],
+      lines,
+    )
+
+    const issues = Option.getOrThrow(
+      Schema.decodeUnknownOption(
+        Schema.Struct({ issues: Schema.Array(Schema.Struct({ identifier: Schema.String })) }),
+      )(lastJsonRecord(lines)),
+    ).issues
+    expect(exit.code).toBe(0)
+    expect(Arr.map(issues, (issue) => issue.identifier)).toEqual(["RAT-71"])
   })
 
   test("accepts me as the viewer", async () => {

@@ -127,7 +127,7 @@ const createSpec = defineCommand("create", {
     parent: optionalText("parent", "Parent issue reference"),
     project: optionalText("project", "Project id or name"),
     state: optionalText("state", "Workflow state name"),
-    assignee: optionalText("assignee", "Assignee: `me`, a user id, or `none`"),
+    assignee: optionalText("assignee", "Assignee: `me`, a user UUID, or `none`"),
     priority: optionalText("priority", "Priority: none, urgent, high, medium, low, or 0-4"),
     dryRun: dryRunFlag,
   },

@@ -17,6 +17,7 @@ const listInput = (
     readonly teamId: TeamId
     readonly assigneeId: UserId | undefined
     readonly parentId: IssueId | undefined
+    readonly unassigned: boolean | undefined
   },
 ): LinearIssueListOptions => {
   const input: MutableListInput = {
@@ -39,8 +40,8 @@ const listInput = (
   if (values.assigneeId !== undefined) {
     input.assigneeId = values.assigneeId
   }
-  if (options.unassigned !== undefined) {
-    input.unassigned = options.unassigned
+  if (values.unassigned !== undefined) {
+    input.unassigned = values.unassigned
   }
   if (options.project !== undefined) {
     input.project = options.project

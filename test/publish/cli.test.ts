@@ -1,7 +1,7 @@
 import type { MemoryIssue, MemorySeed } from "@test/fake-linear/gateway/model"
 import type { RepositorySeed } from "@test/fixtures/database"
 
-import { bugLabel, makeIssue, seed, viewer } from "@test/apply/fixtures"
+import { bugLabel, makeIssue, seed, seedWithMember, viewer } from "@test/apply/fixtures"
 import { lastJson, lastJsonRecord, runIssueMemory } from "@test/cli-harness"
 import { makeMemoryGateway } from "@test/fake-linear/gateway/memory"
 import { describe, expect, test } from "bun:test"
@@ -637,6 +637,70 @@ describe("issue publish", () => {
       expect.objectContaining({ from: "spec", to: "client", action: "pending" }),
     ])
     expect(exit.code).toBe(1)
+  })
+
+  test("rejects an invalid assignee before the first write", async () => {
+    const seedValue = seed()
+    const gateway = makeMemoryGateway(seedValue)
+    const { lines, exit } = await runPublish(seedValue, gateway, {
+      team: "RAT",
+      parent: "RAT-1",
+      defaults: { assignee: "alice" },
+      nodes: [{ key: "task-a", kind: "ticket", title: "Task A" }],
+    })
+
+    expect(exit.code).toBe(2)
+    expect(lastJson(lines)).toMatchObject({ error: { code: "validation" } })
+    expect((await readDoc(seedValue, gateway, "RAT-1")).children).toEqual([])
+  })
+
+  test("rejects an unknown assignee UUID before the first write", async () => {
+    const seedValue = seed()
+    const gateway = makeMemoryGateway(seedValue)
+    const { lines, exit } = await runPublish(seedValue, gateway, {
+      team: "RAT",
+      parent: "RAT-1",
+      defaults: { assignee: "00000000-0000-4000-8000-000000000000" },
+      nodes: [{ key: "task-a", kind: "ticket", title: "Task A" }],
+    })
+
+    expect(exit.code).toBe(3)
+    expect(lastJson(lines)).toMatchObject({ error: { code: "not_found" } })
+    expect((await readDoc(seedValue, gateway, "RAT-1")).children).toEqual([])
+  })
+
+  test("assigns a user UUID after checking the member exists", async () => {
+    const memberId = "5f0c1f2a-3b4c-4d5e-8f90-1234567890ab"
+    const seedValue = seedWithMember(memberId)
+    const gateway = makeMemoryGateway(seedValue)
+    const { lines, exit } = await runPublish(seedValue, gateway, {
+      team: "RAT",
+      parent: "RAT-1",
+      defaults: { assignee: memberId },
+      nodes: [{ key: "task-a", kind: "ticket", title: "Task A" }],
+    })
+
+    const task = itemsOf(lines, "nodes")[0]
+    expect(exit.code).toBe(0)
+    expect(task).toMatchObject({ assignee: memberId })
+    expect(
+      recordOf((await readDoc(seedValue, gateway, String(task?.identifier))).assignee),
+    ).toMatchObject({ id: memberId })
+  })
+
+  test("clears the assignee with none", async () => {
+    const seedValue = seed()
+    const gateway = makeMemoryGateway(seedValue)
+    const { lines, exit } = await runPublish(seedValue, gateway, {
+      team: "RAT",
+      parent: "RAT-1",
+      defaults: { assignee: "me" },
+      nodes: [{ key: "task-a", kind: "ticket", title: "Task A", assignee: "none" }],
+    })
+
+    const task = itemsOf(lines, "nodes")[0]
+    expect(exit.code).toBe(0)
+    expect(task?.assignee).toBeNull()
   })
 
   test("creates at most fifty nodes per batch", async () => {

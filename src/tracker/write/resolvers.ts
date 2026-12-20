@@ -1,7 +1,8 @@
 import { Array as Arr, Effect, Option, String as Str } from "effect"
 
 import type { ResolvedContext } from "@/context/model"
-import type { IssueId, LabelId, ProjectId, UserId } from "@/domain/id"
+import type { IssueId, LabelId, ProjectId } from "@/domain/id"
+import type { ResolvedAssignee } from "@/tracker/assignee"
 import type {
   IssueWriteFailure,
   IssueWriteDependencies,
@@ -9,11 +10,12 @@ import type {
 } from "@/tracker/write/model"
 
 import { ProjectNotFoundError } from "@/api/project/errors"
-import { isUuid, projectId as asProjectId, userId as asUserId } from "@/domain/id"
+import { isUuid, projectId as asProjectId } from "@/domain/id"
 import { parseRefOrFail } from "@/domain/issue-ref"
 import { collectConnection, pageSize } from "@/linear/connection"
 import { AddLabelResponse, RemoveLabelResponse } from "@/linear/decode/issue"
 import { mutationValue } from "@/linear/mutation"
+import { resolveAssignee as resolveAssigneeValue } from "@/tracker/assignee"
 import { toSummary } from "@/tracker/model"
 import { resolveLabels as resolveLabelNames, resolveStateName } from "@/tracker/resolve"
 import { addLabelMutation, removeLabelMutation } from "@/tracker/write/documents"
@@ -75,11 +77,8 @@ const makeIssueWriteResolvers = ({
   const resolveAssignee = Effect.fn("IssueWriter.resolveAssignee")(function* resolveAssignee(
     context: ResolvedContext,
     value: string,
-  ): Effect.fn.Return<UserId, IssueWriteFailure> {
-    if (Str.toLowerCase(value) === "me") {
-      return (yield* contexts.viewer(context)).id
-    }
-    return asUserId(value)
+  ): Effect.fn.Return<ResolvedAssignee, IssueWriteFailure> {
+    return yield* resolveAssigneeValue(gateway, contexts.viewer(context), value)
   })
 
   const resolveProjectId = Effect.fn("IssueWriter.resolveProjectId")(function* resolveProjectId(

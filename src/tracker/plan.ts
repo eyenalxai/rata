@@ -2,7 +2,6 @@ import { Array as Arr, Effect, Result } from "effect"
 
 import type { TrackerError } from "@/domain/error"
 import type { PlanStatus, WriteAction, WriteActionName } from "@/domain/plan"
-import type { AssigneeInputError } from "@/tracker/error"
 import type { IssueWorkingSetFull } from "@/tracker/model"
 import type { IssueWriteFailure } from "@/tracker/write/model"
 
@@ -13,7 +12,7 @@ type ApplyCommand = (typeof applyCommands)[number]
 
 type ApplyStatus = PlanStatus | "failed"
 
-type ApplyPlanError = AssigneeInputError | IssueWriteFailure | TrackerError
+type ApplyPlanError = IssueWriteFailure | TrackerError
 
 type ApplyErrorClassifier = (error: ApplyPlanError) => TrackerError
 

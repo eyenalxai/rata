@@ -29,12 +29,13 @@ import type { PreparedList } from "@/tracker/read/list-input"
 import { ContextResolver } from "@/context/resolve"
 import { parseRefOrFail } from "@/domain/issue-ref"
 import { LinearGateway } from "@/linear/gateway"
+import { resolveAssignee } from "@/tracker/assignee"
 import { sortAndLimitNodes, toSummary } from "@/tracker/model"
 import { parseBatchRefs, requireBatchRefs } from "@/tracker/read/batch"
 import { validateNamedFilters } from "@/tracker/read/filter-check"
 import { listInput } from "@/tracker/read/list-input"
 import { toFullWorkingSet, toWorkingSet } from "@/tracker/read/working-set"
-import { requireTeamId, resolveAssigneeId, resolveIssueId } from "@/tracker/resolve"
+import { requireTeamId, resolveIssueId } from "@/tracker/resolve"
 
 type IssueListError =
   | AssigneeInputError
@@ -88,10 +89,16 @@ const layer = Layer.effect(
       options: IssueListOptions,
     ) {
       const teamId = yield* requireTeamId(context)
-      const assigneeId =
+      const resolvedAssignee =
         options.assignee === undefined
           ? undefined
-          : yield* resolveAssigneeId(gateway, contexts, context, options.assignee)
+          : yield* resolveAssignee(gateway, contexts.viewer(context), options.assignee)
+      const assigneeId =
+        resolvedAssignee === undefined || resolvedAssignee.id === null
+          ? undefined
+          : resolvedAssignee.id
+      const unassigned =
+        resolvedAssignee !== undefined && resolvedAssignee.id === null ? true : options.unassigned
       const parentId =
         options.parent === undefined
           ? undefined
@@ -100,7 +107,7 @@ const layer = Layer.effect(
             )
       return {
         teamId,
-        input: listInput(options, { assigneeId, parentId, teamId }),
+        input: listInput(options, { assigneeId, parentId, teamId, unassigned }),
       }
     })
 

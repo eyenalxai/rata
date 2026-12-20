@@ -1,7 +1,14 @@
 /* oxlint-disable unicorn/no-await-expression-member, max-lines -- behaviour tests read many fields from one result; grouping them by command keeps the file reviewable. */
 import type { MemorySeed } from "@test/fake-linear/gateway/model"
 
-import { issueWithDuplicateHeading, issueWithNestedSections, seed } from "@test/apply/fixtures"
+import {
+  issueWithDuplicateHeading,
+  issueWithNestedSections,
+  makeIssue,
+  seed,
+  seedWithMember,
+  viewer,
+} from "@test/apply/fixtures"
 import { lastJson, runIssueMemory, runRootMemory } from "@test/cli-harness"
 import { makeMemoryGateway } from "@test/fake-linear/gateway/memory"
 import { describe, expect, test } from "bun:test"
@@ -206,6 +213,41 @@ describe("issue apply", () => {
     expect(lastJson(lines)).toMatchObject({
       error: { code: "usage", hint: "Use --format json; --select replaces --fields." },
     })
+  })
+
+  test("rejects an unknown assignee UUID before any write", async () => {
+    const seedValue = seed()
+    const gateway = makeMemoryGateway(seedValue)
+    const { lines, exit } = await runApply(seedValue, gateway, {
+      title: "Changed title",
+      assignee: "00000000-0000-4000-8000-000000000000",
+    })
+
+    expect(exit.code).toBe(3)
+    expect(lastJson(lines)).toMatchObject({ error: { code: "not_found" } })
+    expect((await readIssue(seedValue, gateway)).title).toBe("The map")
+  })
+
+  test("assigns a user UUID after checking the member exists", async () => {
+    const memberId = "5f0c1f2a-3b4c-4d5e-8f90-1234567890ab"
+    const seedValue = seedWithMember(memberId)
+    const gateway = makeMemoryGateway(seedValue)
+    const { lines, exit } = await runApply(seedValue, gateway, { assignee: memberId })
+
+    expect(exit.code).toBe(0)
+    expect(resultOf(lines)).toMatchObject({ status: "updated", changed: ["assignee"] })
+    expect((await readIssue(seedValue, gateway)).assignee).toMatchObject({ id: memberId })
+  })
+
+  test("clears the assignee with none", async () => {
+    const assigned = makeIssue({ identifier: "RAT-40", assignee: viewer })
+    const seedValue = seed({ issues: [assigned] })
+    const gateway = makeMemoryGateway(seedValue)
+    const { lines, exit } = await runApply(seedValue, gateway, { assignee: "none" }, "RAT-40")
+
+    expect(exit.code).toBe(0)
+    expect(resultOf(lines)).toMatchObject({ status: "updated", changed: ["assignee"] })
+    expect((await readIssue(seedValue, gateway, "RAT-40")).assignee).toBeNull()
   })
 
   test("a partial failure returns the applied actions and the failed action", async () => {

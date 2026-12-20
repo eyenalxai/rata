@@ -2,6 +2,7 @@ import { Array as Arr, Effect, String as Str } from "effect"
 
 import type { ResolvedContext } from "@/context/model"
 import type { IssueId } from "@/domain/id"
+import type { ResolvedAssignee } from "@/tracker/assignee"
 import type { PublishDependencies, PublishPlanError } from "@/tracker/publish/model"
 import type { ResolvedLabel } from "@/tracker/write/model"
 
@@ -70,13 +71,13 @@ const resolveAssigneeMap = (
   dependencies: PublishDependencies,
   context: ResolvedContext,
   values: readonly string[],
-): Effect.Effect<ReadonlyMap<string, string>, PublishPlanError> =>
+): Effect.Effect<ReadonlyMap<string, ResolvedAssignee>, PublishPlanError> =>
   Effect.forEach(
     uniqueValues(values),
     (value) =>
       dependencies.resolvers
         .resolveAssignee(context, value)
-        .pipe(Effect.map((id) => [value, String(id)] as const)),
+        .pipe(Effect.map((resolved) => [value, resolved] as const)),
     { concurrency: 1 },
   ).pipe(Effect.map((entries) => new Map(entries)))
 

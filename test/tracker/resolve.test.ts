@@ -16,9 +16,9 @@ import { issueId, labelId, teamId, userId, workflowStateId } from "@/domain/id"
 import { IssueSummaryNode } from "@/linear/decode/issue"
 import { Viewer } from "@/linear/decode/viewer"
 import { LinearGateway } from "@/linear/gateway"
+import { resolveAssignee } from "@/tracker/assignee"
 import {
   requireTeamId,
-  resolveAssigneeId,
   resolveIssueRef,
   resolveLabelName,
   resolveStateName,
@@ -146,30 +146,32 @@ describe("tracker ref resolution", () => {
         const resolver = yield* ContextResolver
         const linearGateway = yield* LinearGateway
         const context = yield* resolver.resolve({})
-        const me = yield* resolveAssigneeId(linearGateway, resolver, context, "me")
-        const uuid = yield* resolveAssigneeId(
+        const me = yield* resolveAssignee(linearGateway, resolver.viewer(context), "me")
+        const uuid = yield* resolveAssignee(
           linearGateway,
-          resolver,
-          context,
+          resolver.viewer(context),
           "5f0c1f2a-3b4c-4d5e-8f90-1234567890ab",
         )
         return { me, uuid }
       }),
     )
 
-    expect(result.me).toBe(viewer.id)
-    expect(result.uuid).toBe(userId("5f0c1f2a-3b4c-4d5e-8f90-1234567890ab"))
+    expect(result.me).toEqual({ id: viewer.id, value: "me" })
+    expect(result.uuid).toEqual({
+      id: userId("5f0c1f2a-3b4c-4d5e-8f90-1234567890ab"),
+      value: "5f0c1f2a-3b4c-4d5e-8f90-1234567890ab",
+    })
   })
 
-  test("rejects an assignee that is not me or a user UUID", async () => {
+  test("rejects an assignee that is not me, none or a user UUID", async () => {
     const gateway = makeMemoryGateway(seed)
     const error = await withLayer(
       gateway,
-      Effect.gen(function* resolveAssignee() {
+      Effect.gen(function* resolveAssigneeValue() {
         const resolver = yield* ContextResolver
         const linearGateway = yield* LinearGateway
         const context = yield* resolver.resolve({})
-        return yield* Effect.flip(resolveAssigneeId(linearGateway, resolver, context, "ada"))
+        return yield* Effect.flip(resolveAssignee(linearGateway, resolver.viewer(context), "ada"))
       }),
     )
 

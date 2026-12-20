@@ -1,20 +1,26 @@
-import { Array as Arr, Context, Effect, Layer, Option, Schema, String as Str } from "effect"
+import { Array as Arr, Context, Effect, Layer, Option, Schema } from "effect"
 
 import type { LabelNotFoundError } from "@/api/label"
 import type { TeamNotFoundError } from "@/api/team"
 import type { RepoConfigError } from "@/config/repo"
 import type { RepoConfig } from "@/config/repo/model"
+import type { ContextResolveError } from "@/context/resolve/model"
 import type { TeamId } from "@/domain/id"
 import type { IssueDefaults } from "@/domain/issue-defaults"
 import type { Priority } from "@/domain/priority"
 import type { LinearApiError } from "@/linear/errors"
+import type { AssigneeError } from "@/tracker/assignee"
+import type { AssigneeInputError } from "@/tracker/error"
 
 import { LabelService } from "@/api/label"
 import { RepoTeam } from "@/api/repo-team"
 import { TeamResolutionError } from "@/api/team"
 import { currentDirectory, RepoConfigService } from "@/config/repo"
+import { ContextResolver } from "@/context/resolve"
 import { issueDefaults } from "@/domain/issue-defaults"
 import { PrioritySchema } from "@/domain/priority"
+import { LinearGateway } from "@/linear/gateway"
+import { resolveAssignee, validateAssignee } from "@/tracker/assignee"
 
 const DefaultsDocument = Schema.Struct({
   assignee: Schema.NullOr(Schema.String),
@@ -59,6 +65,8 @@ type UnsetDefaultsOptions = {
 }
 
 type IssueDefaultsError =
+  | AssigneeError
+  | ContextResolveError
   | LabelNotFoundError
   | LinearApiError
   | RepoConfigError
@@ -66,7 +74,7 @@ type IssueDefaultsError =
   | TeamResolutionError
 
 type IssueDefaultsServiceShape = {
-  readonly show: Effect.Effect<IssueDefaults, RepoConfigError>
+  readonly show: Effect.Effect<IssueDefaults, RepoConfigError | AssigneeInputError>
   readonly set: (options: SetDefaultsOptions) => Effect.Effect<IssueDefaults, IssueDefaultsError>
   readonly unset: (
     options: UnsetDefaultsOptions,
@@ -95,8 +103,6 @@ const configWithDefaults = (config: RepoConfig, defaults: IssueDefaults): RepoCo
   return next
 }
 
-const isNone = (value: string): boolean => Str.toLowerCase(value) === "none"
-
 class IssueDefaultsService extends Context.Service<
   IssueDefaultsService,
   IssueDefaultsServiceShape
@@ -108,6 +114,19 @@ const layer = Layer.effect(
     const repoConfig = yield* RepoConfigService
     const repoTeam = yield* RepoTeam
     const labels = yield* LabelService
+    const contexts = yield* ContextResolver
+    const gateway = yield* LinearGateway
+    const viewer = contexts
+      .resolve({ withTeam: false })
+      .pipe(Effect.flatMap((context) => contexts.viewer(context)))
+
+    const validateStoredAssignee = Effect.fn("IssueDefaults.validateStoredAssignee")(
+      function* validateStoredAssigneeValue(assignee: string | null) {
+        if (assignee !== null) {
+          yield* validateAssignee(assignee)
+        }
+      },
+    )
 
     const readConfig = Effect.fn("IssueDefaults.readConfig")(function* readStoredConfig() {
       const directory = yield* currentDirectory
@@ -115,7 +134,12 @@ const layer = Layer.effect(
       return Option.getOrUndefined(storedConfig)
     })
 
-    const show = readConfig().pipe(Effect.map(issueDefaults))
+    const show = Effect.gen(function* showDefaults() {
+      const config = yield* readConfig()
+      const defaults = issueDefaults(config)
+      yield* validateStoredAssignee(defaults.assignee)
+      return defaults
+    }).pipe(Effect.withSpan("IssueDefaults.show"))
 
     const requireLinkedConfig = Effect.fn("IssueDefaults.requireLinked")(function* linked() {
       const config = yield* readConfig()
@@ -154,17 +178,21 @@ const layer = Layer.effect(
     })
 
     const set = Effect.fn("IssueDefaults.set")(function* setDefaults(options: SetDefaultsOptions) {
+      const resolvedAssignee =
+        options.assignee === undefined
+          ? undefined
+          : (yield* resolveAssignee(gateway, viewer, options.assignee)).value
+      if (options.assignee === undefined) {
+        const storedConfig = yield* readConfig()
+        const stored = issueDefaults(storedConfig)
+        yield* validateStoredAssignee(stored.assignee)
+      }
       const { config, teamId } = yield* requireLinkedConfig()
       const current = issueDefaults(config)
       const resolvedLabels =
         options.labels === undefined ? current.labels : yield* resolveLabels(teamId, options.labels)
       const next: IssueDefaults = {
-        assignee:
-          options.assignee === undefined
-            ? current.assignee
-            : isNone(options.assignee)
-              ? null
-              : options.assignee,
+        assignee: resolvedAssignee === undefined ? current.assignee : resolvedAssignee,
         labels: resolvedLabels,
         priority:
           options.priority === undefined
@@ -184,6 +212,9 @@ const layer = Layer.effect(
     ) {
       const config = yield* readConfig()
       const current = issueDefaults(config)
+      if (!options.assignee) {
+        yield* validateStoredAssignee(current.assignee)
+      }
       const next: IssueDefaults = {
         assignee: options.assignee ? null : current.assignee,
         labels: options.labels ? [] : current.labels,
