@@ -1,28 +1,26 @@
-import { eq, inArray } from "drizzle-orm"
-import { Array as Arr, Context, Effect, Layer, Option, Result, Schema } from "effect"
+import type { EmptyRelations } from "drizzle-orm"
+import type { EffectSQLiteBunTransaction } from "drizzle-orm/effect-sqlite-bun"
+
+import { eq } from "drizzle-orm"
+import { Context, Effect, Layer, Option, Schema } from "effect"
 
 import type { RepositoryLocation } from "@/config/repo-identity"
 import type { RepoConfig } from "@/config/repo/model"
+import type {
+  DefaultsPatch,
+  LinkExpectation,
+  LinkPatch,
+  LinkedTeamExpectation,
+} from "@/config/repo/patch"
 
-import { firstStoredKey, RepositoryIdentity } from "@/config/repo-identity"
-import { DefaultLabelsJson, decodeStoredRepository } from "@/config/repo/decode"
+import { DefaultLabelsJson } from "@/config/repo/decode"
+import { describeQueryFailure, RepoConfigError } from "@/config/repo/error"
+import { makePatches } from "@/config/repo/patch"
+import { decodeConfig, findRowIn } from "@/config/repo/row"
+import { RepositoryIdentity } from "@/config/repo-identity"
 import { Database } from "@/db/database"
 import { repositories } from "@/db/schema"
 import { storedPriority } from "@/domain/priority"
-
-class RepoConfigError extends Schema.TaggedError<
-  RepoConfigError,
-  { readonly brand: unique symbol }
->()("RepoConfigError", {
-  code: Schema.tag("internal"),
-  message: Schema.String,
-  cause: Schema.optional(Schema.Defect()),
-}) {}
-
-const describeQueryFailure =
-  (action: string) =>
-  (cause: unknown): RepoConfigError =>
-    new RepoConfigError({ message: `Could not ${action} the repository config.`, cause })
 
 const currentDirectory: Effect.Effect<string> = Effect.sync(() => process.cwd())
 
@@ -30,6 +28,16 @@ type RepoConfigShape = {
   readonly read: (directory: string) => Effect.Effect<Option.Option<RepoConfig>, RepoConfigError>
   readonly write: (directory: string, config: RepoConfig) => Effect.Effect<void, RepoConfigError>
   readonly remove: (directory: string) => Effect.Effect<boolean, RepoConfigError>
+  readonly patchDefaults: (
+    directory: string,
+    patch: DefaultsPatch,
+    expect?: LinkedTeamExpectation,
+  ) => Effect.Effect<Option.Option<RepoConfig>, RepoConfigError>
+  readonly patchLink: (
+    directory: string,
+    patch: LinkPatch,
+    expect: LinkExpectation,
+  ) => Effect.Effect<RepoConfig, RepoConfigError>
 }
 
 class RepoConfigService extends Context.Service<RepoConfigService, RepoConfigShape>()(
@@ -41,7 +49,9 @@ const layer = Layer.effect(
   Effect.gen(function* repoConfigLayer() {
     const database = yield* Database
     const openedDatabase = database.open.pipe(
-      Effect.mapError((cause) => new RepoConfigError({ message: cause.message, cause })),
+      Effect.mapError(
+        (cause) => new RepoConfigError({ code: "internal", message: cause.message, cause }),
+      ),
     )
     const identity = yield* RepositoryIdentity
 
@@ -49,23 +59,26 @@ const layer = Layer.effect(
       identity
         .locate(directory)
         .pipe(
-          Effect.mapError((error) => new RepoConfigError({ message: error.message, cause: error })),
+          Effect.mapError(
+            (error) =>
+              new RepoConfigError({ code: "internal", message: error.message, cause: error }),
+          ),
         )
 
-    const findRow = Effect.fn("RepoConfig.findRow")(function* findStoredRow(
-      location: RepositoryLocation,
-    ) {
-      const opened = yield* openedDatabase
-      const rows = yield* opened.drizzle
-        .select()
-        .from(repositories)
-        .where(inArray(repositories.key, location.lookup))
-        .all()
-        .pipe(Effect.mapError(describeQueryFailure("read")))
-      const stored = new Set(Arr.map(rows, (row) => row.key))
-      const key = firstStoredKey(location, stored)
-      return Option.flatMap(key, (value) => Arr.findFirst(rows, (row) => row.key === value))
-    })
+    const findRow = (location: RepositoryLocation) =>
+      Effect.flatMap(openedDatabase, (opened) => findRowIn(opened.drizzle, location))
+
+    const transaction = <A>(
+      action: string,
+      run: (tx: EffectSQLiteBunTransaction<EmptyRelations>) => Effect.Effect<A, RepoConfigError>,
+    ): Effect.Effect<A, RepoConfigError> =>
+      Effect.flatMap(openedDatabase, (opened) =>
+        opened.drizzle.transaction(run).pipe(
+          Effect.mapError((cause) =>
+            Schema.is(RepoConfigError)(cause) ? cause : describeQueryFailure(action)(cause),
+          ),
+        ),
+      )
 
     const upsert = Effect.fn("RepoConfig.upsert")(function* upsertRow(
       key: string,
@@ -78,6 +91,7 @@ const layer = Layer.effect(
               Effect.mapError(
                 (cause) =>
                   new RepoConfigError({
+                    code: "internal",
                     message: "Could not store the default labels of the repository config.",
                     cause,
                   }),
@@ -108,14 +122,8 @@ const layer = Layer.effect(
       if (Option.isNone(row)) {
         return Option.none<RepoConfig>()
       }
-      const config = decodeStoredRepository(row.value)
-      if (Result.isFailure(config)) {
-        return yield* new RepoConfigError({
-          message: config.failure.message,
-          cause: config.failure.cause,
-        })
-      }
-      return Option.some(config.success)
+      const config = yield* decodeConfig(row.value)
+      return Option.some(config)
     })
 
     const write = Effect.fn("RepoConfig.write")(function* writeConfig(
@@ -141,8 +149,25 @@ const layer = Layer.effect(
       return true
     })
 
-    return RepoConfigService.of({ read, remove, write })
+    const { patchDefaults, patchLink } = makePatches({ locate, transaction })
+
+    return RepoConfigService.of({
+      patchDefaults,
+      patchLink,
+      read,
+      remove,
+      write,
+    })
   }),
 )
 
-export { currentDirectory, layer, RepoConfigError, RepoConfigService }
+export {
+  currentDirectory,
+  type DefaultsPatch,
+  layer,
+  type LinkExpectation,
+  type LinkPatch,
+  type LinkedTeamExpectation,
+  RepoConfigError,
+  RepoConfigService,
+}

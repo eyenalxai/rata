@@ -1,14 +1,21 @@
 import type { TestAppServices } from "@test/app"
+import type { MemorySeed } from "@test/fake-linear/gateway/model"
 import type { RepositorySeed } from "@test/fixtures/database"
 
 import { runTest } from "@test/app"
 import { makeFakeLinear } from "@test/fake-linear"
+import { makeMemoryGateway } from "@test/fake-linear/gateway/memory"
+import { defaultViewer } from "@test/fake-linear/model"
 import { describe, expect, test } from "bun:test"
-import { Effect, Option } from "effect"
+import { Array as Arr, Deferred, Effect, Fiber, Option, Result, Schema } from "effect"
+
+import type { LinearGatewayShape } from "@/linear/gateway"
 
 import { IssueDefaultsService } from "@/config/defaults"
+import { LinkService } from "@/config/link"
 import { RepoConfigService } from "@/config/repo"
-import { teamId } from "@/domain/id"
+import { labelId, teamId } from "@/domain/id"
+import { Viewer } from "@/linear/decode/viewer"
 
 const team = {
   id: "00000000-0000-0000-0000-000000000001",
@@ -29,12 +36,51 @@ const labels = [
 const linkedTeam = teamId("00000000-0000-0000-0000-000000000001")
 const linked: readonly RepositorySeed[] = [{ key: process.cwd(), team: "RAT", teamId: linkedTeam }]
 
+const scratch = {
+  id: "00000000-0000-0000-0000-000000000002",
+  key: "SCR",
+  name: "Scratch",
+  timezone: "America/Los_Angeles",
+}
+
 const runDefaults = <A, E>(
   repositorySeed: readonly RepositorySeed[],
   effect: Effect.Effect<A, E, TestAppServices>,
 ): Promise<A> => {
   const fake = makeFakeLinear({ teams: [team], labels })
   return runTest({ http: fake.handler, repositories: repositorySeed }, effect)
+}
+
+const memorySeed = (): MemorySeed => ({
+  viewer: Option.getOrThrow(Schema.decodeOption(Viewer)(defaultViewer)),
+  teams: [
+    { ...team, id: teamId(team.id) },
+    { ...scratch, id: teamId(scratch.id) },
+  ],
+  labels: Arr.map(labels, (label) => ({
+    ...label,
+    id: labelId(label.id),
+    teamId: teamId(label.teamId),
+  })),
+})
+
+const gatedGateway = (
+  started: Deferred.Deferred<null>,
+  resume: Deferred.Deferred<null>,
+): LinearGatewayShape => {
+  const base = makeMemoryGateway(memorySeed())
+  return {
+    ...base,
+    label: {
+      ...base.label,
+      listAvailable: (id, options) =>
+        Effect.gen(function* gatedLabelLookup() {
+          yield* Deferred.succeed(started, null)
+          yield* Deferred.await(resume)
+          return yield* base.label.listAvailable(id, options)
+        }),
+    },
+  }
 }
 
 describe("IssueDefaultsService.set", () => {
@@ -224,6 +270,83 @@ describe("IssueDefaultsService.set", () => {
         teamId: teamId("00000000-0000-0000-0000-000000000001"),
         defaultAssignee: "me",
         defaultPriority: "medium",
+      }),
+    )
+  })
+
+  test("does not overwrite a link changed during label lookup", async () => {
+    const started = await Effect.runPromise(Deferred.make<null>())
+    const resume = await Effect.runPromise(Deferred.make<null>())
+    const result = await runTest(
+      { gateway: gatedGateway(started, resume), repositories: linked },
+      Effect.gen(function* changeLinkDuringLookup() {
+        const defaults = yield* IssueDefaultsService
+        const link = yield* LinkService
+        const repoConfig = yield* RepoConfigService
+        const setting = yield* defaults
+          .set({ labels: ["enhancement"] })
+          .pipe(Effect.result, Effect.forkChild)
+        yield* Deferred.await(started)
+        yield* link.link({
+          team: Option.some(scratch.key),
+          project: Option.none(),
+          workspace: Option.none(),
+          create: false,
+          name: Option.none(),
+          timezone: Option.none(),
+        })
+        yield* Deferred.succeed(resume, null)
+        const outcome = yield* Fiber.join(setting)
+        const stored = yield* repoConfig.read(process.cwd())
+        return { outcome, stored }
+      }),
+    )
+
+    expect(Result.isFailure(result.outcome)).toBe(true)
+    if (Result.isFailure(result.outcome)) {
+      expect(result.outcome.failure._tag).toBe("RepoConfigError")
+      if (result.outcome.failure._tag === "RepoConfigError") {
+        expect(result.outcome.failure.code).toBe("conflict")
+      }
+    }
+    expect(result.stored).toEqual(Option.some({ team: "SCR", teamId: teamId(scratch.id) }))
+  })
+
+  test("keeps independent fields of concurrent updates", async () => {
+    const started = await Effect.runPromise(Deferred.make<null>())
+    const resume = await Effect.runPromise(Deferred.make<null>())
+    const result = await runTest(
+      { gateway: gatedGateway(started, resume), repositories: linked },
+      Effect.gen(function* updateIndependentDefaults() {
+        const defaults = yield* IssueDefaultsService
+        const repoConfig = yield* RepoConfigService
+        const labelsUpdate = yield* defaults
+          .set({ labels: ["enhancement"] })
+          .pipe(Effect.result, Effect.forkChild)
+        yield* Deferred.await(started)
+        const priorityUpdate = yield* defaults.set({ priority: "high" })
+        yield* Deferred.succeed(resume, null)
+        const labelsOutcome = yield* Fiber.join(labelsUpdate)
+        const stored = yield* repoConfig.read(process.cwd())
+        return { labelsOutcome, priorityUpdate, stored }
+      }),
+    )
+
+    expect(Result.isSuccess(result.labelsOutcome)).toBe(true)
+    if (Result.isSuccess(result.labelsOutcome)) {
+      expect(result.labelsOutcome.success).toEqual({
+        assignee: null,
+        labels: ["enhancement"],
+        priority: "high",
+      })
+    }
+    expect(result.priorityUpdate).toEqual({ assignee: null, labels: [], priority: "high" })
+    expect(result.stored).toEqual(
+      Option.some({
+        team: "RAT",
+        teamId: linkedTeam,
+        defaultLabels: ["enhancement"],
+        defaultPriority: "high",
       }),
     )
   })

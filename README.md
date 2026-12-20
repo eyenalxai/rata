@@ -868,7 +868,10 @@ resolves every label against the team and fails with `not_found` for a missing
 label. It also checks the default assignee before storing it: malformed syntax
 fails with `validation`, and an unknown user UUID fails with `not_found`,
 leaving the stored defaults unchanged. `admin config set --label` replaces the
-default list; `admin config unset` clears only the named fields.
+default list; `admin config unset` clears only the named fields. Each update
+patches only the fields it owns in a transaction; concurrent updates of
+different fields keep both, and a link changed while labels are resolved fails
+with `conflict` without overwriting it.
 
 `admin config show --format json` prints:
 

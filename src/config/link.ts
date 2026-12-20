@@ -7,7 +7,7 @@ import type { TeamNotFoundError } from "@/api/team"
 import type { AuthCredential } from "@/config/auth"
 import type { AuthStoreError } from "@/config/auth/error"
 import type { LinkTargetOptions, TimezoneChange } from "@/config/link/team"
-import type { RepoConfigError } from "@/config/repo"
+import type { LinkExpectation, RepoConfigError } from "@/config/repo"
 import type { RepoConfig } from "@/config/repo/model"
 import type { DatabaseError } from "@/db/database"
 import type { Team } from "@/linear/decode/team"
@@ -50,8 +50,14 @@ type LinkServiceShape = {
   >
 }
 
-const projectFrom = (config: RepoConfig): Option.Option<string> =>
-  Option.fromUndefinedOr(config.project)
+const linkExpectationOf = (config: Option.Option<RepoConfig>): LinkExpectation =>
+  Option.isNone(config)
+    ? null
+    : {
+        team: config.value.team ?? null,
+        teamId: config.value.teamId ?? null,
+        workspace: config.value.workspace ?? null,
+      }
 
 class LinkService extends Context.Service<LinkService, LinkServiceShape>()(
   "rata-cli/config/link/LinkService",
@@ -72,22 +78,23 @@ const layer = Layer.effect(
       team: Team,
       project: Option.Option<string>,
       workspace: Option.Option<string>,
+      expect: LinkExpectation,
     ) {
       const directory = yield* currentDirectory
-      const existing = yield* repoConfig.read(directory)
-      const resolvedProject = Option.orElse(project, () => Option.flatMap(existing, projectFrom))
-      const resolvedWorkspace = Option.orElse(workspace, () =>
-        Option.flatMap(existing, (config) => Option.fromUndefinedOr(config.workspace)),
+      const stored = yield* repoConfig.patchLink(
+        directory,
+        {
+          team: team.key,
+          teamId: team.id,
+          ...(Option.isSome(project) ? { project: project.value } : {}),
+          ...(Option.isSome(workspace) ? { workspace: workspace.value } : {}),
+        },
+        expect,
       )
-      const config: RepoConfig = {
-        ...Option.getOrUndefined(existing),
-        team: team.key,
-        teamId: team.id,
-        ...(Option.isSome(resolvedProject) ? { project: resolvedProject.value } : {}),
-        ...(Option.isSome(resolvedWorkspace) ? { workspace: resolvedWorkspace.value } : {}),
+      return {
+        project: Option.fromUndefinedOr(stored.project),
+        workspace: Option.fromUndefinedOr(stored.workspace),
       }
-      yield* repoConfig.write(directory, config)
-      return { project: resolvedProject, workspace: resolvedWorkspace }
     })
 
     const validateDefaultLabels = Effect.fn("LinkService.validateDefaultLabels")(
@@ -167,7 +174,12 @@ const layer = Layer.effect(
         options.timezone,
         teams.withKey(target.apiKey),
       )
-      const setup = yield* writeConfig(updated.team, options.project, target.workspace)
+      const setup = yield* writeConfig(
+        updated.team,
+        options.project,
+        target.workspace,
+        linkExpectationOf(existing),
+      )
       yield* invalidateTeamCache(updated.team.id, target.workspace, target.apiKey)
       return {
         team: updated.team,

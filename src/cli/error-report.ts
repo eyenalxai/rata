@@ -117,7 +117,8 @@ const hintBuilders: Readonly<Record<string, HintBuilder>> = {
   LinearNetworkError: staticHint("Check the connection and retry."),
   LinearRateLimitError: staticHint("Retry later."),
   PromptRequiredError: staticHint("Pass --yes to skip the prompt."),
-  RepoConfigError: staticHint(debugHint),
+  RepoConfigError: (error) =>
+    error.code === "conflict" ? "Re-read the repository link and retry." : debugHint,
   SectionAmbiguousError: staticHint("Rename one heading, or quote a heading that appears once."),
   SectionBatchError: sectionBatchHint,
   SectionNotFoundError: availableHeadingsHint,

@@ -99,7 +99,15 @@ const repairCanonicalLink = Effect.fn("LinkedTeam.repair")(function* repairTeamL
   team: Team,
 ) {
   const directory = yield* currentDirectory
-  yield* repoConfig.write(directory, { ...config, team: team.key, teamId: team.id })
+  yield* repoConfig.patchLink(
+    directory,
+    { team: team.key, teamId: team.id },
+    {
+      team: config.team ?? null,
+      teamId: config.teamId ?? null,
+      workspace: config.workspace ?? null,
+    },
+  )
 })
 
 const warningFor = (
