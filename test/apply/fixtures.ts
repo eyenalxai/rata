@@ -159,6 +159,23 @@ const seed = (
   ...(options.failOn === undefined ? {} : { failOn: options.failOn }),
 })
 
+const seedWithMember = (memberId: string): MemorySeed => ({
+  ...seed(),
+  teams: [
+    {
+      ...team,
+      members: [
+        {
+          id: userId(memberId),
+          name: "Ada",
+          displayName: "ada",
+          email: "ada@example.com",
+        },
+      ],
+    },
+  ],
+})
+
 const comment = (body: string) => ({
   id: commentId(`comment-${body.length}`),
   body,
@@ -195,6 +212,7 @@ export {
   readyLabel,
   related,
   seed,
+  seedWithMember,
   team,
   viewer,
 }

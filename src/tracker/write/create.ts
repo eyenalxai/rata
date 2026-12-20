@@ -56,12 +56,7 @@ const makeCreateWrites = ({ mutations, contexts, resolvers, visibility }: Create
     const assigneeInput = options.assignee ?? context.defaults.assignee ?? undefined
     const resolvedAssignee =
       assigneeInput === undefined ? null : yield* resolvers.resolveAssignee(context, assigneeInput)
-    const assignee =
-      resolvedAssignee === null || resolvedAssignee._tag === "None"
-        ? null
-        : resolvedAssignee._tag === "Me"
-          ? "me"
-          : String(resolvedAssignee.id)
+    const assignee = resolvedAssignee === null ? null : resolvedAssignee.value
     const names = labelsFor(options, context.defaults)
     const resolved = names.length === 0 ? [] : yield* resolvers.resolveLabels(context, names)
     const labels = dedupeLabels(resolved)
@@ -86,7 +81,7 @@ const makeCreateWrites = ({ mutations, contexts, resolvers, visibility }: Create
     if (project !== null) {
       input.projectId = yield* resolvers.resolveProjectId(project)
     }
-    if (resolvedAssignee !== null && resolvedAssignee._tag !== "None") {
+    if (resolvedAssignee !== null && resolvedAssignee.id !== null) {
       input.assigneeId = resolvedAssignee.id
     }
     const priority = priorityFor(options, context.defaults)

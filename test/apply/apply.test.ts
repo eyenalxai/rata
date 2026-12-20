@@ -6,7 +6,7 @@ import {
   issueWithNestedSections,
   makeIssue,
   seed,
-  team,
+  seedWithMember,
   viewer,
 } from "@test/apply/fixtures"
 import { lastJson, runIssueMemory, runRootMemory } from "@test/cli-harness"
@@ -15,8 +15,6 @@ import { describe, expect, test } from "bun:test"
 import { Option, Schema, Stream } from "effect"
 
 import type { LinearGatewayShape } from "@/linear/gateway"
-
-import { userId } from "@/domain/id"
 
 const recordOf = (value: unknown): Record<string, unknown> =>
   Option.getOrThrow(Schema.decodeUnknownOption(Schema.Record(Schema.String, Schema.Unknown))(value))
@@ -232,22 +230,7 @@ describe("issue apply", () => {
 
   test("assigns a user UUID after checking the member exists", async () => {
     const memberId = "5f0c1f2a-3b4c-4d5e-8f90-1234567890ab"
-    const seedValue = {
-      ...seed(),
-      teams: [
-        {
-          ...team,
-          members: [
-            {
-              id: userId(memberId),
-              name: "Ada",
-              displayName: "ada",
-              email: "ada@example.com",
-            },
-          ],
-        },
-      ],
-    }
+    const seedValue = seedWithMember(memberId)
     const gateway = makeMemoryGateway(seedValue)
     const { lines, exit } = await runApply(seedValue, gateway, { assignee: memberId })
 

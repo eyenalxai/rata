@@ -1,7 +1,7 @@
 import type { MemoryIssue, MemorySeed } from "@test/fake-linear/gateway/model"
 import type { RepositorySeed } from "@test/fixtures/database"
 
-import { bugLabel, makeIssue, seed, team, viewer } from "@test/apply/fixtures"
+import { bugLabel, makeIssue, seed, seedWithMember, viewer } from "@test/apply/fixtures"
 import { lastJson, lastJsonRecord, runIssueMemory } from "@test/cli-harness"
 import { makeMemoryGateway } from "@test/fake-linear/gateway/memory"
 import { describe, expect, test } from "bun:test"
@@ -9,7 +9,7 @@ import { Array as Arr, Option, Order, Schema, Stream } from "effect"
 
 import type { LinearGatewayShape } from "@/linear/gateway"
 
-import { issueId, userId } from "@/domain/id"
+import { issueId } from "@/domain/id"
 
 const recordOf = (value: unknown): Record<string, unknown> =>
   Option.getOrThrow(Schema.decodeUnknownOption(Schema.Record(Schema.String, Schema.Unknown))(value))
@@ -630,22 +630,7 @@ describe("issue publish", () => {
 
   test("assigns a user UUID after checking the member exists", async () => {
     const memberId = "5f0c1f2a-3b4c-4d5e-8f90-1234567890ab"
-    const seedValue = {
-      ...seed(),
-      teams: [
-        {
-          ...team,
-          members: [
-            {
-              id: userId(memberId),
-              name: "Ada",
-              displayName: "ada",
-              email: "ada@example.com",
-            },
-          ],
-        },
-      ],
-    }
+    const seedValue = seedWithMember(memberId)
     const gateway = makeMemoryGateway(seedValue)
     const { lines, exit } = await runPublish(seedValue, gateway, {
       team: "RAT",

@@ -10,6 +10,7 @@ import type { IssueDefaults } from "@/domain/issue-defaults"
 import type { Priority } from "@/domain/priority"
 import type { LinearApiError } from "@/linear/errors"
 import type { AssigneeError } from "@/tracker/assignee"
+import type { AssigneeInputError } from "@/tracker/error"
 
 import { LabelService } from "@/api/label"
 import { RepoTeam } from "@/api/repo-team"
@@ -19,7 +20,7 @@ import { ContextResolver } from "@/context/resolve"
 import { issueDefaults } from "@/domain/issue-defaults"
 import { PrioritySchema } from "@/domain/priority"
 import { LinearGateway } from "@/linear/gateway"
-import { resolveAssignee } from "@/tracker/assignee"
+import { resolveAssignee, validateAssignee } from "@/tracker/assignee"
 
 const DefaultsDocument = Schema.Struct({
   assignee: Schema.NullOr(Schema.String),
@@ -73,7 +74,7 @@ type IssueDefaultsError =
   | TeamResolutionError
 
 type IssueDefaultsServiceShape = {
-  readonly show: Effect.Effect<IssueDefaults, RepoConfigError>
+  readonly show: Effect.Effect<IssueDefaults, RepoConfigError | AssigneeInputError>
   readonly set: (options: SetDefaultsOptions) => Effect.Effect<IssueDefaults, IssueDefaultsError>
   readonly unset: (
     options: UnsetDefaultsOptions,
@@ -118,13 +119,12 @@ const layer = Layer.effect(
     const viewer = contexts
       .resolve({ withTeam: false })
       .pipe(Effect.flatMap((context) => contexts.viewer(context)))
-    const resolveDefaultAssignee = Effect.fn("IssueDefaults.resolveAssignee")(
-      function* resolveAssigneeDefault(value: string) {
-        const resolved = yield* resolveAssignee({ gateway, viewer }, value)
-        if (resolved._tag === "None") {
-          return null
+
+    const validateStoredAssignee = Effect.fn("IssueDefaults.validateStoredAssignee")(
+      function* validateStoredAssigneeValue(assignee: string | null) {
+        if (assignee !== null) {
+          yield* validateAssignee(assignee)
         }
-        return resolved._tag === "Me" ? "me" : String(resolved.id)
       },
     )
 
@@ -134,7 +134,12 @@ const layer = Layer.effect(
       return Option.getOrUndefined(storedConfig)
     })
 
-    const show = readConfig().pipe(Effect.map(issueDefaults))
+    const show = Effect.gen(function* showDefaults() {
+      const config = yield* readConfig()
+      const defaults = issueDefaults(config)
+      yield* validateStoredAssignee(defaults.assignee)
+      return defaults
+    }).pipe(Effect.withSpan("IssueDefaults.show"))
 
     const requireLinkedConfig = Effect.fn("IssueDefaults.requireLinked")(function* linked() {
       const config = yield* readConfig()
@@ -174,7 +179,14 @@ const layer = Layer.effect(
 
     const set = Effect.fn("IssueDefaults.set")(function* setDefaults(options: SetDefaultsOptions) {
       const resolvedAssignee =
-        options.assignee === undefined ? undefined : yield* resolveDefaultAssignee(options.assignee)
+        options.assignee === undefined
+          ? undefined
+          : (yield* resolveAssignee(gateway, viewer, options.assignee)).value
+      if (options.assignee === undefined) {
+        const storedConfig = yield* readConfig()
+        const stored = issueDefaults(storedConfig)
+        yield* validateStoredAssignee(stored.assignee)
+      }
       const { config, teamId } = yield* requireLinkedConfig()
       const current = issueDefaults(config)
       const resolvedLabels =
@@ -200,6 +212,9 @@ const layer = Layer.effect(
     ) {
       const config = yield* readConfig()
       const current = issueDefaults(config)
+      if (!options.assignee) {
+        yield* validateStoredAssignee(current.assignee)
+      }
       const next: IssueDefaults = {
         assignee: options.assignee ? null : current.assignee,
         labels: options.labels ? [] : current.labels,

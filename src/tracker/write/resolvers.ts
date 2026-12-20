@@ -78,7 +78,7 @@ const makeIssueWriteResolvers = ({
     context: ResolvedContext,
     value: string,
   ): Effect.fn.Return<ResolvedAssignee, IssueWriteFailure> {
-    return yield* resolveAssigneeValue({ gateway, viewer: contexts.viewer(context) }, value)
+    return yield* resolveAssigneeValue(gateway, contexts.viewer(context), value)
   })
 
   const resolveProjectId = Effect.fn("IssueWriter.resolveProjectId")(function* resolveProjectId(

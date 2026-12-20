@@ -92,12 +92,13 @@ const layer = Layer.effect(
       const resolvedAssignee =
         options.assignee === undefined
           ? undefined
-          : yield* resolveAssignee({ gateway, viewer: contexts.viewer(context) }, options.assignee)
+          : yield* resolveAssignee(gateway, contexts.viewer(context), options.assignee)
       const assigneeId =
-        resolvedAssignee === undefined || resolvedAssignee._tag === "None"
+        resolvedAssignee === undefined || resolvedAssignee.id === null
           ? undefined
           : resolvedAssignee.id
-      const unassigned = resolvedAssignee?._tag === "None" ? true : options.unassigned
+      const unassigned =
+        resolvedAssignee !== undefined && resolvedAssignee.id === null ? true : options.unassigned
       const parentId =
         options.parent === undefined
           ? undefined

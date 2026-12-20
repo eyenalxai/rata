@@ -9,24 +9,20 @@ import type { LinearGatewayShape } from "@/linear/gateway"
 import { isUuid, userId } from "@/domain/id"
 import { AssigneeInputError, AssigneeNotFoundError } from "@/tracker/error"
 
-type Assignee =
+type AssigneeInput =
   | { readonly _tag: "Me" }
   | { readonly _tag: "None" }
   | { readonly _tag: "User"; readonly id: UserId }
 
 type ResolvedAssignee =
-  | { readonly _tag: "Me"; readonly id: UserId }
-  | { readonly _tag: "None"; readonly id: null }
-  | { readonly _tag: "User"; readonly id: UserId }
+  | { readonly id: null; readonly value: null }
+  | { readonly id: UserId; readonly value: string }
 
 type AssigneeError = AssigneeInputError | AssigneeNotFoundError
 
-type AssigneeDependencies = {
-  readonly gateway: LinearGatewayShape
-  readonly viewer: Effect.Effect<Viewer, ContextResolveError>
-}
+const noneAssignee: ResolvedAssignee = { id: null, value: null }
 
-const parseAssignee = (value: string): Result.Result<Assignee, AssigneeInputError> => {
+const parseAssignee = (value: string): Result.Result<AssigneeInput, AssigneeInputError> => {
   const normalized = Str.toLowerCase(value)
   if (normalized === "me") {
     return Result.succeed({ _tag: "Me" })
@@ -44,36 +40,36 @@ const parseAssignee = (value: string): Result.Result<Assignee, AssigneeInputErro
   return Result.succeed({ _tag: "User", id: userId(value) })
 }
 
-const decodeAssignee = (value: string): Effect.Effect<Assignee, AssigneeInputError> =>
-  Effect.fromResult(parseAssignee(value))
+const validateAssignee = (value: string): Effect.Effect<void, AssigneeInputError> =>
+  Effect.fromResult(parseAssignee(value)).pipe(Effect.asVoid)
 
 const resolveAssignee = Effect.fn("Assignee.resolve")(function* resolveAssigneeValue(
-  dependencies: AssigneeDependencies,
+  gateway: LinearGatewayShape,
+  viewer: Effect.Effect<Viewer, ContextResolveError>,
   value: string,
 ): Effect.fn.Return<ResolvedAssignee, ContextResolveError | LinearApiError | AssigneeError> {
-  const assignee = yield* decodeAssignee(value)
+  const assignee = yield* Effect.fromResult(parseAssignee(value))
   if (assignee._tag === "None") {
-    return { _tag: "None", id: null }
+    return noneAssignee
   }
   if (assignee._tag === "Me") {
-    const viewer = yield* dependencies.viewer
-    return { _tag: "Me", id: viewer.id }
+    const resolvedViewer = yield* viewer
+    return { id: resolvedViewer.id, value: "me" }
   }
-  const found = yield* dependencies.gateway.user.byId(assignee.id)
+  const found = yield* gateway.user.byId(assignee.id)
   if (found === undefined) {
     return yield* new AssigneeNotFoundError({
       id: assignee.id,
       message: `No user with id ${assignee.id}.`,
     })
   }
-  return { _tag: "User", id: found }
+  return { id: found, value: String(found) }
 })
 
 export {
-  type Assignee,
-  type AssigneeDependencies,
   type AssigneeError,
-  parseAssignee,
+  noneAssignee,
   type ResolvedAssignee,
   resolveAssignee,
+  validateAssignee,
 }

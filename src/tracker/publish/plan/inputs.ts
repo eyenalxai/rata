@@ -106,11 +106,8 @@ const changedFields = (
   if (state !== undefined && Str.toLowerCase(existing.state.name) !== Str.toLowerCase(state)) {
     fields.push("state")
   }
-  if (assignee !== undefined) {
-    const expected = assignee._tag === "None" ? null : assignee.id
-    if ((existing.assignee?.id ?? null) !== expected) {
-      fields.push("assignee")
-    }
+  if (assignee !== undefined && (existing.assignee?.id ?? null) !== assignee.id) {
+    fields.push("assignee")
   }
   return fields
 }

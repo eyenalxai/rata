@@ -96,13 +96,12 @@ const planAssignee = (
   }
   return dependencies.resolvers.resolveAssignee(context, assignee).pipe(
     Effect.map((resolved) => {
-      if (resolved._tag === "None") {
+      if (resolved.id === null) {
         return clearAssignee(snapshot)
       }
-      const value = resolved._tag === "Me" ? "me" : String(resolved.id)
       return snapshot.assignee?.id === resolved.id
-        ? unchanged("assignee", value)
-        : changed("assignee", value, { assigneeId: resolved.id })
+        ? unchanged("assignee", resolved.value)
+        : changed("assignee", resolved.value, { assigneeId: resolved.id })
     }),
   )
 }
