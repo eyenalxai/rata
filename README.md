@@ -19,8 +19,9 @@ contract changes and **Changes in 0.12.0** for the previous release.
 
 Load the `rata` skill before the first tracker command:
 `skills/rata/SKILL.md`. It covers the first command, the canonical forms and the
-read and write loops. The repository facts, including the labels and the priority
-and assignee rules, are in `docs/agents/issue-tracker.md`. For every command,
+read and write loops. The repository conventions are in
+`docs/agents/issue-tracker.md` and the label mapping is in
+`docs/agents/triage-labels.md`. For every command,
 flag and JSON shape, read `skills/rata/reference.md`. This README is the human
 manual: install, authentication, the full catalog and examples.
 
@@ -1202,10 +1203,8 @@ The lifecycle commands use the same plan/apply engine. The removed write forms (
 
 ## Documentation
 
-- `GLOSSARY.md`: the domain vocabulary.
-- `docs/agents/issue-tracker.md`: how the ask-matt skills use this tracker.
+- `docs/agents/issue-tracker.md`: this repository's tracker conventions.
 - `docs/agents/triage-labels.md`: the triage roles and their label strings.
-- `docs/agents/domain.md`: how the skills consume the domain documentation.
 - `skills/rata/SKILL.md`: the agent entry point for the CLI.
 - `skills/rata/reference.md`: the command catalog and the JSON shapes.
 - `AGENTS.md`: how to work in this repository.

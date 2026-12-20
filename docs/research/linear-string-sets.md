@@ -1,16 +1,12 @@
-# Hard-coded Linear string sets
+# Hard-coded Linear string sets: which closed sets mirror Linear, their sources of truth, new-value behavior, and fail-fast versus pass-through
+
+> **Do not use as source of truth.** Exploratory research findings only. Verify every claim against current code, pinned source, or primary documentation before relying on it.
 
 Date: 2026-11-28
 Status: answered
 
 Scope: `src/` at `57d3f43`. This document changes documentation only. The duplicate
 state fix in `5ee94a8` is already merged and is not changed here.
-
-## Question
-
-Which closed string sets in `src/` mirror Linear, what is the Linear source of
-truth for each, what happens when Linear adds a value, and should rata fail fast
-or pass through?
 
 ## Answer
 
@@ -34,7 +30,9 @@ RATA_DEBUG=1 for details.`, and exit 1. The message does not name the value.
 failed every read. The fix added the value. This document records the cost of
 the next value.
 
-## Inventory
+## Evidence
+
+### Inventory
 
 | Set                 | Values                                                                            | Code                                                                                                       | Linear source of truth                                                                             | Unknown value                                                                                | Decision     |
 | ------------------- | --------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- | ------------ |
@@ -44,9 +42,9 @@ the next value.
 | Label scope         | `team`, `workspace`                                                               | `src/linear/decode/team.ts:39-42`; `src/linear/operations/team.ts:113-118`                                 | `IssueLabel.team`: null means a workspace label                                                    | No Linear value reaches the set; a bad cache row is a miss; see below                        | Pass through |
 | Attachment source   | `github` (the only recognized value)                                              | `src/domain/pr.ts:28,77`                                                                                   | `Attachment.sourceType` is a raw string; the description names `github`, `slack` and `oauthClient` | A new or renamed source is ignored; `prs` omits it and `handoff` may attach again; see below | Pass through |
 
-## Details
+### Details
 
-### Workflow state type
+#### Workflow state type
 
 `stateTypes` is also the value set for `--state-type` (`src/cli/issue/list.ts:39`).
 The closed subset `closedStateTypes` (`src/domain/workflow-state.ts:18`) drives
@@ -61,7 +59,7 @@ until rata accepts it. A warm `status` read uses the cache and may not show the
 problem until `--refresh` (`src/context/resolve.ts:75`,
 `src/local/context-cache.ts:107-110`).
 
-### Issue relation type
+#### Issue relation type
 
 `similar` is deprecated in the Linear schema. Rata keeps it because the output
 field still lists it. `blockedBy` is not a Linear relation type. It is the
@@ -79,7 +77,7 @@ The current decoder fails fast. Keep that. The error should name the type.
 Passing an unknown type through as `related` is the alternative. It keeps reads
 alive, but it can hide a new blocking edge. I reject that trade.
 
-### Priority value
+#### Priority value
 
 Decision: fail fast. Every issue read decodes the priority
 (`src/linear/decode/issue.ts:122`). `parsePriority` already rejects an unknown
@@ -89,7 +87,7 @@ no such message yet. The team priority list is `Schema.Int`
 in the decision, not a second decision: `team show` is display only, and a later
 change should validate it against 0 to 4.
 
-### Label scope
+#### Label scope
 
 `src/linear/operations/team.ts:113-118` builds `scope` from
 `label.team === null`. The `TeamLabel` schema (`src/linear/decode/team.ts:39-42`)
@@ -99,7 +97,7 @@ so a cached row with an unknown scope cannot fail a command. It only forces a
 refetch. A code change that adds a scope must update the schema, or the cache
 write fails.
 
-### Attachment source type
+#### Attachment source type
 
 `pullRequests` recognizes only `github` (`src/domain/pr.ts:28,77`). Linear
 documents `Attachment.sourceType` as a raw string such as `github`, `slack` or
@@ -112,7 +110,7 @@ it; failing the issue read would hide the whole issue for one attachment. The
 cost is a silent omission, so the follow-up is to report an unrecognized
 attachment that looks like a pull request.
 
-## Failure path
+### Failure path
 
 1. `LinearClient.executeWithKey` decodes the response with the command schema. A
    mismatch becomes `LinearGraphQLError` with message "Linear returned an

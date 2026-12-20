@@ -1,17 +1,14 @@
-# Which established agent-first CLI and API patterns should rata adopt?
+# Which established agent-first CLI and API patterns should rata adopt, and which Linear API capabilities most cut the number of calls an agent makes?
+
+> **Do not use as source of truth.** Exploratory research findings only. Verify every claim against current code, pinned source, or primary documentation before relying on it.
 
 Date: 2026-11-12
 Status: conflict
 
-## Question
-
-Which established agent-first CLI and API patterns should `rata` adopt, and
-which Linear API capabilities most cut the number of calls an agent makes?
-
 Scope: `rata` 0.9.0 at the repository HEAD (`d508686`); Linear GraphQL schema
 from `@linear/sdk` 102.0.0, commit `87d638c`; `gh` 2.102.1; `railway` 5.71.0;
 `git` 2.56.0; the Vercel, Wrangler, jj and Linear docs fetched on 2026-11-12.
-The Linear checkout named in `AGENTS.md` (`~/Projects/other/linear`) is absent,
+The local Linear checkout (`~/Projects/other/linear`) is absent,
 so the Linear shapes come from the published schema, not from a local checkout.
 `vercel`, `wrangler` and `jj` are not installed; their official docs are the
 source for those rows.
@@ -398,7 +395,7 @@ result gains a `status` field: `created` or `skipped`.
 The normal path without `--dedupe-key` stays one call and lets Linear generate
 the ID. Linear does not document what happens when a client ID already exists,
 so the read check is the guarantee. This is the same pattern as the comment
-dedupe in ADR-0007.
+dedupe rule recorded in ADR-0007 (historical at commit `d508686`).
 
 Why it fits: it is an option on the one create form, not a second form. The
 write result already has its own shape. On a retry, one read replaces a duplicate
@@ -671,10 +668,11 @@ help diff` (git 2.56.0), options `--numstat` and `-z`.
   `README.md` lines 813-818; source `src/api/issue-model.ts:228-232`.
 - Config lives in the git common directory, so every worktree shares it:
   `README.md` lines 630-668.
-- One canonical form per operation is ADR-0009:
-  `docs/adr/0009-one-canonical-form-per-operation.md:24-37`.
-- Read shapes follow the resource, and `--fields` starts at the resource:
-  `docs/adr/0010-read-shapes-follow-the-resource.md:26-47`.
+- One canonical form per operation is the rule in ADR-0009 (historical at commit
+  `d508686`: `docs/adr/0009-one-canonical-form-per-operation.md:24-37`).
+- Read shapes follow the resource, and `--fields` starts at the resource, per
+  ADR-0010 (historical at commit `d508686`:
+  `docs/adr/0010-read-shapes-follow-the-resource.md:26-47`).
 - The measured call cost is in this repository:
   `docs/research/agent-workflow-call-cost.md:19-24`, `:111-115`, `:139-149`,
   `:192-217`, `:219-224`, `:391-394`.
@@ -719,11 +717,12 @@ help diff` (git 2.56.0), options `--numstat` and `-z`.
    a larger agent context. Keep the current rule; revisit only if complexity
    becomes the limit.
 6. **A batch section write against the one-section command contract.** ADR-0009
-   says one canonical form per operation. `issue section replace` is the form for
-   one section. A multi-section write is a new operation, not an alias. The repo
-   can add `issue update --sections-file -` as the one form for a multi-section
-   write, while `issue section replace` stays the one form for one section. State
-   the boundary in the help and the skill.
+   (historical at commit `d508686`) says one canonical form per operation.
+   `issue section replace` is the form for one section. A multi-section write is
+   a new operation, not an alias. The repo can add
+   `issue update --sections-file -` as the one form for a multi-section write,
+   while `issue section replace` stays the one form for one section. State the
+   boundary in the help and the skill.
 
 ## Not found
 
@@ -762,9 +761,11 @@ help diff` (git 2.56.0), options `--numstat` and `-z`.
 
 - `README.md`: the current command surface, output shapes, paging, errors and
   bulk write contract.
-- `docs/adr/0009-one-canonical-form-per-operation.md`: one canonical form per
+- ADR-0009, historical at commit `d508686`
+  (`docs/adr/0009-one-canonical-form-per-operation.md`): one canonical form per
   operation and the hint rule.
-- `docs/adr/0010-read-shapes-follow-the-resource.md`: flat reads, list envelopes
+- ADR-0010, historical at commit `d508686`
+  (`docs/adr/0010-read-shapes-follow-the-resource.md`): flat reads, list envelopes
   and `--fields`.
 - `docs/research/agent-workflow-call-cost.md`: the measured call cost, the
   section loop and the largest savings.

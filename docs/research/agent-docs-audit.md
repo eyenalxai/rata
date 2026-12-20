@@ -1,4 +1,6 @@
-# Agent documentation audit: rata
+# Agent documentation audit: rata — does the rata documentation corpus teach an agent what it needs, in the order it needs it, without duplication or drift, and what should the corpus look like instead?
+
+> **Do not use as source of truth.** Exploratory research findings only. Verify every claim against current code, pinned source, or primary documentation before relying on it.
 
 Date: 2026-11-12
 Status: answered
@@ -11,19 +13,18 @@ Abbreviations used below:
 
 - **R**: `README.md`
 - **A**: `AGENTS.md`
-- **G**: `GLOSSARY.md`
+- **G**: `GLOSSARY.md` (audited snapshot `d508686`)
 - **T**: `docs/agents/issue-tracker.md`
 - **L**: `docs/agents/triage-labels.md`
-- **D**: `docs/agents/domain.md`
+- **D**: `docs/agents/domain.md` (audited snapshot `d508686`)
 - **S**: `skills/rata/SKILL.md`
 - **F**: `skills/rata/reference.md`
 - **C**: source under `src/`
 
-## Question
-
-Does the rata documentation corpus teach an agent what it needs, in the order it
-needs it, without duplication or drift, and what should the corpus look like
-instead?
+Historical snapshot note: `GLOSSARY.md`, `docs/agents/domain.md`, and
+`docs/adr/*` were part of the audited snapshot at commit `d508686` and have
+since been removed from the repository. References to them below describe that
+snapshot, not current paths.
 
 ## Answer
 
@@ -56,6 +57,157 @@ A 50-line tracker doc covers repo facts. A lookup reference covers flags and
 shapes. A human README covers install, auth, the full catalog and examples. Each
 rule gets one owner. Duplicate only the entry contract and the few repo facts
 that the phase skills must see.
+
+### Proposed architecture
+
+Four layers plus two supporting docs, one owner per rule:
+
+| Layer   | File                                                        |                                  Target | Owns                                                                                                                        | Must not contain                                           |
+| ------- | ----------------------------------------------------------- | --------------------------------------: | --------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| Entry   | `skills/rata/SKILL.md`                                      |                            60-100 lines | Binary, auth and link checks; canonical forms; read loop; write loop; error handling; pointers                              | Full flag tables, JSON shapes, repo labels, admin commands |
+| Repo    | `docs/agents/issue-tracker.md`                              |                                50 lines | Team, project, label mapping pointer, priority and assignee rules, spec and ticket recipe, wayfinding recipe, PR convention | CLI tutorial, paging, error codes, section mechanics       |
+| Lookup  | `skills/rata/reference.md`                                  |                           250-300 lines | Every command and flag, JSON read and write shapes, exit codes, dry-run shapes, field selection                             | Tutorial, repo conventions, motivation                     |
+| Human   | `README.md`                                                 | Current length plus a table of contents | Product, install, auth, full catalog, examples, breaking changes                                                            | Agent entry path                                           |
+| Mapping | `docs/agents/triage-labels.md`                              |                                23 lines | Role-to-label map                                                                                                           | Commands                                                   |
+| Domain  | `GLOSSARY.md`, `docs/agents/domain.md` (snapshot `d508686`) |                                 Current | Vocabulary and ADR rules                                                                                                    | Tracker commands                                           |
+
+What moves where:
+
+- **T to S:** the CLI mechanics in T:14-27, T:53-58, T:73-117, T:124-154. About
+  120 lines. T keeps the repo facts: T:1-4, T:8-13, T:28-52, T:68-72, T:118-123,
+  T:156-226.
+- **T to F:** the flag lists and shapes in T:17-23, T:53-58, T:96-105,
+  T:142-154. About 40 lines.
+- **S to F:** the full tables in S:37-73, S:99-194. About 120 lines. S keeps a
+  five-row read summary and a five-row write summary.
+- **S to T:** the repo rules in S:196-234, S:295-355. About 60 lines. T owns the
+  spec, ticket, map and triage recipes. S points to T.
+- **R to F:** the exhaustive flags and shapes in R:784-1421. R keeps the human
+  examples and the product story. This does not shorten R, but it makes F the
+  single lookup source.
+- **Cut from S:** auth and admin (R:305-628), the full spec and wayfinding
+  recipes (S:267-355), the long read tutorial (S:99-171) and paging (S:173-194).
+  Keep one-line pointers.
+- **Cut from T:** canonical forms, read shapes, paging, error codes, dry-run
+  lists, idempotency, read-after-write and section mechanics. About 150 lines.
+- **Add to T:** one line that points to S, one line that points to L, a three-line
+  PR output convention and a one-line bare-`#42` rule.
+- **Add to R:** S and F in the Documentation list (R:1464-1470). Add a short
+  "For agents" box at the top that points to S and T.
+
+What must stay duplicated:
+
+- The skill description and the tracker doc's one-line skill pointer. Both are
+  entry points from different directions.
+- The priority and assignee rules in A and T. A is the repo contract; T is the
+  workflow. Two short statements are acceptable.
+- The triage label strings in L and the tracker doc's pointer to L. The skill
+  should not repeat the strings.
+- The spec, ticket and map commands in T and the phase skills. T owns the repo
+  convention; the phase skill owns the procedure. The rata skill should not
+  repeat them.
+- A compact canonical-form table in S and a command index in F. The index is for
+  lookup; it should not repeat the rationale or the rejected forms.
+
+Target cost:
+
+| Load                                   |  Today | Target | Cut |
+| -------------------------------------- | -----: | -----: | --: |
+| Entry: skill plus tracker              |  8,038 |  1,800 | 78% |
+| Lookup: skill, tracker and reference   | 15,996 |  6,700 | 58% |
+| Worst case: all four agent docs        | 33,270 |  6,700 | 80% |
+| Session start: A, description, tracker |  5,943 |  3,000 | 50% |
+
+The targets assume 55 characters per line for the skill and the tracker doc, and
+78 characters per line for the reference, which is a table-heavy document. An
+80-line skill is about 4,400 characters, or 1,100 tokens. A 50-line tracker doc
+is about 2,750 characters, or 690 tokens. A 250-line reference is about 19,500
+characters, or 4,900 tokens.
+
+The load path becomes:
+
+```text
+AGENTS.md
+  -> skills/rata/SKILL.md (entry, 80 lines)
+       -> docs/agents/issue-tracker.md (repo facts, 50 lines)
+       -> skills/rata/reference.md (lookup)
+  -> docs/agents/triage-labels.md (triage only)
+  -> GLOSSARY.md and docs/agents/domain.md (snapshot, domain only)
+README.md (human, not on the agent path)
+```
+
+### Short skill outline
+
+Target: 60 to 100 lines. The outline below is about 80 lines. It gives the
+commands and the order. It does not write the file.
+
+1. **Frontmatter and entry contract (8 lines).** Keep the trigger. Say: "Read
+   the repo tracker doc for the team, labels and conventions. This skill covers
+   the CLI." Exact commands:
+   - `command -v rata`
+   - `rata status --json`
+   - `rata auth login --with-token` (only when `status` reports `auth`; point
+     to the README for profiles)
+   - `rata link --team <key>` (pass `--team`; the prompt needs a terminal)
+   - `rata team show --json`
+2. **One form per operation (12 lines).** An eight-row table:
+   - `rata issue show <ref>` not `rata issue <ref>`
+   - `rata issue comment create <ref> --body-file -` not `rata issue comment <ref>`
+   - `rata issue assign <ref> --assignee me` not a positional assignee
+   - `rata issue section replace <ref> "<heading>" --body-file -`
+   - `rata issue create`, `rata issue update`, `rata issue list`
+   - `rata issue close <ref> --comment "..."`
+   - `rata next --parent <ref>` and `rata why <ref>`
+   - `rata issue list --parent <ref> --all --json --include relations`
+3. **Read loop (12 lines).** Exact commands:
+   - `rata status --json`
+   - `rata issue status <ref> --json`
+   - `rata issue show <ref> --json`
+   - `rata issue show <ref> --summary --json`
+   - `rata issue list --parent <ref> --all --json --include relations`
+   - `rata next --parent <ref>`
+   - `rata why <ref>`
+   - `rata search "<text>" --json`
+     One sentence: a single resource is the object; a list is `{ <plural>, pageInfo }`.
+4. **Write loop (20 lines).** Exact commands:
+   - `rata issue create --title "<title>" --body-file - --priority <p> --assignee me`
+   - `rata issue create --title "<title>" --parent <spec> --body-file - --priority <p> --assignee me --label ready-for-agent`
+   - `rata issue update <ref> --priority <p>`
+   - `rata issue update <ref> --state "<state from team show>"`
+   - `rata issue section replace <ref> "<heading>" --body-file - --dry-run`
+   - `rata issue section replace <ref> "<heading>" --body-file - --if-unchanged <updatedAt>`
+   - `rata issue comment create <ref> --body-file - --dedupe-key <key>`
+   - `rata issue label add <ref> <label...>`
+   - `rata issue label remove <ref> <label...>`
+   - `rata issue assign <ref> --assignee me`
+   - `rata issue close <ref> --comment "..."`
+   - `rata issue create --title "<map>" --label wayfinder:map --no-default-labels --assignee none --body-file -` (then children the same way)
+     Guards: `--body-file -` reads stdin; `--dry-run` previews; `--if-unchanged`
+     guards a body write; `--dedupe-key` makes a retried comment idempotent.
+     Priority values are `urgent`, `high`, `medium` and `low`.
+5. **Repo rules (10 lines).** Short statements, no commands:
+   - Every actionable issue carries a priority and an assignee.
+   - Maps and their children stay unassigned until the claim.
+   - Triage roles map through `docs/agents/triage-labels.md`; the role name is
+     not always the label string.
+   - A spec is an issue. Its tickets are child issues. This repo does not use
+     projects.
+   - A map is an issue labelled `wayfinder:map`. Read the tracker doc's
+     "Wayfinding operations" section for the frontier and claim.
+   - Never rewrite a whole body for one section.
+6. **Errors and paging (8 lines).** One error object: `{error:{code,message,hint}}`.
+   Exit codes: 2 validation, 3 not found, 4 conflict, 5 auth, 6 retryable.
+   `issue update --comment` and bulk writes can write a partial result to stdout.
+   Lists return one page; use `--all` or `--after`.
+7. **Pointers (4 lines).** Full flags and shapes: `reference.md`. Auth, install
+   and admin: `README.md`. Repo conventions: `docs/agents/issue-tracker.md`.
+   Label mapping: `docs/agents/triage-labels.md`.
+
+Do not include in the short skill: `team create` or `team delete`, any
+`project` command, `label create` or `label edit`, `auth status` or
+`auth logout`, `workspace list` or `workspace use`, `unlink`, `whoami`, the full
+flag tables, full JSON examples, breaking changes, or the spec and wayfinding
+recipes.
 
 ## Evidence
 
@@ -404,157 +556,6 @@ none`, `issue update --state <completed>`) as explicit alternatives.
     line, "Load the `rata` skill before the first command." S starts with one
     line, "Read the tracker doc for repo facts." Each doc owns one layer.
 
-## Proposed architecture
-
-Four layers plus two supporting docs, one owner per rule:
-
-| Layer   | File                                   |                                  Target | Owns                                                                                                                        | Must not contain                                           |
-| ------- | -------------------------------------- | --------------------------------------: | --------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
-| Entry   | `skills/rata/SKILL.md`                 |                            60-100 lines | Binary, auth and link checks; canonical forms; read loop; write loop; error handling; pointers                              | Full flag tables, JSON shapes, repo labels, admin commands |
-| Repo    | `docs/agents/issue-tracker.md`         |                                50 lines | Team, project, label mapping pointer, priority and assignee rules, spec and ticket recipe, wayfinding recipe, PR convention | CLI tutorial, paging, error codes, section mechanics       |
-| Lookup  | `skills/rata/reference.md`             |                           250-300 lines | Every command and flag, JSON read and write shapes, exit codes, dry-run shapes, field selection                             | Tutorial, repo conventions, motivation                     |
-| Human   | `README.md`                            | Current length plus a table of contents | Product, install, auth, full catalog, examples, breaking changes                                                            | Agent entry path                                           |
-| Mapping | `docs/agents/triage-labels.md`         |                                23 lines | Role-to-label map                                                                                                           | Commands                                                   |
-| Domain  | `GLOSSARY.md`, `docs/agents/domain.md` |                                 Current | Vocabulary and ADR rules                                                                                                    | Tracker commands                                           |
-
-What moves where:
-
-- **T to S:** the CLI mechanics in T:14-27, T:53-58, T:73-117, T:124-154. About
-  120 lines. T keeps the repo facts: T:1-4, T:8-13, T:28-52, T:68-72, T:118-123,
-  T:156-226.
-- **T to F:** the flag lists and shapes in T:17-23, T:53-58, T:96-105,
-  T:142-154. About 40 lines.
-- **S to F:** the full tables in S:37-73, S:99-194. About 120 lines. S keeps a
-  five-row read summary and a five-row write summary.
-- **S to T:** the repo rules in S:196-234, S:295-355. About 60 lines. T owns the
-  spec, ticket, map and triage recipes. S points to T.
-- **R to F:** the exhaustive flags and shapes in R:784-1421. R keeps the human
-  examples and the product story. This does not shorten R, but it makes F the
-  single lookup source.
-- **Cut from S:** auth and admin (R:305-628), the full spec and wayfinding
-  recipes (S:267-355), the long read tutorial (S:99-171) and paging (S:173-194).
-  Keep one-line pointers.
-- **Cut from T:** canonical forms, read shapes, paging, error codes, dry-run
-  lists, idempotency, read-after-write and section mechanics. About 150 lines.
-- **Add to T:** one line that points to S, one line that points to L, a three-line
-  PR output convention and a one-line bare-`#42` rule.
-- **Add to R:** S and F in the Documentation list (R:1464-1470). Add a short
-  "For agents" box at the top that points to S and T.
-
-What must stay duplicated:
-
-- The skill description and the tracker doc's one-line skill pointer. Both are
-  entry points from different directions.
-- The priority and assignee rules in A and T. A is the repo contract; T is the
-  workflow. Two short statements are acceptable.
-- The triage label strings in L and the tracker doc's pointer to L. The skill
-  should not repeat the strings.
-- The spec, ticket and map commands in T and the phase skills. T owns the repo
-  convention; the phase skill owns the procedure. The rata skill should not
-  repeat them.
-- A compact canonical-form table in S and a command index in F. The index is for
-  lookup; it should not repeat the rationale or the rejected forms.
-
-Target cost:
-
-| Load                                   |  Today | Target | Cut |
-| -------------------------------------- | -----: | -----: | --: |
-| Entry: skill plus tracker              |  8,038 |  1,800 | 78% |
-| Lookup: skill, tracker and reference   | 15,996 |  6,700 | 58% |
-| Worst case: all four agent docs        | 33,270 |  6,700 | 80% |
-| Session start: A, description, tracker |  5,943 |  3,000 | 50% |
-
-The targets assume 55 characters per line for the skill and the tracker doc, and
-78 characters per line for the reference, which is a table-heavy document. An
-80-line skill is about 4,400 characters, or 1,100 tokens. A 50-line tracker doc
-is about 2,750 characters, or 690 tokens. A 250-line reference is about 19,500
-characters, or 4,900 tokens.
-
-The load path becomes:
-
-```text
-AGENTS.md
-  -> skills/rata/SKILL.md (entry, 80 lines)
-       -> docs/agents/issue-tracker.md (repo facts, 50 lines)
-       -> skills/rata/reference.md (lookup)
-  -> docs/agents/triage-labels.md (triage only)
-  -> GLOSSARY.md and docs/agents/domain.md (domain only)
-README.md (human, not on the agent path)
-```
-
-## Short skill outline
-
-Target: 60 to 100 lines. The outline below is about 80 lines. It gives the
-commands and the order. It does not write the file.
-
-1. **Frontmatter and entry contract (8 lines).** Keep the trigger. Say: "Read
-   the repo tracker doc for the team, labels and conventions. This skill covers
-   the CLI." Exact commands:
-   - `command -v rata`
-   - `rata status --json`
-   - `rata auth login --with-token` (only when `status` reports `auth`; point
-     to the README for profiles)
-   - `rata link --team <key>` (pass `--team`; the prompt needs a terminal)
-   - `rata team show --json`
-2. **One form per operation (12 lines).** An eight-row table:
-   - `rata issue show <ref>` not `rata issue <ref>`
-   - `rata issue comment create <ref> --body-file -` not `rata issue comment <ref>`
-   - `rata issue assign <ref> --assignee me` not a positional assignee
-   - `rata issue section replace <ref> "<heading>" --body-file -`
-   - `rata issue create`, `rata issue update`, `rata issue list`
-   - `rata issue close <ref> --comment "..."`
-   - `rata next --parent <ref>` and `rata why <ref>`
-   - `rata issue list --parent <ref> --all --json --include relations`
-3. **Read loop (12 lines).** Exact commands:
-   - `rata status --json`
-   - `rata issue status <ref> --json`
-   - `rata issue show <ref> --json`
-   - `rata issue show <ref> --summary --json`
-   - `rata issue list --parent <ref> --all --json --include relations`
-   - `rata next --parent <ref>`
-   - `rata why <ref>`
-   - `rata search "<text>" --json`
-     One sentence: a single resource is the object; a list is `{ <plural>, pageInfo }`.
-4. **Write loop (20 lines).** Exact commands:
-   - `rata issue create --title "<title>" --body-file - --priority <p> --assignee me`
-   - `rata issue create --title "<title>" --parent <spec> --body-file - --priority <p> --assignee me --label ready-for-agent`
-   - `rata issue update <ref> --priority <p>`
-   - `rata issue update <ref> --state "<state from team show>"`
-   - `rata issue section replace <ref> "<heading>" --body-file - --dry-run`
-   - `rata issue section replace <ref> "<heading>" --body-file - --if-unchanged <updatedAt>`
-   - `rata issue comment create <ref> --body-file - --dedupe-key <key>`
-   - `rata issue label add <ref> <label...>`
-   - `rata issue label remove <ref> <label...>`
-   - `rata issue assign <ref> --assignee me`
-   - `rata issue close <ref> --comment "..."`
-   - `rata issue create --title "<map>" --label wayfinder:map --no-default-labels --assignee none --body-file -` (then children the same way)
-     Guards: `--body-file -` reads stdin; `--dry-run` previews; `--if-unchanged`
-     guards a body write; `--dedupe-key` makes a retried comment idempotent.
-     Priority values are `urgent`, `high`, `medium` and `low`.
-5. **Repo rules (10 lines).** Short statements, no commands:
-   - Every actionable issue carries a priority and an assignee.
-   - Maps and their children stay unassigned until the claim.
-   - Triage roles map through `docs/agents/triage-labels.md`; the role name is
-     not always the label string.
-   - A spec is an issue. Its tickets are child issues. This repo does not use
-     projects.
-   - A map is an issue labelled `wayfinder:map`. Read the tracker doc's
-     "Wayfinding operations" section for the frontier and claim.
-   - Never rewrite a whole body for one section.
-6. **Errors and paging (8 lines).** One error object: `{error:{code,message,hint}}`.
-   Exit codes: 2 validation, 3 not found, 4 conflict, 5 auth, 6 retryable.
-   `issue update --comment` and bulk writes can write a partial result to stdout.
-   Lists return one page; use `--all` or `--after`.
-7. **Pointers (4 lines).** Full flags and shapes: `reference.md`. Auth, install
-   and admin: `README.md`. Repo conventions: `docs/agents/issue-tracker.md`.
-   Label mapping: `docs/agents/triage-labels.md`.
-
-Do not include in the short skill: `team create` or `team delete`, any
-`project` command, `label create` or `label edit`, `auth status` or
-`auth logout`, `workspace list` or `workspace use`, `unlink`, `whoami`, the full
-flag tables, full JSON examples, breaking changes, or the spec and wayfinding
-recipes.
-
 ## Not found
 
 - No stale `issue assign me <ref>` form in the current corpus. Only the rejected
@@ -587,11 +588,11 @@ recipes.
   Sections 769-1421 are 50% of the file by characters and hold the CLI semantics.
 - `AGENTS.md`: the repo contract. Lines 156-172 hold the tracker, triage and
   domain pointers.
-- `GLOSSARY.md`: domain vocabulary. Lines 85-108 define the skill workflow.
+- `GLOSSARY.md` (audited snapshot `d508686`): domain vocabulary. Lines 85-108 define the skill workflow.
 - `docs/agents/issue-tracker.md`: the repo tracker doc. Lines 6-140 are the
   Conventions section. Lines 171-226 are the phase recipes.
 - `docs/agents/triage-labels.md`: the role-to-label map. Lines 8-22.
-- `docs/agents/domain.md`: the domain doc contract. Lines 6-13 and 28-43.
+- `docs/agents/domain.md` (audited snapshot `d508686`): the domain doc contract. Lines 6-13 and 28-43.
 - `skills/rata/SKILL.md`: the global skill. Line 3 is the description. Lines
   21-73 are the canonical forms and read shapes. Lines 196-355 are the triage,
   spec and wayfinding recipes.

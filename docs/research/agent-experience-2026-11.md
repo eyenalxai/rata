@@ -1,9 +1,9 @@
 # Agent experience with rata
 
+> **Do not use as source of truth.** Exploratory research findings only. Verify every claim against current code, pinned source, or primary documentation before relying on it.
+
 Date: 2026-11-12
 Status: answered
-
-## Question
 
 How do agents use `rata`, where does the experience cost them calls, tokens and
 time, and which changes would improve it most?
@@ -253,7 +253,7 @@ Summary facts:
 - `docs/research/agent-cli-prior-art.md`
 - `docs/research/agent-docs-audit.md`
 - `docs/agents/issue-tracker.md`
-- `docs/adr/0009-one-canonical-form-per-operation.md`
-- `docs/adr/0010-read-shapes-follow-the-resource.md`
+- Historical, at commit d508686: `docs/adr/0009-one-canonical-form-per-operation.md`
+- Historical, at commit d508686: `docs/adr/0010-read-shapes-follow-the-resource.md`
 - `skills/rata/SKILL.md`, `skills/rata/reference.md`
 - RATA-72, RATA-77, RATA-83, RATA-104, RATA-122

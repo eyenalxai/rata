@@ -1,12 +1,11 @@
 # Agent CLI surface audit: rata 0.9.0
 
+> **Do not use as source of truth.** Exploratory research findings only. Verify every claim against current code, pinned source, or primary documentation before relying on it.
+
 Date: 2026-11-12
-Status: complete
+Status: answered
 
-## Question
-
-Which parts of the current 0.9.0 CLI surface still cost an agent a turn, a wrong
-guess, or a large output, and what is the smallest change that removes each cost?
+Scope: Which parts of the current 0.9.0 CLI surface still cost an agent a turn, a wrong guess, or a large output, and what is the smallest change that removes each cost?
 
 ## Answer
 
@@ -37,26 +36,26 @@ the comment hint executable; add hints for the known wrong flags; validate
 filters only when the result is empty; and report database startup failures in
 the normal error object.
 
+## Evidence
+
 ### Ranked findings
 
-| Rank | Finding                                                        | Observed cost                                                                                                                  | Smallest fix                                                                                                                            | Effort | ADR                                           |
-| ---- | -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------- | ------ | --------------------------------------------- |
-| 1    | Default read size and read choice                              | p90 13.7 KB, max 47.5 KB for `issue show`; 65% of show calls use `--json`; only 6% use `--summary`                             | Lead the skill and tracker doc with `issue status --json` and `issue show --summary --json`; skip the description fetch for `--no-body` | Small  | None                                          |
-| 2    | `--fields` is data-driven and cannot cross arrays              | `--fields nope` on an empty list exits 0; `assignee.naem` returns null; `labels.name` fails; 0.10 decision names `states.name` | Validate against a declared shape; walk arrays; return `details` with `path` and `validPaths`                                           | Medium | Conflicts with ADR-0010; RATA-104 reverses it |
-| 3    | `issue link` resolves targets and reads relations one by one   | 4 requests for 1 target, 6 for 3; p50 9.5 s, p90 32 s                                                                          | Batch target refs in one `id.in` query; combine relations and inverse relations in one query                                            | Medium | None                                          |
-| 4    | `issue status` fetches the detail and drops the body           | 3 requests, 1,418 B output; p50 5 s; duplicate `IssueId` for the parent                                                        | Reuse the detail id; add `--with-body` (free), `--comments` (+1), `--children` (free on one page if it replaces the child list)         | Small  | None                                          |
-| 5    | Batch reads are absent                                         | 1,911 `issue show` calls; 338 refs read more than once; `issue show A B C` prints 39 lines of help                             | Add `issue list --ids A,B,C`; one list request, `{issues,pageInfo}`                                                                     | Small  | None                                          |
-| 6    | The comment hint is not executable                             | `issue comment RATA-42` hints `rata issue comment create RATA-42`; that command exits 2 for a missing body                     | Hint `rata issue comment create RATA-42 --body-file -`                                                                                  | Small  | None                                          |
-| 7    | Known wrong flags dump 36 to 45 lines of help                  | `update --label`, `create --blocked-by`, `show A B`                                                                            | Add pre-parse hints; add a hint to `rejectFields`                                                                                       | Small  | None                                          |
-| 8    | Empty filters are silent; a bad assignee is `internal`         | `--state "In Progess"`, `--label "redy-for-agent"` and `--project "No Such"` exit 0 with `[]`; `--assignee not-a-user` exits 1 | On an empty result, check that each named state, label, project or assignee exists; validate the assignee locally                       | Medium | None                                          |
-| 9    | Missing migrations print a raw Effect stack to stdout          | `DatabaseError` with timestamp and stack, exit 1, no JSON error object                                                         | Catch startup errors in the normal reporter; add a version check for the chosen migration folder                                        | Medium | None                                          |
-| 10   | `bun run rata` without dependencies gives a Bun resolver error | `Unexpected while resolving package '@effect/sql-sqlite-bun'`                                                                  | Preflight check or one README and skill line: run `bun install` first                                                                   | Small  | None                                          |
-| 11   | The installed `rata` is a wrapper around a different checkout  | `#!/bin/sh exec bun /home/ulezot/Projects/js/rata/src/main.ts "$@"`                                                            | Report `version` and `source` in `status --json`                                                                                        | Small  | None                                          |
-| 12   | `why` fetches children and attachments and drops them          | 1 request, but a larger payload and more pages on a large issue                                                                | Pass `children: false` and `attachments: false` to `show`                                                                               | Small  | None                                          |
-| 13   | The section edit loop runs 3 commands and reads the body twice | `show --summary` for `updatedAt`, `section replace --dry-run`, `section replace`                                               | Return `updatedAt` in the dry-run result so the first command is unnecessary                                                            | Small  | Changes the dry-run result object             |
-| 14   | `--fields` on a write has no hint                              | `--fields is not supported by this command.` with `hint: null`                                                                 | Add a hint that names `--json` and `jq`                                                                                                 | Small  | None                                          |
-
-## Evidence
+| Rank | Finding                                                        | Observed cost                                                                                                                  | Smallest fix                                                                                                                            | Effort | Contract conflict                                                  |
+| ---- | -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------- | ------ | ------------------------------------------------------------------ |
+| 1    | Default read size and read choice                              | p90 13.7 KB, max 47.5 KB for `issue show`; 65% of show calls use `--json`; only 6% use `--summary`                             | Lead the skill and tracker doc with `issue status --json` and `issue show --summary --json`; skip the description fetch for `--no-body` | Small  | None                                                               |
+| 2    | `--fields` is data-driven and cannot cross arrays              | `--fields nope` on an empty list exits 0; `assignee.naem` returns null; `labels.name` fails; 0.10 decision names `states.name` | Validate against a declared shape; walk arrays; return `details` with `path` and `validPaths`                                           | Medium | Conflicts with the one-read-shape array rule; RATA-104 reverses it |
+| 3    | `issue link` resolves targets and reads relations one by one   | 4 requests for 1 target, 6 for 3; p50 9.5 s, p90 32 s                                                                          | Batch target refs in one `id.in` query; combine relations and inverse relations in one query                                            | Medium | None                                                               |
+| 4    | `issue status` fetches the detail and drops the body           | 3 requests, 1,418 B output; p50 5 s; duplicate `IssueId` for the parent                                                        | Reuse the detail id; add `--with-body` (free), `--comments` (+1), `--children` (free on one page if it replaces the child list)         | Small  | None                                                               |
+| 5    | Batch reads are absent                                         | 1,911 `issue show` calls; 338 refs read more than once; `issue show A B C` prints 39 lines of help                             | Add `issue list --ids A,B,C`; one list request, `{issues,pageInfo}`                                                                     | Small  | None                                                               |
+| 6    | The comment hint is not executable                             | `issue comment RATA-42` hints `rata issue comment create RATA-42`; that command exits 2 for a missing body                     | Hint `rata issue comment create RATA-42 --body-file -`                                                                                  | Small  | None                                                               |
+| 7    | Known wrong flags dump 36 to 45 lines of help                  | `update --label`, `create --blocked-by`, `show A B`                                                                            | Add pre-parse hints; add a hint to `rejectFields`                                                                                       | Small  | None                                                               |
+| 8    | Empty filters are silent; a bad assignee is `internal`         | `--state "In Progess"`, `--label "redy-for-agent"` and `--project "No Such"` exit 0 with `[]`; `--assignee not-a-user` exits 1 | On an empty result, check that each named state, label, project or assignee exists; validate the assignee locally                       | Medium | None                                                               |
+| 9    | Missing migrations print a raw Effect stack to stdout          | `DatabaseError` with timestamp and stack, exit 1, no JSON error object                                                         | Catch startup errors in the normal reporter; add a version check for the chosen migration folder                                        | Medium | None                                                               |
+| 10   | `bun run rata` without dependencies gives a Bun resolver error | `Unexpected while resolving package '@effect/sql-sqlite-bun'`                                                                  | Preflight check or one README and skill line: run `bun install` first                                                                   | Small  | None                                                               |
+| 11   | The installed `rata` is a wrapper around a different checkout  | `#!/bin/sh exec bun /home/ulezot/Projects/js/rata/src/main.ts "$@"`                                                            | Report `version` and `source` in `status --json`                                                                                        | Small  | None                                                               |
+| 12   | `why` fetches children and attachments and drops them          | 1 request, but a larger payload and more pages on a large issue                                                                | Pass `children: false` and `attachments: false` to `show`                                                                               | Small  | None                                                               |
+| 13   | The section edit loop runs 3 commands and reads the body twice | `show --summary` for `updatedAt`, `section replace --dry-run`, `section replace`                                               | Return `updatedAt` in the dry-run result so the first command is unnecessary                                                            | Small  | Changes the dry-run result object                                  |
+| 14   | `--fields` on a write has no hint                              | `--fields is not supported by this command.` with `hint: null`                                                                 | Add a hint that names `--json` and `jq`                                                                                                 | Small  | None                                                               |
 
 ### 1. Natural-form errors
 
@@ -118,8 +117,8 @@ rule; it is not in the observed volume.
 
 **Effort.** Small.
 
-**ADR.** No conflict with ADR-0009. The hint still names one canonical form.
-The canonical form includes the body flag, so the hint should too.
+**Contract conflict.** None. The hint still names one canonical form. The
+canonical form includes the body flag, so the hint should too.
 
 ### 2. `--fields`
 
@@ -233,10 +232,11 @@ exit 2
 read command are the work. Effect Schema models can provide the shapes later;
 a constant path table is enough for the first cut.
 
-**ADR.** Direct conflict with ADR-0010 lines 44-46 and consequence line 61. They
-say an array is selectable only as a whole and a path into an array is
+**Contract conflict.** Direct conflict with the historical one-read-shape
+decision (ADR-0010 at commit `d508686`, lines 44-46 and consequence line 61),
+which says an array is selectable only as a whole and a path into an array is
 `validation`. RATA-104 section 2 says a path may cross an array. The owner must
-amend ADR-0010 or defer the 0.10 rule. See **Conflicts**.
+amend that rule or defer the 0.10 rule. See **Conflicts**.
 
 ### 3. Write ergonomics
 
@@ -289,8 +289,8 @@ link <new-ref> --blocked-by <ref>.` Do not add a second create form.
 
 **Effort.** Small.
 
-**ADR.** No conflict with ADR-0009. The fixes teach the one canonical form.
-They do not add aliases.
+**Contract conflict.** None. The fixes teach the one canonical form. They do
+not add aliases.
 
 ### 4. Silent empty results
 
@@ -360,8 +360,9 @@ One request measured 0.6 to 1.1 seconds in this workspace.
 
 **Effort.** Medium.
 
-**ADR.** No conflict. It changes an empty result from success to `not_found`
-only when the named filter does not exist. Update README and the skill.
+**Contract conflict.** None. It changes an empty result from success to
+`not_found` only when the named filter does not exist. Update README and the
+skill.
 
 ### 5. One-read context: `issue status`
 
@@ -412,10 +413,10 @@ and the full child list stay separate, opt-in reads.
 **Effort.** Small for the id reuse and `--with-body`. Medium for `--children`
 because it changes the child query and the `nextChild` computation.
 
-**ADR.** No conflict with the wrapper rule. `issue show` already has opt-in
-fields through `--comments` and the `--no-*` flags. If the owner wants the
-status object to stay fixed, record the opt-in fields in ADR-0010 as a one-line
-amendment.
+**Contract conflict.** No conflict with the wrapper rule. `issue show` already
+has opt-in fields through `--comments` and the `--no-*` flags. If the owner
+wants the status object to stay fixed, record the opt-in fields in the
+one-read-shape contract as a one-line amendment.
 
 ### 6. Batch reads
 
@@ -487,7 +488,7 @@ A one-ref batch still costs one list request. A 10-ref batch turns 10 calls into
 
 **Effort.** Small. The API already has the filter type and the list query.
 
-**ADR.** No conflict with ADR-0010. The result is a collection with
+**Contract conflict.** None. The result is a collection with
 `{ issues, pageInfo }`. It is not a second form of `issue show`. Do not add
 `issue show A B C`.
 
@@ -582,8 +583,8 @@ each request is 1 to 2 seconds, the pre-read alone is 6 to 12 seconds. The p90 o
 **Effort.** Medium for the batch resolve and combined query. Small for the UUID
 skip and the status id reuse.
 
-**ADR.** No conflict with ADR-0009 or ADR-0010. The write result shape does not
-change. `--skip-check` is a new write option and needs docs.
+**Contract conflict.** None. The write result shape does not change.
+`--skip-check` is a new write option and needs docs.
 
 ### 8. Output size
 
@@ -641,8 +642,8 @@ toward `--fields` and `jq` after the fact. A session start that uses `issue show
 --json` pays for comments and children it may not read.
 
 **Fix.** Do not add a `--brief` flag. It would be a second name for `--summary`,
-and ADR-0009 rejects a second name. Do not make `--fields` the default; it
-would hide fields and break the one read shape.
+and the one-canonical-form rule rejects a second name. Do not make `--fields`
+the default; it would hide fields and break the one read shape.
 
 Change the docs and the skill instead:
 
@@ -671,8 +672,9 @@ change in `src/api/issue-query.ts:32-57` and `src/cli/issue/show.ts:108-113`.
 
 **Effort.** Small for docs and the `description` field. No new flag.
 
-**ADR.** No conflict. The fix documents existing shapes and one existing read.
-A `--brief` default would conflict with ADR-0009 and ADR-0010, so do not add it.
+**Contract conflict.** None. The fix documents existing shapes and one existing
+read. A `--brief` default would conflict with the one-canonical-form and
+one-read-shape rules, so do not add it.
 
 ### 9. Version and environment
 
@@ -773,8 +775,8 @@ that appears later as a query error.
 **Effort.** Small for the status fields and the dependency note. Medium for the
 top-level error catch and the migration version check.
 
-**ADR.** No conflict. `status` is a context document, so a new named section is
-allowed by ADR-0010.
+**Contract conflict.** None. `status` is a context document, so a new named
+section is allowed by the one-read-shape rule.
 
 ### 10. Smaller findings
 
@@ -790,7 +792,7 @@ $ bun --preload /tmp/opencode/count-fetch.ts src/main.ts why RATA-107 --json
 
 The request count is 1 for this issue, but the payload includes every child and
 attachment, and a large issue adds pages. Fix: pass `children: false` and
-`attachments: false`. Effort: small. ADR: none.
+`attachments: false`. Effort: small. Contract conflict: none.
 
 **The section edit loop runs 3 commands and reads the body twice.** The
 documented loop is `issue show --summary` for `updatedAt`,
@@ -799,8 +801,8 @@ reads the body and returns a diff, but its JSON has no `updatedAt`
 (`src/cli/issue/section.ts:59-78`, `src/api/issue-write/write-types.ts:105-121`).
 The agent must run the separate summary read. Fix: add `updatedAt` to the
 dry-run result. The value is already in `readIssueBody`. This removes one
-command and one request from the loop. Effort: small. ADR: none, but update the
-README and the skill.
+command and one request from the loop. Effort: small. Contract conflict: none,
+but update the README and the skill.
 
 **`--fields` on a write has no hint.** `src/cli/fields.ts:125-134` returns
 `--fields is not supported by this command.` with `hint: null`. Repro:
@@ -812,25 +814,28 @@ exit 2
 ```
 
 Fix: add the hint `--fields applies to reads only. Use --json and jq on the
-write result.` Effort: small. ADR: none.
+write result.` Effort: small. Contract conflict: none.
 
 ## Conflicts
 
-- **ADR-0010 versus RATA-104 on array paths.** ADR-0010 lines 44-46 and line 61
-  forbid a path into an array. RATA-104 section 2 requires it and names
+- **The historical one-read-shape rule versus RATA-104 on array paths.**
+  Historical ADR-0010 (at commit `d508686`, lines 44-46 and line 61) forbids a
+  path into an array. RATA-104 section 2 requires it and names
   `team show --json --fields states.name` as the discovery call. This is a
-  direct conflict, not an implementation gap. The owner must amend ADR-0010 or
-  defer the 0.10 rule. Recommended: amend ADR-0010 with the array contract in
+  direct conflict, not an implementation gap. The owner must amend the rule or
+  defer the 0.10 rule. Recommended: amend the rule with the array contract in
   finding 2 and keep one read shape.
 - **RATA-104 section 10 says the envelope stays.** It lists `{ "team": ... }`
-  and `{ "issue": ... }` as unchanged. ADR-0010 and 0.9.0 already print flat
-  reads. The 0.10 decision text is stale on this point. The code follows
-  ADR-0010. The owner should correct the decision text, not the code.
-- **`--brief` or a smaller default would conflict with ADR-0009 and ADR-0010.**
-  Do not add a second name for `--summary`, and do not make `--fields` the
-  default. Use docs and the skill.
-- **`issue show A B C` would conflict with ADR-0010.** A multi-issue result is a
-  collection. Use `issue list --ids` and keep `issue show` for one resource.
+  and `{ "issue": ... }` as unchanged. The historical one-read-shape rule
+  (ADR-0010 at commit `d508686`) and 0.9.0 already print flat reads. The 0.10
+  decision text is stale on this point. The code follows that rule. The owner
+  should correct the decision text, not the code.
+- **`--brief` or a smaller default would conflict with the one-canonical-form
+  and one-read-shape rules.** Do not add a second name for `--summary`, and do
+  not make `--fields` the default. Use docs and the skill.
+- **`issue show A B C` would conflict with the one-read-shape rule.** A
+  multi-issue result is a collection. Use `issue list --ids` and keep `issue
+show` for one resource.
 - **`--skip-check` on `issue link` trades idempotency for speed.** This needs an
   owner decision. The default should keep the check. The flag is for bulk work
   where the caller knows the edges are new.
@@ -911,10 +916,12 @@ write result.` Effort: small. ADR: none.
 - `skills/rata/SKILL.md:99-146`: read-before-write block and session start.
 - `skills/rata/reference.md:1-180`: command reference and field rules.
 - `docs/agents/issue-tracker.md:59-84`: issue read and section edit workflow.
-- `docs/adr/0009-one-canonical-form-per-operation.md:24-47`: one canonical
-  form.
-- `docs/adr/0010-read-shapes-follow-the-resource.md:41-61`: one read shape and
-  the array rule.
+- Historical ADR-0009 (`docs/adr/0009-one-canonical-form-per-operation.md:24-47`,
+  at commit `d508686`): one canonical form. The path is historical and absent
+  from the current tree.
+- Historical ADR-0010 (`docs/adr/0010-read-shapes-follow-the-resource.md:41-61`,
+  at commit `d508686`): one read shape and the array rule. The path is
+  historical and absent from the current tree.
 - RATA-104 resolution comment, 2026-10-29: `--fields` array walk, `--ids-only`,
   `--count`, error object and exit codes.
 - RATA-83 description and comments: 0.10 map context and measured migration

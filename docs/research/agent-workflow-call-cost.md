@@ -1,9 +1,9 @@
 # How agents use rata, and where the workflow costs too many calls
 
+> **Do not use as source of truth.** Exploratory research findings only. Verify every claim against current code, pinned source, or primary documentation before relying on it.
+
 Date: 2026-11-12
 Status: answered
-
-## Question
 
 For each ask-matt phase that touches the tracker, what is the minimum set of
 `rata` calls? Where do the skills, the repo tracker doc, or the CLI force extra
@@ -62,7 +62,7 @@ shell loops that other sessions use to approximate it.
 Confidence is high for the 0.9.0 CLI shapes and the FND-967, FND-969 and KACHITO-7
 counts. Confidence is medium for the RATA-83 map trace because it ran on 0.7.0.
 
-## Phase table
+### Phase table
 
 The notation: `N` is the number of tickets, `M` the number of blocking edges, `B`
 the number of blocked tickets, and `K` the number of record sections. "Docs
@@ -85,14 +85,14 @@ CLI, assuming the agent knows the ref and does not verify twice.
 | Review and PR        | Ticket body, spec, PR attachments                                                      | 0: pass the ticket and spec text in the reviewer prompt; 2: fetch both                                | 2 per review: ticket and parent spec (`code-review/SKILL.md:41-50`)                                                                                          | The Spec reviewer re-fetches both issues even when the crew chief has both.                                                                                      |
 | Close                | Every child is Done, spec state                                                        | 2: `issue list --parent --all --fields identifier,state.type` and `issue close`                       | 3: `issue status` to inspect `nextChild`, then a list, then close (`docs/agents/issue-tracker.md:186-187`)                                                   | `nextChild: null` is ambiguous. It can mean all done, all blocked, or all claimed.                                                                               |
 
-## Session traces
+### Session traces
 
 The counts come from `~/.t3/userdata/statev2.sqlite`, table
 `orchestration_v2_projection_turn_items`, type `command_execution`. A shell loop
 is expanded from its output or its static list. The counts are CLI invocations,
 not tool calls. One shell command can hold several invocations.
 
-### Map: chart RATA-83
+#### Map: chart RATA-83
 
 Thread `9a7f87f6-35ea-4a0e-bcbf-4d521575721b`, title "Chart agent-native tracker
 decision map", 2026-10-29, `rata` 0.7.0. The thread has 54 command items and 96
@@ -126,7 +126,7 @@ failed calls, 3 map re-reads, and 4 `why` calls that the frontier query answers
 in one row set. Some of the failed calls are a missing dev dependency, not a CLI
 defect. The per-child label reads are the design cost.
 
-### Spec: publish FND-967 and its tickets
+#### Spec: publish FND-967 and its tickets
 
 Thread `47a029dc-6b28-47d5-b6a9-70aa43080eef`, title "Adopt ReUI dashboard
 shells in CRM", 2026-11-08, `rata` 0.8.0. The thread has 109 command items and 68
@@ -155,7 +155,7 @@ links, 1 verification list, 1 final body update. That is 32 calls. The session
 used 68. The gap is 36 calls, mostly 10 priority updates, 9 extra child shows and
 3 duplicate body updates with 5 verification reads.
 
-### Ticket: FND-969 under FND-967
+#### Ticket: FND-969 under FND-967
 
 Thread `4716c9ec-f501-4817-970f-58f32816f098`, title "Rebuild CRM shell with
 system theme", 2026-11-08, `rata` 0.8.0. The thread has 257 command items and 47
@@ -190,7 +190,7 @@ ticket work: the session also rewrote the parent record and created another
 ticket. That is exactly the boundary problem. A ticket session carries the whole
 mission record and pays for it.
 
-### Supplementary: KACHITO-7 spec, tickets and record
+#### Supplementary: KACHITO-7 spec, tickets and record
 
 Thread `9c8641d9-c8dd-4469-a923-8ed5aaaf6fb3`, title "Improve Codebase
 Architecture", 2026-11-12, `rata` 0.9.0. The thread has 289 command items and 120
@@ -233,7 +233,7 @@ one shell command instead of reading between them. That avoids the reads but
 loses the snapshot check and makes the record update non-atomic. A native batch
 command gives both the low call count and the safety.
 
-## Missing one-call reads
+### Missing one-call reads
 
 | Missing read               | Exact command or flag                                                         | Output shape                                                                                                                                                                                                           | Replaces                                                                                                 |                                                          Calls saved |
 | -------------------------- | ----------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------: |
@@ -246,13 +246,14 @@ command gives both the low call count and the safety.
 | Several sections           | `rata issue show <ref> --sections "Flow,Gates,Outputs,Next step" --json`      | `{ "sections": [{ "heading", "level", "content" }] }`                                                                                                                                                                  | 1 `issue section get` per heading, or a full body read                                                   |                                              `K - 1` per record read |
 | Write fields               | `--fields` on `issue create`, `issue update`, `issue section replace`         | The write result trimmed to the requested paths, for example `{ "identifier", "updatedAt" }`                                                                                                                           | A verification `issue show` after each write, and a parse of the wrapped result                          |                                                    1 per write batch |
 
-The `--fields` array limit is a design choice, not a bug. ADR-0010 says a path
-into an array is a validation error (`docs/adr/0010-read-shapes-follow-the-resource.md:41-47`).
+The `--fields` array limit is a design choice, not a bug. The read-shape rule
+says a path into an array is a validation error (ADR-0010, historical at commit
+d508686: `docs/adr/0010-read-shapes-follow-the-resource.md:41-47`).
 The map trace hit it at 15:10:52. A new syntax such as `labels.name` that maps
 over the array is the smallest fix. It does not change the existing contract for
 paths that enter an array with no projection.
 
-## Write cost: the section loop
+### Write cost: the section loop
 
 The record template has 10 headings: Problem, Flow, Gates, Session plan,
 References, Decisions, Rejected options, Outputs, Follow-ups, Next step
@@ -307,7 +308,7 @@ snapshot. The command validates every heading before the first write, so a bad
 heading cannot leave a partial update. The command also gives the four-section
 shell loop a safe replacement.
 
-## Subagent context
+### Subagent context
 
 A child session starts without the parent's tracker context. The evidence is
 direct:
@@ -354,7 +355,7 @@ Calls saved: 2 per worker and 2 per Spec reviewer. For a 10-ticket feature with
 one worker and two reviews per ticket, that is 40 calls. For the KACHITO stack it
 is 10.
 
-## Per-phase session start contract
+### Per-phase session start contract
 
 This is the smallest set that gives an agent the context it needs. Use the exact
 commands. Add a write only when the phase changes state.
@@ -427,10 +428,11 @@ as a whole`.
 - The human section output hides it: `src/cli/issue/section.ts:75-77`.
 - The write result wrapper is `{ "issue": ... }`:
   `src/cli/issue-write/create.ts:111`, `src/cli/issue-write/update.ts:180`.
-- The flat read rule is ADR-0010:
-  `docs/adr/0010-read-shapes-follow-the-resource.md:30-39`.
-- The canonical form rule is ADR-0009:
-  `docs/adr/0009-one-canonical-form-per-operation.md:24-37`.
+- The flat read rule: a resource is the object at the top level, not wrapped in
+  a named key (ADR-0010, historical at commit d508686:
+  `docs/adr/0010-read-shapes-follow-the-resource.md:30-39`).
+- The canonical form rule: one form per operation (ADR-0009, historical at commit
+  d508686: `docs/adr/0009-one-canonical-form-per-operation.md:24-37`).
 - `skills/rata/SKILL.md:140-146` calls `issue status` "the one read for a session
   start" but lists no body or comments.
 - `skills/rata/SKILL.md:148-157` teaches read, dry-run, write for one section.
@@ -493,11 +495,12 @@ teaches `next`, the full frontier query, `why`, claim and resolve correctly.
 
 Three more places carry the old shape or the old form:
 
-- `docs/adr/0010-read-shapes-follow-the-resource.md:9-16` says "The read commands
-  wrap the primary object in a named key". The Decision at lines 30-33 says the
-  opposite: a resource is the object at the top level. The context is historical,
-  but it is in the present tense. An agent that reads only the context may parse
-  `.issue` on a flat read.
+- ADR-0010, historical at commit d508686
+  (`docs/adr/0010-read-shapes-follow-the-resource.md:9-16`), says "The read
+  commands wrap the primary object in a named key". The Decision at lines 30-33
+  says the opposite: a resource is the object at the top level. The context is
+  historical, but it is in the present tense. An agent that reads only the context
+  may parse `.issue` on a flat read.
 - `docs/research/agent-usage-pain-points.md:26-28` says single-issue reads wrap
   `{"issue": ...}`. The note is dated 2026-11-09 and marked partial. It describes
   the 0.8.0 shape, not the 0.9.0 shape.
@@ -585,10 +588,10 @@ KACHITO-8 live in the `personal` workspace.
    `identifier`, `state`, `title`. The children have no labels, priority or
    blocking edges. The list with `--include relations` is the only one-call
    frontier read. The fallback is misleading.
-10. **Array field paths.** ADR-0010 rejects a path into an array
-    (`docs/adr/0010-read-shapes-follow-the-resource.md:41-47`). The RATA-83 chart
-    needed `labels.name` and failed. The design is deliberate, so the fix is a
-    new projection syntax, not a relaxation of the path rule.
+10. **Array field paths.** ADR-0010 rejects a path into an array (historical at
+    commit d508686: `docs/adr/0010-read-shapes-follow-the-resource.md:41-47`).
+    The RATA-83 chart needed `labels.name` and failed. The design is deliberate,
+    so the fix is a new projection syntax, not a relaxation of the path rule.
 
 ## Not found
 
@@ -600,7 +603,8 @@ KACHITO-8 live in the `personal` workspace.
 - No batch section write. Checked `rata issue section --help` and
   `skills/rata/reference.md`.
 - No body or comments in `issue status`. Checked the live JSON keys on RATA-102.
-- No array projection in `--fields`. Checked the live error and ADR-0010.
+- No array projection in `--fields`. Checked the live error and ADR-0010
+  (historical at commit d508686).
 - No `label ensure` or `rata teams` in 0.9.0. Checked `rata label --help` and
   `rata --help`.
 - No measurement of how many of the 317 threads loaded the `rata` skill. The
@@ -611,8 +615,10 @@ KACHITO-8 live in the `personal` workspace.
 
 - `docs/agents/issue-tracker.md`: the current tracker contract for this repo.
 - `docs/agents/triage-labels.md`: the label mapping.
-- `docs/adr/0009-one-canonical-form-per-operation.md`: one form per operation.
-- `docs/adr/0010-read-shapes-follow-the-resource.md`: flat reads and `--fields`.
+- ADR-0009, historical at commit d508686
+  (`docs/adr/0009-one-canonical-form-per-operation.md`): one form per operation.
+- ADR-0010, historical at commit d508686
+  (`docs/adr/0010-read-shapes-follow-the-resource.md`): flat reads and `--fields`.
 - `skills/rata/SKILL.md`: the agent-facing CLI guide.
 - `skills/rata/reference.md`: the command and flag reference.
 - `~/.agents/skills/mission/SKILL.md`: phase contracts, gates and record rules.

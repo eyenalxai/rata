@@ -38,7 +38,7 @@ const describeEncodeFailure =
   (cause: unknown): ContextCacheError =>
     new ContextCacheError({ message: `Could not encode the cached ${subject}.`, cause })
 
-// ADR-0014: the cache is advisory, so a failed write or invalidation only warns.
+// The cache is advisory, so a failed write or invalidation only warns.
 const advisoryWriteFailure = (error: ContextCacheError): Effect.Effect<void> =>
   Console.error(`warning: ${error.message} The command continues without the cache.`)
 

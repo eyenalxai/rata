@@ -1,9 +1,9 @@
 # How agents used rata, 2026-10-24 to 2026-11-12
 
+> **Do not use as source of truth.** Exploratory research findings only. Verify every claim against current code, pinned source, or primary documentation before relying on it.
+
 Date: 2026-11-12
 Status: answered
-
-## Question
 
 How did agents use `rata` between 2026-10-24 and 2026-11-12, and which current
 behaviors cost them the most calls, tokens, and time?
@@ -689,51 +689,6 @@ field error. They are not rata defects, so the table excludes them. Source:
   probes, not from each binary. A shell that used a source checkout could run a
   different version.
 
-## References
-
-- `src/cli/issue/comment.ts:234-237`: the comment group has no default action.
-- `src/cli/pre-parse.ts:117-131`: the one-line hints for comment and issue.
-- `src/cli/assign-hint.ts:7-15`: the correct assign hint.
-- `src/cli/issue-transition.ts:152-180`: the assign grammar and the error.
-- `src/cli/issue/show.ts:100`: JSON includes comments by default.
-- `src/cli/issue/show.ts:114-116`: the flat show object.
-- `src/cli/issue/show.ts:120`: the `view` alias.
-- `src/cli/issue-write/create.ts:111`: the `{issue, visible}` create output.
-- `src/cli/issue-write/update.ts:89-96` and `:180`: the `{issue}` update output.
-- `src/cli/issue-write/update.ts:132`: `--fields` is rejected on update.
-- `src/cli/fields.ts:56-60`: array paths are rejected.
-- `src/cli/fields.ts:125`: `rejectFields`.
-- `src/cli/issue.ts:47-49`: `issue list --include relations`.
-- `src/api/issue-query.ts:9-12`: the list relation connection.
-- `src/api/repo-team.ts:33-42`: the stale team read error.
-- `src/cli/status.ts:77-82`: the stale team warning.
-- `src/config/repo.ts:205-217`: the legacy config removal warning.
-- `docs/agents/issue-tracker.md:41-47` and `:106-108`: the canonical forms and
-  the rejected forms.
-- `skills/rata/SKILL.md:27-34`: the correct form table and the rejected forms.
-- `/home/ulezot/Projects/js/founders-app/docs/agents/issue-tracker.md:20,27`:
-  the wrong comment and assign forms.
-- `/home/ulezot/Projects/odin/harbagsa/docs/agents/issue-tracker.md:24,29`:
-  the wrong comment and assign forms.
-- `/home/ulezot/Projects/js/phaephe/docs/agents/issue-tracker.md:22,31`: the
-  wrong assign and comment forms.
-- `/home/ulezot/Projects/js/jyoti/docs/agents/issue-tracker.md:131`: the wrong
-  assign form.
-- `/tmp/opencode/rata-research/extract.ts`: the database extraction.
-- `/tmp/opencode/rata-research/analyze4.ts`: the shell and invocation parser.
-- `/tmp/opencode/rata-research/final.ts`: scope, commands, errors, skill,
-  repetition, cohorts.
-- `/tmp/opencode/rata-research/metrics.ts`: forms, phases, lineage, stale,
-  show modes, mission refs, probes, skill/doc, post-binary, thread sizes.
-- `/tmp/opencode/rata-research/cost.ts`: output and duration percentiles.
-- `/tmp/opencode/rata-research/wait.ts`: apportioned wait shares.
-- `/tmp/opencode/rata-research/visible-errors.ts`: visible rata errors.
-- `/tmp/opencode/rata-research/failures.ts`: non-zero items.
-- `/tmp/opencode/rata-research/master.json`, `final.json`, `cost.json`,
-  `metrics.json`, and `inv4.json`: the derived data used by the tables.
-- `docs/research/agent-usage-pain-points.md`: the earlier partial study. The
-  scope and conclusions are compared in Conflicts.
-
 ## Appendix: non-zero command items
 
 The table lists all 69 command items with a non-zero exit code in the window.
@@ -823,3 +778,48 @@ rata invocation; a later command in the same shell item can be the one that
 failed. The full commands are in the JSON. The exit codes are the shell item
 exit codes, not the rata exit codes; the appendix classes separate the consumer
 and environment failures.
+
+## References
+
+- `src/cli/issue/comment.ts:234-237`: the comment group has no default action.
+- `src/cli/pre-parse.ts:117-131`: the one-line hints for comment and issue.
+- `src/cli/assign-hint.ts:7-15`: the correct assign hint.
+- `src/cli/issue-transition.ts:152-180`: the assign grammar and the error.
+- `src/cli/issue/show.ts:100`: JSON includes comments by default.
+- `src/cli/issue/show.ts:114-116`: the flat show object.
+- `src/cli/issue/show.ts:120`: the `view` alias.
+- `src/cli/issue-write/create.ts:111`: the `{issue, visible}` create output.
+- `src/cli/issue-write/update.ts:89-96` and `:180`: the `{issue}` update output.
+- `src/cli/issue-write/update.ts:132`: `--fields` is rejected on update.
+- `src/cli/fields.ts:56-60`: array paths are rejected.
+- `src/cli/fields.ts:125`: `rejectFields`.
+- `src/cli/issue.ts:47-49`: `issue list --include relations`.
+- `src/api/issue-query.ts:9-12`: the list relation connection.
+- `src/api/repo-team.ts:33-42`: the stale team read error.
+- `src/cli/status.ts:77-82`: the stale team warning.
+- `src/config/repo.ts:205-217`: the legacy config removal warning.
+- `docs/agents/issue-tracker.md:41-47` and `:106-108`: the canonical forms and
+  the rejected forms.
+- `skills/rata/SKILL.md:27-34`: the correct form table and the rejected forms.
+- `/home/ulezot/Projects/js/founders-app/docs/agents/issue-tracker.md:20,27`:
+  the wrong comment and assign forms.
+- `/home/ulezot/Projects/odin/harbagsa/docs/agents/issue-tracker.md:24,29`:
+  the wrong comment and assign forms.
+- `/home/ulezot/Projects/js/phaephe/docs/agents/issue-tracker.md:22,31`: the
+  wrong assign and comment forms.
+- `/home/ulezot/Projects/js/jyoti/docs/agents/issue-tracker.md:131`: the wrong
+  assign form.
+- `/tmp/opencode/rata-research/extract.ts`: the database extraction.
+- `/tmp/opencode/rata-research/analyze4.ts`: the shell and invocation parser.
+- `/tmp/opencode/rata-research/final.ts`: scope, commands, errors, skill,
+  repetition, cohorts.
+- `/tmp/opencode/rata-research/metrics.ts`: forms, phases, lineage, stale,
+  show modes, mission refs, probes, skill/doc, post-binary, thread sizes.
+- `/tmp/opencode/rata-research/cost.ts`: output and duration percentiles.
+- `/tmp/opencode/rata-research/wait.ts`: apportioned wait shares.
+- `/tmp/opencode/rata-research/visible-errors.ts`: visible rata errors.
+- `/tmp/opencode/rata-research/failures.ts`: non-zero items.
+- `/tmp/opencode/rata-research/master.json`, `final.json`, `cost.json`,
+  `metrics.json`, and `inv4.json`: the derived data used by the tables.
+- `docs/research/agent-usage-pain-points.md`: the earlier partial study. The
+  scope and conclusions are compared in Conflicts.
