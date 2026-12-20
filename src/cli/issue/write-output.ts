@@ -1,12 +1,19 @@
-import { Array as Arr, Effect, Option } from "effect"
+import { Effect, Option } from "effect"
 
+import type { PublicError } from "@/cli/error-report"
 import type { CommandOutput } from "@/cli/spec"
 import type { IssueReadDocument } from "@/tracker/model"
 import type { ApplyResult } from "@/tracker/plan"
 import type { IssueWorkingSetError } from "@/tracker/read"
 
 import { writeActionShape } from "@/cli/action-shape"
-import { exitCodeOf, toTrackerError } from "@/cli/error-report"
+import {
+  errorReportOf,
+  exitCodeOf,
+  publicError,
+  resultLines,
+  toTrackerError,
+} from "@/cli/error-report"
 import { arrayField, objectField, scalarField } from "@/cli/field/shape"
 import { formatReadDocument } from "@/cli/issue/format"
 import { issueWorkingSetShape } from "@/cli/issue/shape"
@@ -38,14 +45,8 @@ const issueWriteShape = objectField({
   warning: scalarField,
 })
 
-type PublicWriteError = {
-  readonly code: string
-  readonly message: string
-  readonly hint: string | null
-}
-
 type PublicWriteResult = Omit<ApplyResult, "cause"> & {
-  readonly error?: PublicWriteError | undefined
+  readonly error?: PublicError | undefined
 }
 
 type WriteOutcome = {
@@ -54,35 +55,23 @@ type WriteOutcome = {
   readonly warning: Option.Option<string>
 }
 
-const publicResult = (
-  result: ApplyResult,
-  report: TrackerError | undefined,
-): PublicWriteResult => ({
-  action: result.action,
-  status: result.status,
-  changed: result.changed,
-  dryRun: result.dryRun,
-  snapshot: result.snapshot,
-  actions: result.actions,
-  ...(result.failed === undefined ? {} : { failed: result.failed }),
-  ...(report === undefined
-    ? {}
-    : { error: { code: report.code, message: report.message, hint: report.hint } }),
-})
-
-const resultLines = (result: ApplyResult, report: TrackerError | undefined): readonly string[] => [
-  `result: ${result.status}${result.dryRun ? " (dry run)" : ""}`,
-  `changed: ${result.changed.length === 0 ? "none" : Arr.join(result.changed, ", ")}`,
-  ...(result.failed === undefined || report === undefined
-    ? []
-    : [
-        `failed: ${result.failed.action} ${result.failed.target}: ${report.code}: ${report.message}`,
-      ]),
-]
+const publicResult = (result: ApplyResult, report: TrackerError | undefined): PublicWriteResult => {
+  const error = publicError(report)
+  return {
+    action: result.action,
+    status: result.status,
+    changed: result.changed,
+    dryRun: result.dryRun,
+    snapshot: result.snapshot,
+    actions: result.actions,
+    ...(result.failed === undefined ? {} : { failed: result.failed }),
+    ...(error === undefined ? {} : { error }),
+  }
+}
 
 const writeOutput = (outcome: WriteOutcome): CommandOutput => {
   const { result } = outcome
-  const report = result.cause === undefined ? undefined : toTrackerError(result.cause)
+  const report = errorReportOf(result.cause)
   const issue = Option.getOrNull(outcome.issue)
   const warning = Option.getOrNull(outcome.warning)
   return {

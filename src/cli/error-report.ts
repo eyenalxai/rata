@@ -179,6 +179,47 @@ const toTrackerError = (error: unknown): TrackerError => {
   return untrustedReport(error)
 }
 
+type PublicError = {
+  readonly code: string
+  readonly message: string
+  readonly hint: string | null
+}
+
+type ResultLineSource = {
+  readonly status: string
+  readonly dryRun: boolean
+  readonly changed: readonly string[]
+  readonly failed?:
+    | {
+        readonly action: string
+        readonly target: string
+      }
+    | undefined
+}
+
+const errorReportOf = (cause: unknown): TrackerError | undefined =>
+  cause === undefined ? undefined : toTrackerError(cause)
+
+const publicError = (trackerError: TrackerError | undefined): PublicError | undefined =>
+  trackerError === undefined
+    ? undefined
+    : { code: trackerError.code, message: trackerError.message, hint: trackerError.hint }
+
+const resultLines = (
+  result: ResultLineSource,
+  trackerError: TrackerError | undefined,
+  warning: string | null = null,
+): readonly string[] => [
+  `result: ${result.status}${result.dryRun ? " (dry run)" : ""}`,
+  `changed: ${result.changed.length === 0 ? "none" : Arr.join(result.changed, ", ")}`,
+  ...(warning === null ? [] : [`warning: ${warning}`]),
+  ...(result.failed === undefined || trackerError === undefined
+    ? []
+    : [
+        `failed: ${result.failed.action} ${result.failed.target}: ${trackerError.code}: ${trackerError.message}`,
+      ]),
+]
+
 const exitCodes: Record<ErrorCode, number> = {
   usage: 2,
   validation: 2,
@@ -195,4 +236,4 @@ const exitCodes: Record<ErrorCode, number> = {
 
 const exitCodeOf = (code: ErrorCode): number => exitCodes[code]
 
-export { exitCodeOf, toTrackerError }
+export { errorReportOf, exitCodeOf, publicError, type PublicError, resultLines, toTrackerError }
