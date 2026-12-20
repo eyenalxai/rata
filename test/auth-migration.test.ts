@@ -4,8 +4,8 @@ import {
   authPath,
   makeAuthHarness,
   profileFile,
+  readProfiles,
   runWithAuth,
-  storedProfiles,
 } from "@test/fixtures/auth"
 import { describe, expect, test } from "bun:test"
 import { makeWithDefaults } from "drizzle-orm/effect-sqlite-bun"
@@ -48,12 +48,12 @@ describe("Auth legacy migration", () => {
       Effect.gen(function* migrateSingleKey() {
         const auth = yield* Auth
         const resolved = yield* auth.resolve
-        const rows = yield* storedProfiles
+        const rows = yield* readProfiles
         return { resolved, rows }
       }),
     )
 
-    expect(result.rows).toEqual([{ name: "default", apiKey: "file-key", isDefault: 1 }])
+    expect(result.rows).toEqual([{ name: "default", apiKey: "file-key", isDefault: true }])
     expect(Option.isSome(result.resolved)).toBe(true)
     if (Option.isSome(result.resolved)) {
       expect(result.resolved.value.profile).toEqual(Option.some("default"))
@@ -74,11 +74,11 @@ describe("Auth legacy migration", () => {
       Effect.gen(function* migrateFromXdg() {
         const auth = yield* Auth
         yield* auth.resolve
-        return yield* storedProfiles
+        return yield* readProfiles
       }),
     )
 
-    expect(rows).toEqual([{ name: "default", apiKey: "xdg-key", isDefault: 1 }])
+    expect(rows).toEqual([{ name: "default", apiKey: "xdg-key", isDefault: true }])
     expect(harness.files.has(xdgPath)).toBe(false)
     expect(harness.lines).toEqual([`Migrated auth profiles from ${xdgPath}.`])
   })
@@ -94,14 +94,14 @@ describe("Auth legacy migration", () => {
       Effect.gen(function* migrateProfilesMap() {
         const auth = yield* Auth
         const resolved = yield* auth.resolve
-        const rows = yield* storedProfiles
+        const rows = yield* readProfiles
         return { resolved, rows }
       }),
     )
 
     expect(result.rows).toEqual([
-      { name: "default", apiKey: "default-key", isDefault: 0 },
-      { name: "work", apiKey: "work-key", isDefault: 1 },
+      { name: "default", apiKey: "default-key", isDefault: false },
+      { name: "work", apiKey: "work-key", isDefault: true },
     ])
     expect(Option.isSome(result.resolved)).toBe(true)
     if (Option.isSome(result.resolved)) {
@@ -122,12 +122,12 @@ describe("Auth legacy migration", () => {
       Effect.gen(function* keepStoredProfiles() {
         const auth = yield* Auth
         const resolved = yield* auth.resolve
-        const rows = yield* storedProfiles
+        const rows = yield* readProfiles
         return { resolved, rows }
       }),
     )
 
-    expect(result.rows).toEqual([{ name: "db", apiKey: "db-key", isDefault: 1 }])
+    expect(result.rows).toEqual([{ name: "db", apiKey: "db-key", isDefault: true }])
     expect(Option.isSome(result.resolved)).toBe(true)
     if (Option.isSome(result.resolved)) {
       expect(Redacted.value(result.resolved.value.key)).toBe("db-key")
@@ -145,16 +145,21 @@ describe("Auth legacy migration", () => {
       Effect.gen(function* corruptLegacy() {
         const auth = yield* Auth
         const error = yield* Effect.flip(auth.resolve)
-        const rows = yield* storedProfiles
-        return { error, rows }
+        const profilesError = yield* Effect.flip(auth.profiles)
+        return { error, profilesError }
       }),
     )
 
     expect(result.error._tag).toBe("AuthStoreError")
+    expect(result.profilesError._tag).toBe("AuthStoreError")
     if (result.error._tag === "AuthStoreError") {
       expect(result.error.message).toBe(`The auth file at ${authPath} is not a valid auth file.`)
     }
-    expect(result.rows).toEqual([])
+    if (result.profilesError._tag === "AuthStoreError") {
+      expect(result.profilesError.message).toBe(
+        `The auth file at ${authPath} is not a valid auth file.`,
+      )
+    }
     expect(harness.files.has(authPath)).toBe(true)
     expect(harness.lines).toEqual([])
   })

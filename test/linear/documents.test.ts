@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test"
 import { Option, Schema } from "effect"
 
-import { attachmentId, issueId, labelId, teamId, userId } from "@/domain/id"
+import { issueId, labelId, teamId, userId } from "@/domain/id"
 import { IssueSummaryNode } from "@/linear/decode/issue"
 import { PageInfo } from "@/linear/decode/page"
 import { TeamDetail } from "@/linear/decode/team"
@@ -71,21 +71,5 @@ describe("Linear decoders", () => {
         Schema.decodeOption(PageInfo)({ hasNextPage: true, endCursor: "cursor-1" }),
       ),
     ).toEqual({ hasNextPage: true, endCursor: "cursor-1" })
-  })
-
-  test("keeps attachment ids branded", () => {
-    const decoded = Option.getOrThrow(
-      Schema.decodeOption(
-        Schema.Struct({
-          attachments: Schema.Array(
-            Schema.Struct({
-              id: Schema.String.pipe(Schema.brand("AttachmentId")),
-            }),
-          ),
-        }),
-      )({ attachments: [{ id: attachmentId("attachment-1") }] }),
-    )
-
-    expect(String(decoded.attachments[0]?.id)).toBe("attachment-1")
   })
 })

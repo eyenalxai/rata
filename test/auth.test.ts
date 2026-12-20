@@ -6,7 +6,7 @@ import {
   runRequire,
   runResolve,
   runWithAuth,
-  storedProfiles,
+  readProfiles,
 } from "@test/fixtures/auth"
 import { describe, expect, test } from "bun:test"
 import { Array as Arr, Cause, Effect, Option, Redacted } from "effect"
@@ -81,11 +81,11 @@ describe("Auth.login", () => {
       Effect.gen(function* login() {
         const auth = yield* Auth
         yield* auth.login("lin_api_test", "work")
-        return yield* storedProfiles
+        return yield* readProfiles
       }),
     )
 
-    expect(rows).toEqual([{ name: "work", apiKey: "lin_api_test", isDefault: 1 }])
+    expect(rows).toEqual([{ name: "work", apiKey: "lin_api_test", isDefault: true }])
   })
 
   test("keeps the existing default profile", async () => {
@@ -94,13 +94,13 @@ describe("Auth.login", () => {
       Effect.gen(function* login() {
         const auth = yield* Auth
         yield* auth.login("work-key", "work")
-        return yield* storedProfiles
+        return yield* readProfiles
       }),
     )
 
     expect(rows).toEqual([
-      { name: "default", apiKey: "default-key", isDefault: 1 },
-      { name: "work", apiKey: "work-key", isDefault: 0 },
+      { name: "default", apiKey: "default-key", isDefault: true },
+      { name: "work", apiKey: "work-key", isDefault: false },
     ])
   })
 
@@ -110,11 +110,11 @@ describe("Auth.login", () => {
       Effect.gen(function* login() {
         const auth = yield* Auth
         yield* auth.login("new-key", "work")
-        return yield* storedProfiles
+        return yield* readProfiles
       }),
     )
 
-    expect(rows).toEqual([{ name: "work", apiKey: "new-key", isDefault: 1 }])
+    expect(rows).toEqual([{ name: "work", apiKey: "new-key", isDefault: true }])
   })
 
   test("makes the profile the default when the stored profiles have none", async () => {
@@ -123,11 +123,11 @@ describe("Auth.login", () => {
       Effect.gen(function* login() {
         const auth = yield* Auth
         yield* auth.login("new-key", "work")
-        return yield* storedProfiles
+        return yield* readProfiles
       }),
     )
 
-    expect(rows).toEqual([{ name: "work", apiKey: "new-key", isDefault: 1 }])
+    expect(rows).toEqual([{ name: "work", apiKey: "new-key", isDefault: true }])
   })
 
   test("leaves one default when two logins run at the same time", async () => {
@@ -138,12 +138,12 @@ describe("Auth.login", () => {
         yield* Effect.all([auth.login("alpha-key", "alpha"), auth.login("beta-key", "beta")], {
           concurrency: "unbounded",
         })
-        return yield* storedProfiles
+        return yield* readProfiles
       }),
     )
 
     expect(rows).toHaveLength(2)
-    expect(Arr.filter(rows, (row) => row.isDefault === 1)).toHaveLength(1)
+    expect(Arr.filter(rows, (row) => row.isDefault)).toHaveLength(1)
   })
 
   test("imports the legacy single-key file before adding a profile", async () => {
@@ -155,13 +155,13 @@ describe("Auth.login", () => {
       Effect.gen(function* login() {
         const auth = yield* Auth
         yield* auth.login("work-key", "work")
-        return yield* storedProfiles
+        return yield* readProfiles
       }),
     )
 
     expect(rows).toEqual([
-      { name: "default", apiKey: "legacy-key", isDefault: 1 },
-      { name: "work", apiKey: "work-key", isDefault: 0 },
+      { name: "default", apiKey: "legacy-key", isDefault: true },
+      { name: "work", apiKey: "work-key", isDefault: false },
     ])
     expect(harness.files.has(authPath)).toBe(false)
     expect(harness.lines).toEqual([`Migrated auth profiles from ${authPath}.`])
@@ -200,13 +200,13 @@ describe("Auth.use", () => {
       Effect.gen(function* useWork() {
         const auth = yield* Auth
         yield* auth.use("work")
-        return yield* storedProfiles
+        return yield* readProfiles
       }),
     )
 
     expect(rows).toEqual([
-      { name: "default", apiKey: "default-key", isDefault: 0 },
-      { name: "work", apiKey: "work-key", isDefault: 1 },
+      { name: "default", apiKey: "default-key", isDefault: false },
+      { name: "work", apiKey: "work-key", isDefault: true },
     ])
   })
 
@@ -216,7 +216,7 @@ describe("Auth.use", () => {
       Effect.gen(function* useMissing() {
         const auth = yield* Auth
         const error = yield* Effect.flip(auth.use("nope"))
-        const rows = yield* storedProfiles
+        const rows = yield* readProfiles
         return { error, rows }
       }),
     )
@@ -224,8 +224,8 @@ describe("Auth.use", () => {
     expect(result.error._tag).toBe("AuthStoreError")
     expect(result.error.message).toContain("nope")
     expect(result.rows).toEqual([
-      { name: "default", apiKey: "default-key", isDefault: 1 },
-      { name: "work", apiKey: "work-key", isDefault: 0 },
+      { name: "default", apiKey: "default-key", isDefault: true },
+      { name: "work", apiKey: "work-key", isDefault: false },
     ])
   })
 })
@@ -237,7 +237,7 @@ describe("Auth.logout", () => {
       Effect.gen(function* logoutWork() {
         const auth = yield* Auth
         const outcome = yield* auth.logout(Option.some("work"))
-        const rows = yield* storedProfiles
+        const rows = yield* readProfiles
         return { outcome, rows }
       }),
     )
@@ -245,7 +245,7 @@ describe("Auth.logout", () => {
     expect(result.outcome.removed).toEqual(Option.some("work"))
     expect(result.outcome.defaultProfile).toEqual(Option.some("default"))
     expect(result.outcome.remaining).toBe(1)
-    expect(result.rows).toEqual([{ name: "default", apiKey: "default-key", isDefault: 1 }])
+    expect(result.rows).toEqual([{ name: "default", apiKey: "default-key", isDefault: true }])
   })
 
   test("removes the named default and promotes the next profile by name", async () => {
@@ -259,7 +259,7 @@ describe("Auth.logout", () => {
       Effect.gen(function* logoutDefaultByName() {
         const auth = yield* Auth
         const outcome = yield* auth.logout(Option.some("default"))
-        const rows = yield* storedProfiles
+        const rows = yield* readProfiles
         const resolved = yield* auth.require
         return { outcome, rows, resolved }
       }),
@@ -268,7 +268,7 @@ describe("Auth.logout", () => {
     expect(result.outcome.removed).toEqual(Option.some("default"))
     expect(result.outcome.defaultProfile).toEqual(Option.some("alpha"))
     expect(result.outcome.remaining).toBe(1)
-    expect(result.rows).toEqual([{ name: "alpha", apiKey: "alpha-key", isDefault: 1 }])
+    expect(result.rows).toEqual([{ name: "alpha", apiKey: "alpha-key", isDefault: true }])
     expect(result.resolved.profile).toEqual(Option.some("alpha"))
     expect(Redacted.value(result.resolved.key)).toBe("alpha-key")
   })
@@ -279,7 +279,7 @@ describe("Auth.logout", () => {
       Effect.gen(function* logoutMissing() {
         const auth = yield* Auth
         const outcome = yield* auth.logout(Option.some("nope"))
-        const rows = yield* storedProfiles
+        const rows = yield* readProfiles
         return { outcome, rows }
       }),
     )
@@ -302,7 +302,7 @@ describe("Auth.logout", () => {
       Effect.gen(function* logoutDefault() {
         const auth = yield* Auth
         const outcome = yield* auth.logout(Option.none())
-        const rows = yield* storedProfiles
+        const rows = yield* readProfiles
         const resolved = yield* auth.require
         return { outcome, rows, resolved }
       }),
@@ -312,8 +312,8 @@ describe("Auth.logout", () => {
     expect(result.outcome.defaultProfile).toEqual(Option.some("alpha"))
     expect(result.outcome.remaining).toBe(2)
     expect(result.rows).toEqual([
-      { name: "alpha", apiKey: "alpha-key", isDefault: 1 },
-      { name: "work", apiKey: "work-key", isDefault: 0 },
+      { name: "alpha", apiKey: "alpha-key", isDefault: true },
+      { name: "work", apiKey: "work-key", isDefault: false },
     ])
     expect(result.resolved.profile).toEqual(Option.some("alpha"))
     expect(Redacted.value(result.resolved.key)).toBe("alpha-key")
@@ -325,7 +325,7 @@ describe("Auth.logout", () => {
       Effect.gen(function* logoutLast() {
         const auth = yield* Auth
         const outcome = yield* auth.logout(Option.none())
-        const rows = yield* storedProfiles
+        const rows = yield* readProfiles
         const resolved = yield* auth.resolve
         return { outcome, rows, resolved }
       }),

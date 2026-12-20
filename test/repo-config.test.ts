@@ -1,39 +1,25 @@
-import {
-  emptyDefaults,
-  nonGitTree,
-  repoTree,
-  withRepoConfig,
-  worktreeTree,
-} from "@test/fixtures/repo"
+import { nonGitTree, repoTree, withRepoConfig, worktreeTree } from "@test/fixtures/repo"
 import { describe, expect, test } from "bun:test"
 import { Effect, Option } from "effect"
 
 import { RepoConfigService } from "@/config/repo"
-import { Database } from "@/db/database"
-import { repositories } from "@/db/schema"
 import { teamId } from "@/domain/id"
 
 describe("RepoConfigService.write", () => {
-  test("writes one row for the Git common directory from a subdirectory", async () => {
+  test("writes the link for the Git common directory from a subdirectory", async () => {
     const lines: string[] = []
     const result = await withRepoConfig(
       repoTree,
       lines,
       Effect.gen(function* writeConfig() {
         const service = yield* RepoConfigService
-        const database = yield* Database
         yield* service.write("/repo/src", { team: "RAT", project: "rata" })
-        const opened = yield* database.open
-        const rows = yield* opened.drizzle.select().from(repositories).all()
         const atRoot = yield* service.read("/repo")
         const atSub = yield* service.read("/repo/src")
-        return { atRoot, atSub, rows }
+        return { atRoot, atSub }
       }),
     )
 
-    expect(result.rows).toEqual([
-      { key: "/repo/.git", team: "RAT", project: "rata", workspace: null, ...emptyDefaults },
-    ])
     expect(result.atRoot).toEqual(Option.some({ team: "RAT", project: "rata" }))
     expect(result.atSub).toEqual(Option.some({ team: "RAT", project: "rata" }))
     expect(lines).toEqual([])
