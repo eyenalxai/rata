@@ -9,6 +9,7 @@ import { requirePageSize } from "@/cli/input"
 import { afterFlag, allFlag, limitFlag } from "@/cli/list-flags"
 import { nextPageHint } from "@/cli/output"
 import { collectionOutput, defineCommand, resourceOutput } from "@/cli/spec"
+import { reportWarning } from "@/context/linked-team"
 import { ContextResolver } from "@/context/resolve"
 import { TrackerError } from "@/domain/error"
 
@@ -40,8 +41,9 @@ const labelListSpec = defineCommand("list", {
       yield* requirePageSize(input.limit)
       const labels = yield* LabelService
       const contexts = yield* ContextResolver
-      const { team } = yield* contexts.resolveTeam({ team: Option.getOrUndefined(input.team) })
-      const page = yield* labels.list(team.id, {
+      const resolved = yield* contexts.resolveTeam({ team: Option.getOrUndefined(input.team) })
+      yield* reportWarning(resolved.warning)
+      const page = yield* labels.list(resolved.team.id, {
         after: Option.getOrNull(input.after),
         limit: input.limit,
         all: input.all,

@@ -9,6 +9,7 @@ import { requirePageSize } from "@/cli/input"
 import { afterFlag, allFlag, limitFlag } from "@/cli/list-flags"
 import { nextPageHint } from "@/cli/output"
 import { collectionOutput, defineCommand, resourceOutput, textOutput } from "@/cli/spec"
+import { reportWarning } from "@/context/linked-team"
 import { ContextResolver } from "@/context/resolve"
 
 const optionalText = (name: string, description: string) =>
@@ -47,13 +48,14 @@ const projectListSpec = defineCommand("list", {
       yield* requirePageSize(input.limit)
       const projects = yield* ProjectService
       const contexts = yield* ContextResolver
-      const { team } = yield* contexts.resolveTeam({ team: Option.getOrUndefined(input.team) })
+      const resolved = yield* contexts.resolveTeam({ team: Option.getOrUndefined(input.team) })
+      yield* reportWarning(resolved.warning)
       const page = yield* projects.list({
         after: Option.getOrNull(input.after),
         limit: input.limit,
         all: input.all,
         includeArchived: input.includeArchived,
-        teamId: team.id,
+        teamId: resolved.team.id,
       })
       const hint =
         page.pageInfo.hasNextPage && page.pageInfo.endCursor !== null

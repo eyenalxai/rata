@@ -11,6 +11,7 @@ import type { LinearGatewayShape } from "@/linear/gateway"
 import type { MutationRunner } from "@/linear/mutation"
 
 import { createLabelMutation, updateLabelMutation } from "@/api/label/queries"
+import { reportWarning } from "@/context/linked-team"
 import { ContextResolver } from "@/context/resolve"
 import { isUuid, TeamId } from "@/domain/id"
 import { findLabelByName } from "@/domain/label"
@@ -147,8 +148,9 @@ const makeLabelOperations = (
   const create = Effect.fn("LabelService.create")(function* createLabel(
     options: LabelCreateOptions,
   ) {
-    const { team } = yield* contexts.resolveTeam({ team: options.team })
-    const teamId = team.id
+    const resolved = yield* contexts.resolveTeam({ team: options.team })
+    yield* reportWarning(resolved.warning)
+    const teamId = resolved.team.id
     const available = yield* collectConnection((after) =>
       listAvailable(teamId, { after, limit: pageSize }),
     )
@@ -186,11 +188,13 @@ const makeLabelOperations = (
     let id = ref
     if (isUuid(ref)) {
       if (options.team !== undefined) {
-        yield* contexts.resolveTeam({ team: options.team })
+        const resolved = yield* contexts.resolveTeam({ team: options.team })
+        yield* reportWarning(resolved.warning)
       }
     } else {
-      const { team } = yield* contexts.resolveTeam({ team: options.team })
-      const match = yield* byName(team.id, ref)
+      const resolved = yield* contexts.resolveTeam({ team: options.team })
+      yield* reportWarning(resolved.warning)
+      const match = yield* byName(resolved.team.id, ref)
       id = match.id
     }
     const input: Record<string, unknown> = {}

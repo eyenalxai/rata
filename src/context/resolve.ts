@@ -1,4 +1,4 @@
-import { Clock, Console, Context, Effect, Layer, Option, Ref } from "effect"
+import { Clock, Context, Effect, Layer, Option, Ref } from "effect"
 
 import type { AuthCredential } from "@/config/auth"
 import type { RepoConfig } from "@/config/repo/model"
@@ -125,7 +125,7 @@ const layer = Layer.effect(
         if (resolved.kind === "unlinked") {
           return { missing: false, team: null, warning: null }
         }
-        if (resolved.kind === "legacy" || resolved.kind === "missing") {
+        if (resolved.kind === "missing") {
           return { missing: true, team: null, warning: resolved.warning }
         }
         const loaded = yield* loadDetail(
@@ -239,11 +239,8 @@ const layer = Layer.effect(
           message: options.unlinkedMessage ?? "No team. Pass --team, or run `rata admin link`.",
         })
       }
-      if (state.kind === "legacy" || state.kind === "missing") {
+      if (state.kind === "missing") {
         return yield* missingTeamError(state.stored)
-      }
-      if (state.warning !== null) {
-        yield* Console.error(`warning: ${state.warning}`)
       }
       return { team: state.team, warning: state.warning }
     })

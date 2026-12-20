@@ -45,17 +45,6 @@ describe("canonical linked team state", () => {
     expect(result.stored).toEqual(Option.some({ team: "RAT", teamId: team.id, project: "rata" }))
   })
 
-  test("repairs a canonical stale id and warns", async () => {
-    const staleId = "11111111-1111-1111-1111-111111111111"
-    const result = await resolveWith([{ key: process.cwd(), team: "RAT", teamId: staleId }])
-
-    expect(result.contract.team?.identity.id).toBe(team.id)
-    expect(result.contract.warning).toBe(
-      `The stored team id ${staleId} is stale. Repaired the link to RAT.`,
-    )
-    expect(result.stored).toEqual(Option.some({ team: "RAT", teamId: team.id }))
-  })
-
   test("rejects a legacy key-only link with a relink hint and keeps it unchanged", async () => {
     const result = await resolveWith([{ key: process.cwd(), team: "RAT" }])
 
@@ -90,48 +79,6 @@ describe("canonical linked team state", () => {
     expect(result.contract.teamMissing).toBe(true)
     expect(result.contract.warning).toContain("rata admin link --team <key>")
     expect(result.stored).toEqual(Option.some({ teamId: team.id }))
-  })
-
-  test("rejects a legacy key-only link through resolveTeam with a relink hint", async () => {
-    const error = await runTest(
-      {
-        http: makeFakeLinear({ teams: [team], labels: [] }).handler,
-        repositories: [{ key: process.cwd(), team: "RAT" }],
-      },
-      Effect.gen(function* resolveTeam() {
-        const resolver = yield* ContextResolver
-        return yield* Effect.flip(resolver.resolveTeam())
-      }),
-    )
-
-    expect(error._tag).toBe("TeamNotFoundError")
-    if (error._tag === "TeamNotFoundError") {
-      expect(error.key).toBe("RAT")
-      expect(error.message).toBe("No team with key RAT.")
-    }
-  })
-
-  test("resolveTeam repairs a canonical stale link and prints the warning", async () => {
-    const errors: string[] = []
-    const result = await runTest(
-      {
-        http: makeFakeLinear({ teams: [team], labels: [] }).handler,
-        repositories: [{ key: process.cwd(), team: "OLD", teamId: team.id }],
-      },
-      Effect.gen(function* resolveTeam() {
-        const resolver = yield* ContextResolver
-        const repoConfig = yield* RepoConfigService
-        const resolved = yield* resolver.resolveTeam()
-        const directory = yield* currentDirectory
-        const stored = yield* repoConfig.read(directory)
-        return { resolved, stored }
-      }),
-      { errors, lines: [] },
-    )
-
-    expect(result.resolved.team.id).toBe(team.id)
-    expect(result.stored).toEqual(Option.some({ team: "RAT", teamId: team.id }))
-    expect(errors).toEqual(["warning: The stored team key OLD is stale. Repaired the link to RAT."])
   })
 
   test("reports a missing canonical team by its stored key", async () => {

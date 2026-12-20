@@ -149,16 +149,20 @@ describe("team show", () => {
     expect(errors).toEqual(["warning: The stored team key OLD is stale. Repaired the link to RAT."])
   })
 
-  test("fails a legacy key-only link with the relink hint", async () => {
+  test("fails not_found for a missing UUID reference", async () => {
+    const missingId = "11111111-1111-1111-1111-111111111111"
     const lines: string[] = []
-    const exit = await runRootMemory(seed, ["admin", "team", "show", "--format", "json"], lines, [
-      { key: process.cwd(), team: "RAT" },
-    ])
+    const exit = await runRootMemory(
+      seed,
+      ["admin", "team", "show", missingId, "--format", "json"],
+      lines,
+      [],
+    )
 
     const error = Option.getOrThrow(Schema.decodeUnknownOption(ErrorEnvelope)(lastJson(lines)))
     expect(exit.code).toBe(3)
     expect(error.error.code).toBe("not_found")
-    expect(error.error.hint).toContain("rata admin link --team <key>")
+    expect(error.error.message).toBe(`No team with id ${missingId}.`)
   })
 
   test("fails with not_linked without a reference or a link", async () => {

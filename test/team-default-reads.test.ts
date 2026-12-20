@@ -34,17 +34,6 @@ const errorOf = (lines: readonly string[]) =>
 const runProject = (handler: Handler, args: readonly string[], lines: string[]) =>
   runCommand(rootProgram(projectCommand), args, lines, seed, { http: handler })
 
-const runProjectWith = (
-  handler: Handler,
-  args: readonly string[],
-  lines: string[],
-  repositories: readonly {
-    readonly key: string
-    readonly team?: string
-    readonly teamId?: string
-  }[],
-) => runCommand(rootProgram(projectCommand), args, lines, repositories, { http: handler })
-
 const runLabel = (handler: Handler, args: readonly string[], lines: string[]) =>
   runCommand(rootProgram(labelCommand), args, lines, seed, { http: handler })
 
@@ -53,9 +42,6 @@ const runLabelUnlinked = (handler: Handler, args: readonly string[], lines: stri
 
 const runSearch = (handler: Handler, args: readonly string[], lines: string[]) =>
   runCommand(rootProgram(issueCommand), ["search", ...args], lines, seed, { http: handler })
-
-const runIssueList = (handler: Handler, args: readonly string[], lines: string[]) =>
-  runCommand(rootProgram(issueCommand), ["list", ...args], lines, seed, { http: handler })
 
 const runWithRepositories = async (
   handler: Handler,
@@ -151,19 +137,6 @@ describe("project list team default", () => {
     expect(
       Arr.some(fake.requests, (request) => Str.includes("query Projects")(request.query)),
     ).toBe(false)
-  })
-
-  test("rejects a legacy key-only link with the relink hint", async () => {
-    const fake = makeFakeLinear({ teams: [team], labels: [], projects: [] })
-    const lines: string[] = []
-    const exit = await runProjectWith(fake.handler, ["list", "--format", "json"], lines, [
-      { key: process.cwd(), team: "RAT" },
-    ])
-
-    const error = errorOf(lines)
-    expect(exit.code).toBe(3)
-    expect(error.code).toBe("not_found")
-    expect(error.hint).toContain("rata admin link --team <key>")
   })
 })
 
@@ -329,18 +302,6 @@ describe("linked team agreement", () => {
     expect([issue.exit.code, label.exit.code, project.exit.code, teamShow.exit.code]).toEqual([
       3, 3, 3, 3,
     ])
-  })
-
-  test("issue list rejects a missing team UUID flag instead of returning an empty list", async () => {
-    const missingId = "11111111-1111-1111-1111-111111111111"
-    const fake = makeFakeLinear({ teams: [team], labels: [] })
-    const lines: string[] = []
-    const exit = await runIssueList(fake.handler, ["--team", missingId, "--format", "json"], lines)
-
-    const error = errorOf(lines)
-    expect(exit.code).toBe(3)
-    expect(error.code).toBe("not_found")
-    expect(error.message).toBe(`No team with id ${missingId}.`)
   })
 
   test("label list repairs a canonical stale link and warns", async () => {

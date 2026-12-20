@@ -4,12 +4,12 @@ import { EOL } from "node:os"
 
 import type { TeamDetail } from "@/linear/decode/team"
 
-import { TeamResolutionError, TeamService } from "@/api/team"
+import { TeamService } from "@/api/team"
 import { confirm } from "@/cli/confirm"
 import { arrayField, objectField, scalarField } from "@/cli/field/shape"
 import { requirePageSize } from "@/cli/input"
 import { afterFlag, allFlag, limitFlag } from "@/cli/list-flags"
-import { nextPageHint, warningLine } from "@/cli/output"
+import { nextPageHint } from "@/cli/output"
 import {
   collectionOutput,
   defineCommand,
@@ -17,8 +17,9 @@ import {
   selectOutput,
   textOutput,
 } from "@/cli/spec"
+import { reportWarning } from "@/context/linked-team"
 import { ContextResolver } from "@/context/resolve"
-import { requireTeamError } from "@/context/team-error"
+import { requireTeam } from "@/context/team-error"
 import { machineTimezone } from "@/domain/timezone"
 
 const optionalText = (name: string, description: string) =>
@@ -227,29 +228,13 @@ const teamShowSpec = defineCommand("show", {
   output: selectOutput(teamDetailShape),
   run: (input) =>
     Effect.gen(function* showTeam() {
-      if (Option.isSome(input.ref)) {
-        const teams = yield* TeamService
-        const detail = yield* teams.details(input.ref.value)
-        return {
-          kind: "resource",
-          value: detail,
-          text: [showTeamText(detail)],
-        }
-      }
       const contexts = yield* ContextResolver
-      const context = yield* contexts.resolve({ viewer: false })
-      if (context.warning !== null) {
-        yield* warningLine(context.warning)
-      }
-      if (context.team === null) {
-        if (context.teamMissing) {
-          return yield* requireTeamError(true, context.storedTeam)
-        }
-        return yield* new TeamResolutionError({
-          message: "No team. Pass a team key or id, or run `rata admin link`.",
-        })
-      }
-      const detail = context.team.detail
+      const context = yield* contexts.resolve(
+        Option.isSome(input.ref) ? { team: input.ref.value, viewer: false } : { viewer: false },
+      )
+      yield* reportWarning(context.warning)
+      const team = yield* requireTeam(context)
+      const detail = team.detail
       return {
         kind: "resource",
         value: detail,

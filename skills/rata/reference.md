@@ -989,7 +989,8 @@ repository is linked. A write that repairs a stale link prints the warning, as
 
 `admin team list [--limit] [--after] [--all]`; `admin team show [<ref>]` gives
 states, labels, members and priorities (without a reference it resolves the
-linked team, and a team reference or UUID flag is validated by lookup); `admin team create --name <name>
+linked team, and a team reference given as a key or UUID is validated by
+lookup); `admin team create --name <name>
 [--key]`; `admin team delete <key> [--yes]`. `admin project list [--team]
 [--include-archived] [--limit] [--after] [--all]`; `admin project create --name
 <name> [--team]`; `admin project delete <ref> [--yes]`; `admin project restore

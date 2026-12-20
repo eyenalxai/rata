@@ -15,6 +15,7 @@ import type { AssigneeInputError } from "@/tracker/error"
 import { LabelService } from "@/api/label"
 import { TeamResolutionError } from "@/api/team"
 import { currentDirectory, RepoConfigService } from "@/config/repo"
+import { reportWarning } from "@/context/linked-team"
 import { ContextResolver } from "@/context/resolve"
 import { issueDefaults } from "@/domain/issue-defaults"
 import { PrioritySchema } from "@/domain/priority"
@@ -141,11 +142,13 @@ const layer = Layer.effect(
 
     const requireLinkedConfig = Effect.fn("IssueDefaults.requireLinked")(function* linked() {
       const unlinkedMessage = "No repository link. Run `rata admin link --team <key>` first."
-      const resolved = yield* contexts.resolveTeam({ unlinkedMessage })
-      const config = yield* readConfig()
-      if (config === undefined) {
+      const stored = yield* readConfig()
+      if (stored === undefined) {
         return yield* new TeamResolutionError({ message: unlinkedMessage })
       }
+      const resolved = yield* contexts.resolveTeam({ unlinkedMessage })
+      yield* reportWarning(resolved.warning)
+      const config: RepoConfig = { ...stored, team: resolved.team.key, teamId: resolved.team.id }
       return { config, teamId: resolved.team.id }
     })
 

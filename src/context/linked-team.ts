@@ -1,4 +1,4 @@
-import { Effect, Option } from "effect"
+import { Console, Effect, Option } from "effect"
 
 import type { TeamNotFoundError, TeamOperations } from "@/api/team"
 import type { RepoConfigError, RepoConfigService } from "@/config/repo"
@@ -19,16 +19,21 @@ type CanonicalTeamLink = {
 type LegacyTeamLink = {
   readonly kind: "legacy"
   readonly stored: string
-  readonly warning: string
 }
 
 type StoredTeamLink = { readonly kind: "unlinked" } | CanonicalTeamLink | LegacyTeamLink
 
+type CanonicalLookup =
+  | { readonly kind: "linked"; readonly team: Team; readonly repair: "none" | "key" | "id" }
+  | { readonly kind: "missing" }
+
 type LinkedTeamState =
   | { readonly kind: "unlinked" }
   | { readonly kind: "linked"; readonly team: Team; readonly warning: string | null }
-  | { readonly kind: "legacy"; readonly stored: string; readonly warning: string }
   | { readonly kind: "missing"; readonly stored: string; readonly warning: string }
+
+const reportWarning = (warning: string | null): Effect.Effect<void> =>
+  warning === null ? Effect.void : Console.error(`warning: ${warning}`)
 
 const relinkHint =
   "Run `rata admin team list` to see the team keys, then run `rata admin link --team <key>` to repair the link."
@@ -56,11 +61,7 @@ const storedTeamLink = (config: RepoConfig | undefined): StoredTeamLink => {
   if (team !== undefined && teamId !== undefined && !isUuid(team)) {
     return { kind: "canonical", key: team, id: teamId }
   }
-  return {
-    kind: "legacy",
-    stored: team ?? teamId ?? "the linked team",
-    warning: legacyWarning,
-  }
+  return { kind: "legacy", stored: team ?? teamId ?? "the linked team" }
 }
 
 const optionalTeam = (
@@ -71,7 +72,28 @@ const optionalTeam = (
     Effect.catchTag("TeamNotFoundError", () => Effect.succeedNone),
   )
 
-const writeCanonical = Effect.fn("LinkedTeam.writeCanonical")(function* writeCanonicalLink(
+const lookupCanonicalTeam = (
+  link: CanonicalTeamLink,
+  teams: TeamOperations,
+): Effect.Effect<CanonicalLookup, LinearApiError> =>
+  Effect.gen(function* lookupTeamLink() {
+    const byId = yield* optionalTeam(teams.byId(link.id))
+    if (Option.isSome(byId)) {
+      const team = byId.value
+      return {
+        kind: "linked",
+        team,
+        repair: link.key === team.key ? "none" : "key",
+      } as const
+    }
+    const byKey = yield* optionalTeam(teams.byKey(link.key))
+    if (Option.isSome(byKey)) {
+      return { kind: "linked", team: byKey.value, repair: "id" } as const
+    }
+    return { kind: "missing" } as const
+  })
+
+const repairCanonicalLink = Effect.fn("LinkedTeam.repair")(function* repairTeamLink(
   repoConfig: RepoConfigService["Service"],
   config: RepoConfig,
   team: Team,
@@ -79,6 +101,19 @@ const writeCanonical = Effect.fn("LinkedTeam.writeCanonical")(function* writeCan
   const directory = yield* currentDirectory
   yield* repoConfig.write(directory, { ...config, team: team.key, teamId: team.id })
 })
+
+const warningFor = (
+  link: CanonicalTeamLink,
+  lookup: Extract<CanonicalLookup, { readonly kind: "linked" }>,
+): string | null => {
+  if (lookup.repair === "key") {
+    return staleKeyWarning(link.key, lookup.team.key)
+  }
+  if (lookup.repair === "id") {
+    return staleIdWarning(link.id, lookup.team.key)
+  }
+  return null
+}
 
 const resolveLinkedTeam = (
   config: RepoConfig | undefined,
@@ -94,47 +129,24 @@ const resolveLinkedTeam = (
       return { kind: "unlinked" } as const
     }
     if (link.kind === "legacy") {
-      return { kind: "legacy", stored: link.stored, warning: link.warning } as const
+      return { kind: "missing", stored: link.stored, warning: legacyWarning } as const
     }
-    const byId = yield* optionalTeam(teams.byId(link.id))
-    if (Option.isSome(byId)) {
-      const team = byId.value
-      if (link.key === team.key) {
-        return { kind: "linked", team, warning: null } as const
-      }
-      yield* writeCanonical(repoConfig, config, team)
+    const lookup = yield* lookupCanonicalTeam(link, teams)
+    if (lookup.kind === "missing") {
       return {
-        kind: "linked",
-        team,
-        warning: staleKeyWarning(link.key, team.key),
+        kind: "missing",
+        stored: link.key,
+        warning: missingWarning(link.key),
       } as const
     }
-    const byKey = yield* optionalTeam(teams.byKey(link.key))
-    if (Option.isSome(byKey)) {
-      const team = byKey.value
-      yield* writeCanonical(repoConfig, config, team)
-      return {
-        kind: "linked",
-        team,
-        warning: staleIdWarning(link.id, team.key),
-      } as const
+    if (lookup.repair !== "none") {
+      yield* repairCanonicalLink(repoConfig, config, lookup.team)
     }
     return {
-      kind: "missing",
-      stored: link.key,
-      warning: missingWarning(link.key),
+      kind: "linked",
+      team: lookup.team,
+      warning: warningFor(link, lookup),
     } as const
   })
 
-export {
-  type CanonicalTeamLink,
-  type LegacyTeamLink,
-  legacyWarning,
-  type LinkedTeamState,
-  missingWarning,
-  resolveLinkedTeam,
-  staleIdWarning,
-  staleKeyWarning,
-  type StoredTeamLink,
-  storedTeamLink,
-}
+export { missingWarning, reportWarning, resolveLinkedTeam, storedTeamLink }

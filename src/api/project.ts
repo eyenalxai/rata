@@ -20,6 +20,7 @@ import {
   projectDeleteMutation,
   projectUnarchiveMutation,
 } from "@/api/project/query"
+import { reportWarning } from "@/context/linked-team"
 import { ContextResolver } from "@/context/resolve"
 import { isUuid, projectId } from "@/domain/id"
 import { collectConnection, pageSize } from "@/linear/connection"
@@ -182,7 +183,10 @@ const layer = Layer.effect(
                 contexts.resolveTeam({ team }).pipe(Effect.map((resolved) => resolved.team.id)),
               { concurrency: 1 },
             )
-          : [(yield* contexts.resolveTeam()).team.id]
+          : yield* contexts.resolveTeam().pipe(
+              Effect.tap((resolved) => reportWarning(resolved.warning)),
+              Effect.map((resolved) => [resolved.team.id]),
+            )
       const input: Record<string, unknown> = { name: options.name, teamIds }
       if (options.description !== undefined) {
         input.description = options.description
