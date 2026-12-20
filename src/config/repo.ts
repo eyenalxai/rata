@@ -9,19 +9,16 @@ import type { LinkExpectation, RepoConfig } from "@/config/repo/model"
 import type { DefaultsPatch, LinkPatch } from "@/config/repo/patch"
 
 import { RepositoryIdentity } from "@/config/repo-identity"
-import { DefaultLabelsJson } from "@/config/repo/decode"
 import { describeQueryFailure, RepoConfigError } from "@/config/repo/error"
 import { makePatches } from "@/config/repo/patch"
 import { decodeConfig, findRowIn } from "@/config/repo/row"
 import { Database } from "@/db/database"
 import { repositories } from "@/db/schema"
-import { storedPriority } from "@/domain/priority"
 
 const currentDirectory: Effect.Effect<string> = Effect.sync(() => process.cwd())
 
 type RepoConfigShape = {
   readonly read: (directory: string) => Effect.Effect<Option.Option<RepoConfig>, RepoConfigError>
-  readonly write: (directory: string, config: RepoConfig) => Effect.Effect<void, RepoConfigError>
   readonly remove: (directory: string) => Effect.Effect<boolean, RepoConfigError>
   readonly patchDefaults: (
     directory: string,
@@ -81,42 +78,6 @@ const layer = Layer.effect(
           ),
       )
 
-    const upsert = Effect.fn("RepoConfig.upsert")(function* upsertRow(
-      key: string,
-      config: RepoConfig,
-    ) {
-      const defaultLabels =
-        config.defaultLabels === undefined || config.defaultLabels.length === 0
-          ? null
-          : yield* Schema.encodeEffect(DefaultLabelsJson)(config.defaultLabels).pipe(
-              Effect.mapError(
-                (cause) =>
-                  new RepoConfigError({
-                    code: "internal",
-                    message: "Could not store the default labels of the repository config.",
-                    cause,
-                  }),
-              ),
-            )
-      const columns = {
-        team: config.team ?? null,
-        teamId: config.teamId ?? null,
-        project: config.project ?? null,
-        workspace: config.workspace ?? null,
-        defaultAssignee: config.defaultAssignee ?? null,
-        defaultLabels,
-        defaultPriority:
-          config.defaultPriority === undefined ? null : storedPriority(config.defaultPriority),
-      }
-      const opened = yield* openedDatabase
-      yield* opened.drizzle
-        .insert(repositories)
-        .values({ key, ...columns })
-        .onConflictDoUpdate({ target: repositories.key, set: columns })
-        .run()
-        .pipe(Effect.mapError(describeQueryFailure("write")))
-    })
-
     const read = Effect.fn("RepoConfig.read")(function* readConfig(directory: string) {
       const location = yield* locate(directory)
       const row = yield* findRow(location)
@@ -125,14 +86,6 @@ const layer = Layer.effect(
       }
       const config = yield* decodeConfig(row.value)
       return Option.some(config)
-    })
-
-    const write = Effect.fn("RepoConfig.write")(function* writeConfig(
-      directory: string,
-      config: RepoConfig,
-    ) {
-      const location = yield* locate(directory)
-      yield* upsert(location.key, config)
     })
 
     const remove = Effect.fn("RepoConfig.remove")(function* removeConfig(directory: string) {
@@ -161,7 +114,6 @@ const layer = Layer.effect(
       patchLink,
       read,
       remove,
-      write,
     })
   }),
 )

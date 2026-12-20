@@ -44,11 +44,12 @@ describe("RepoConfigService.read", () => {
       [],
       Effect.gen(function* readAncestor() {
         const service = yield* RepoConfigService
-        yield* service.write("/data/project", { team: "RAT", project: "rata" })
         const atParent = yield* service.read("/data/project")
         const atChild = yield* service.read("/data/project/src")
         return { atChild, atParent }
       }),
+      undefined,
+      [{ key: "/data/project", team: "RAT", project: "rata" }],
     )
 
     expect(result.atParent).toEqual(Option.some({ team: "RAT", project: "rata" }))
