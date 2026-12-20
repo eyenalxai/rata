@@ -36,7 +36,7 @@ const authLayer = Layer.succeed(
     login: () => Effect.void,
     logout: () => Effect.die("unused"),
     profiles: Effect.succeed([]),
-    storePath: Effect.succeed("/home/test/.config/rata/auth.json"),
+    storePath: Effect.succeed("/home/test/.local/share/rata/rata.sqlite"),
     use: () => Effect.void,
   }),
 )

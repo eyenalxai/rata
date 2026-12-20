@@ -54,9 +54,7 @@ const appLayer = (adapters: AppAdapters) => {
   const repoConfig = repoConfigLayer.pipe(
     Layer.provide(Layer.mergeAll(database, identity, adapters.platform)),
   )
-  const auth = authLayer.pipe(
-    Layer.provide(Layer.mergeAll(repoConfig, database, adapters.platform)),
-  )
+  const auth = authLayer.pipe(Layer.provide(Layer.mergeAll(repoConfig, database)))
   const gateway =
     adapters.gateway ?? linearGatewayLayer.pipe(Layer.provide(Layer.mergeAll(auth, adapters.http)))
   const client =

@@ -4,7 +4,6 @@ import type { ProfileSeed } from "@test/fixtures/database"
 import { makeFakeLinear } from "@test/fake-linear"
 import { defaultViewer } from "@test/fake-linear/model"
 import {
-  authPath,
   interactive,
   linkError,
   linkTeam,
@@ -275,19 +274,6 @@ describe("LinkService.link workspace", () => {
         teamId: teamId("00000000-0000-0000-0000-000000000001"),
         workspace: "work",
       }),
-    )
-  })
-
-  test("ignores a corrupt legacy auth file when LINEAR_API_KEY is set", async () => {
-    const harness = makeHarness({
-      files: new Map([[authPath, "{ not json"]]),
-    })
-    const fake = makeFakeLinear({ teams: [rat], labels: [] })
-    const { result, stored } = await linkTeam(fake.handler, harness, options({}))
-
-    expect(result.team).toEqual(rat)
-    expect(stored).toEqual(
-      Option.some({ team: "RAT", teamId: teamId("00000000-0000-0000-0000-000000000001") }),
     )
   })
 
