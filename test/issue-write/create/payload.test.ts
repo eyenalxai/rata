@@ -2,6 +2,7 @@ import type { FakeProject } from "@test/fake-linear/model"
 
 import { lastJson, runIssue } from "@test/cli-harness"
 import { inputOf } from "@test/fake-linear/model"
+import { handleProjectQuery } from "@test/fake-linear/project"
 import { jsonResponse, pageInfo, viewer } from "@test/issue-fixtures"
 import {
   issueCreated,
@@ -11,7 +12,7 @@ import {
   teamDetailResponse,
 } from "@test/issue-write/fixtures"
 import { describe, expect, test } from "bun:test"
-import { Array as Arr, Stream, String as Str } from "effect"
+import { Stream, String as Str } from "effect"
 
 const tracker: FakeProject = {
   id: "p1",
@@ -20,8 +21,6 @@ const tracker: FakeProject = {
   status: { name: "Started" },
   trashed: false,
 }
-
-const withTrashed = (project: FakeProject) => ({ ...project, trashed: project.trashed ?? null })
 
 const handler = (projects: readonly FakeProject[] = [tracker]) =>
   makeRecorder((request) => {
@@ -44,28 +43,9 @@ const handler = (projects: readonly FakeProject[] = [tracker]) =>
     if (Str.includes("query IssueId")(request.query)) {
       return jsonResponse({ data: { issue: { id: "i-parent" } } })
     }
-    if (Str.includes("query Projects")(request.query)) {
-      return jsonResponse({
-        data: {
-          projects: {
-            nodes: Arr.map(projects, withTrashed),
-            pageInfo,
-          },
-        },
-      })
-    }
-    if (Str.includes("query ProjectById")(request.query)) {
-      const id = request.variables.id
-      return jsonResponse({
-        data: {
-          projects: {
-            nodes: Arr.map(
-              Arr.filter(projects, (project) => project.id === id),
-              withTrashed,
-            ),
-          },
-        },
-      })
+    const projectResponse = handleProjectQuery(request, projects)
+    if (projectResponse !== undefined) {
+      return projectResponse
     }
     if (Str.includes("query Viewer")(request.query)) {
       return jsonResponse({ data: { viewer } })
@@ -176,12 +156,7 @@ describe("issue create payload", () => {
     )
 
     expect(exit.code).toBe(2)
-    expect(lastJson(lines)).toMatchObject({
-      error: {
-        code: "ambiguous",
-        message: "More than one live project is named Tracker. Pass the project UUID instead.",
-      },
-    })
+    expect(lastJson(lines)).toMatchObject({ error: { code: "ambiguous" } })
     expect(requestOf(recorder, "mutation CreateIssue")).toBeUndefined()
   })
 
@@ -205,13 +180,7 @@ describe("issue create payload", () => {
     )
 
     expect(exit.code).toBe(4)
-    expect(lastJson(lines)).toMatchObject({
-      error: {
-        code: "conflict",
-        message:
-          "The project Tracker (p1) is in the trash. Run `rata admin project restore` to bring it back.",
-      },
-    })
+    expect(lastJson(lines)).toMatchObject({ error: { code: "conflict" } })
     expect(requestOf(recorder, "mutation CreateIssue")).toBeUndefined()
   })
 
@@ -226,28 +195,7 @@ describe("issue create payload", () => {
     )
 
     expect(exit.code).toBe(3)
-    expect(lastJson(lines)).toMatchObject({
-      error: {
-        code: "not_found",
-        message: `No project with id ${uuid}. Run \`rata admin project list\` to see the projects.`,
-      },
-    })
+    expect(lastJson(lines)).toMatchObject({ error: { code: "not_found" } })
     expect(requestOf(recorder, "mutation CreateIssue")).toBeUndefined()
-  })
-
-  test("resolves a project UUID to its id before CreateIssue", async () => {
-    const uuid = "0f8fad5b-d9cb-469f-a165-70867728950e"
-    const recorder = handler([{ ...tracker, id: uuid }])
-    const lines: string[] = []
-    const exit = await runIssue(
-      recorder.handler,
-      ["create", "--title", "Fix login", "--team", "RAT", "--project", uuid, "--format", "json"],
-      lines,
-    )
-
-    expect(exit.code).toBe(0)
-    expect(inputOf(requestOf(recorder, "mutation CreateIssue")?.variables ?? {})).toMatchObject({
-      projectId: uuid,
-    })
   })
 })

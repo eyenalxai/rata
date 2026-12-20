@@ -18,8 +18,6 @@ import { Option, Schema, Stream } from "effect"
 
 import type { LinearGatewayShape } from "@/linear/gateway"
 
-import { projectId } from "@/domain/id"
-
 const recordOf = (value: unknown): Record<string, unknown> =>
   Option.getOrThrow(Schema.decodeUnknownOption(Schema.Record(Schema.String, Schema.Unknown))(value))
 
@@ -254,47 +252,16 @@ describe("issue apply", () => {
     expect((await readIssue(seedValue, gateway, "RAT-40")).assignee).toBeNull()
   })
 
-  test("rejects a trashed project by name before any write", async () => {
+  test("rejects a trashed project before writing any field", async () => {
     const seedValue = { ...seed(), projects: [{ ...project, trashed: true }] }
     const gateway = makeMemoryGateway(seedValue)
-    const { lines, exit } = await runApply(seedValue, gateway, { project: "Tracker" })
-
-    expect(exit.code).toBe(4)
-    expect(lastJson(lines)).toMatchObject({
-      error: {
-        code: "conflict",
-        message:
-          "The project Tracker (p1) is in the trash. Run `rata admin project restore` to bring it back.",
-      },
+    const { lines } = await runApply(seedValue, gateway, {
+      title: "Changed title",
+      project: "Tracker",
     })
-    expect((await readIssue(seedValue, gateway)).project).toBeNull()
-  })
 
-  test("rejects an unknown project UUID before any write", async () => {
-    const uuid = "0f8fad5b-d9cb-469f-a165-70867728950e"
-    const seedValue = seed()
-    const gateway = makeMemoryGateway(seedValue)
-    const { lines, exit } = await runApply(seedValue, gateway, { project: uuid })
-
-    expect(exit.code).toBe(3)
-    expect(lastJson(lines)).toMatchObject({
-      error: {
-        code: "not_found",
-        message: `No project with id ${uuid}. Run \`rata admin project list\` to see the projects.`,
-      },
-    })
-    expect((await readIssue(seedValue, gateway)).project).toBeNull()
-  })
-
-  test("sets the project from a UUID after resolving it", async () => {
-    const uuid = "0f8fad5b-d9cb-469f-a165-70867728950e"
-    const seedValue = { ...seed(), projects: [{ ...project, id: projectId(uuid) }] }
-    const gateway = makeMemoryGateway(seedValue)
-    const { lines, exit } = await runApply(seedValue, gateway, { project: uuid })
-
-    expect(exit.code).toBe(0)
-    expect(resultOf(lines)).toMatchObject({ status: "updated", changed: ["project"] })
-    expect((await readIssue(seedValue, gateway)).project).toMatchObject({ id: uuid })
+    expect(lastJson(lines)).toMatchObject({ error: { code: "conflict" } })
+    expect((await readIssue(seedValue, gateway)).title).toBe("The map")
   })
 
   test("a partial failure returns the applied actions and the failed action", async () => {

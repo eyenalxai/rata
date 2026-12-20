@@ -212,7 +212,7 @@ rata issue create [flags]
 | `--team <string>`      | `string`  | no       | Team key or id. Defaults to the team from `rata admin link` |
 | `--label <string>`     | `string`  | no       | Label name. Repeat for more labels                          |
 | `--parent <string>`    | `string`  | no       | Parent issue reference                                      |
-| `--project <string>`   | `string`  | no       | Project id or name                                          |
+| `--project <string>`   | `string`  | no       | Project name or UUID; must resolve to one live project      |
 | `--state <string>`     | `string`  | no       | Workflow state name                                         |
 | `--assignee <string>`  | `string`  | no       | Assignee: `me`, a user UUID, or `none`                      |
 | `--priority <string>`  | `string`  | no       | Priority: none, urgent, high, medium, low, or 0-4           |
@@ -1105,7 +1105,10 @@ one JSON document:
 The fields are `title`, `state`, `assignee`, `priority`, `project` and `parent`.
 `assignee` accepts `me`, a user UUID, `null`, or `none` to clear it; `project`
 and `parent` accept `null` to clear them. An invalid or unknown assignee fails
-the plan before any write. The engine plans every action before it writes. It
+the plan before any write. `project` accepts a name or UUID that resolves to one
+live project; an ambiguous name is `ambiguous`, a trashed project is `conflict`
+and an unknown UUID is `not_found`, all before any write. The same rule applies
+to `issue create --project`. The engine plans every action before it writes. It
 touches only named fields and objects. A bad state, label or heading fails before
 the first write. A partial failure returns the applied actions, `failed` and
 `error`; the exit code is the failed action's.

@@ -27,20 +27,16 @@ import { ProjectArchivePayload, ProjectCreatePayload } from "@/linear/decode/pro
 import { LinearGateway } from "@/linear/gateway"
 import { makeGatewayMutationRunner, mutationValue } from "@/linear/mutation"
 
+type ProjectResolveError =
+  | LinearApiError
+  | ProjectNotFoundError
+  | ProjectAlreadyDeletedError
+  | ProjectNameAmbiguousError
+
 type ProjectServiceShape = {
   readonly list: (options: ProjectListOptions) => Effect.Effect<Connection<Project>, LinearApiError>
-  readonly resolve: (
-    ref: string,
-  ) => Effect.Effect<
-    Project,
-    LinearApiError | ProjectNotFoundError | ProjectAlreadyDeletedError | ProjectNameAmbiguousError
-  >
-  readonly resolveId: (
-    ref: string,
-  ) => Effect.Effect<
-    ProjectId,
-    LinearApiError | ProjectNotFoundError | ProjectAlreadyDeletedError | ProjectNameAmbiguousError
-  >
+  readonly resolve: (ref: string) => Effect.Effect<Project, ProjectResolveError>
+  readonly resolveId: (ref: string) => Effect.Effect<ProjectId, ProjectResolveError>
   readonly resolveTrashed: (
     ref: string,
   ) => Effect.Effect<
