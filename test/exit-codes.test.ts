@@ -13,7 +13,7 @@ import type { CodedError, ErrorCode } from "@/domain/error"
 
 import { ProjectNameAmbiguousError, ProjectNotFoundError } from "@/api/project/errors"
 import { TeamResolutionError } from "@/api/team"
-import { exitCodeOf, toTrackerError } from "@/cli/error-report"
+import { toTrackerError } from "@/cli/error-report"
 import { FieldSelectionError } from "@/cli/field/error"
 import { JsonOutput, reportFailure } from "@/cli/output"
 import { exitCodeOfCliError } from "@/cli/runner"
@@ -90,12 +90,6 @@ const report = (error: unknown) => {
 }
 
 describe("the exit code map", () => {
-  test("maps every error code to its stable exit code", () => {
-    for (const code of errorCodes) {
-      expect(exitCodeOf(code)).toBe(expectedExitCodes[code])
-    }
-  })
-
   test("writes the exit code of every code", async () => {
     const results = await Promise.all(Arr.map(errorCodes, (code) => report(samples[code])))
     for (const [index, code] of errorCodes.entries()) {

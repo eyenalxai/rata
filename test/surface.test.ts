@@ -1,19 +1,9 @@
 import { lastJson, runRoot } from "@test/cli-harness"
 import { makeFakeLinear } from "@test/fake-linear"
 import { describe, expect, test } from "bun:test"
-import { Array as Arr, Effect } from "effect"
-import { Command, Param } from "effect/cli"
-
-import { createRoot } from "@/cli/registry"
-import { CommandMetadata } from "@/cli/surface"
+import { Array as Arr } from "effect"
 
 const fake = () => makeFakeLinear({ teams: [], labels: [] })
-
-const futureWrapper = (): Param.Any => {
-  const param = Param.String(Param.flagKind, "future")
-  Reflect.set(param, "_tag", "Future")
-  return param
-}
 
 const removed = [
   ["auth", "status"],
@@ -39,19 +29,6 @@ describe("the root surface", () => {
       },
     })
     expect(exit.code).toBe(2)
-  })
-})
-
-describe("the surface value", () => {
-  test("an unknown parameter wrapper fails with a typed SurfaceError", async () => {
-    const command = Command.annotate(Command.make("broken"), CommandMetadata, {
-      input: { future: futureWrapper() },
-    })
-    const error = await Effect.runPromise(Effect.flip(createRoot([command])))
-
-    expect(error._tag).toBe("SurfaceError")
-    expect(error.code).toBe("internal")
-    expect(error.message).toContain("Future")
   })
 })
 

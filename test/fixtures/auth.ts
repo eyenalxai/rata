@@ -1,11 +1,11 @@
 import type { ProfileSeed, RepositorySeed } from "@test/fixtures/database"
 
 import { runTest } from "@test/app"
-import { Effect, Record as Rec } from "effect"
+import { Array as Arr, Effect, Record as Rec, Redacted } from "effect"
+
+import type { Database } from "@/db/database"
 
 import { Auth } from "@/config/auth"
-import { Database } from "@/db/database"
-import { profiles } from "@/db/schema"
 
 const authPath = "/home/test/.config/rata/auth.json"
 
@@ -68,18 +68,14 @@ const runRequire = (harness: AuthHarness) =>
     }).pipe(Effect.flip),
   )
 
-const storedProfiles = Effect.gen(function* readStoredProfiles() {
-  const database = yield* Database
-  const opened = yield* database.open
-  return yield* opened.drizzle.select().from(profiles).orderBy(profiles.name).all()
+const readProfiles = Effect.gen(function* readAuthProfiles() {
+  const auth = yield* Auth
+  const stored = yield* auth.profiles
+  return Arr.map(stored, (profile) => ({
+    name: profile.name,
+    apiKey: Redacted.value(profile.apiKey),
+    isDefault: profile.isDefault,
+  }))
 })
 
-export {
-  authPath,
-  makeAuthHarness,
-  profileFile,
-  runRequire,
-  runResolve,
-  runWithAuth,
-  storedProfiles,
-}
+export { authPath, makeAuthHarness, profileFile, readProfiles, runRequire, runResolve, runWithAuth }
