@@ -8,7 +8,7 @@ import { defaultPriorities, defaultViewer } from "@test/fake-linear/model"
 import { cacheCredential } from "@test/fixtures/cache"
 import { fakeTerminal } from "@test/terminal-harness"
 import { describe, expect, test } from "bun:test"
-import { Array as Arr, Clock, Effect, Option, Schema } from "effect"
+import { Array as Arr, Clock, Effect, Option, Schema, String as Str } from "effect"
 
 import type { AuthCredential } from "@/config/auth"
 import type { StateType } from "@/domain/workflow-state"
@@ -162,6 +162,29 @@ describe("ContextResolver resolution", () => {
 
     expect(fake.requests.length).toBeGreaterThan(0)
     expect(result.team?.detail.key).toBe(team.key)
+  })
+
+  test("refreshes when the cached team and viewer are timestamped in the future", async () => {
+    const fake = makeFakeLinear(seed)
+    const future = (await now()) + 60_000
+    const result = await runContext(
+      fake,
+      Effect.gen(function* readFutureCache() {
+        const context = yield* ContextResolver
+        yield* context.resolve({})
+        const afterFirst = Arr.map(fake.requests, (request) => request.query)
+        const second = yield* context.resolve({ teamId: teamId(team.id) })
+        return { afterFirst, afterSecond: fake.requests.length, second }
+      }),
+      { cache: await warmCache({ fetchedAt: future }) },
+    )
+
+    expect(Arr.some(result.afterFirst, (query) => Str.includes("query Viewer")(query))).toBe(true)
+    expect(Arr.some(result.afterFirst, (query) => Str.includes("query TeamStates")(query))).toBe(
+      true,
+    )
+    expect(result.afterSecond).toBe(result.afterFirst.length)
+    expect(result.second.team?.detail.key).toBe(team.key)
   })
 
   test("refreshes when the API key changed", async () => {

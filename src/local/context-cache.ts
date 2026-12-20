@@ -1,4 +1,4 @@
-import { and, eq, gte } from "drizzle-orm"
+import { and, eq, gte, lte } from "drizzle-orm"
 import { Console, Context, Effect, Layer, Option, Redacted, Schema } from "effect"
 import { createHash } from "node:crypto"
 
@@ -118,6 +118,7 @@ const layer = Layer.effect(
             eq(contextCache.teamId, teamId),
             eq(contextCache.keyHash, keyHash),
             gte(contextCache.fetchedAt, now - contextCacheTtlMillis),
+            lte(contextCache.fetchedAt, now),
           ),
         )
         .all()
@@ -195,6 +196,7 @@ const layer = Layer.effect(
             eq(viewerCache.profile, profile),
             eq(viewerCache.keyHash, keyHash),
             gte(viewerCache.fetchedAt, now - contextCacheTtlMillis),
+            lte(viewerCache.fetchedAt, now),
           ),
         )
         .all()
