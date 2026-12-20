@@ -13,7 +13,9 @@ type ApplyLabels = typeof ApplyLabelsSchema.Type
 
 const ApplyCommentSchema = Schema.Struct({
   body: Schema.String,
-  dedupeKey: Schema.optional(Schema.String),
+  dedupeKey: Schema.String.check(
+    Schema.isPattern(/\S/u, { message: "The comment needs a non-empty dedupeKey." }),
+  ),
 })
 type ApplyComment = typeof ApplyCommentSchema.Type
 
