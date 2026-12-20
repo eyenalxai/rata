@@ -16,4 +16,17 @@ minimumReleaseAgeExcludes = [
   "@effect/tsgo-darwin-arm64@0.79.0",
   "@effect/tsgo-win32-x64@0.79.0",
   "@effect/tsgo-win32-arm64@0.79.0",
+  # Remove after 2026-12-21, when tsrs@7.1.0 passes the 3-day gate.
+  "tsrs@7.1.0",
+  "@tsrs/darwin-arm64@7.1.0",
+  "@tsrs/darwin-x64@7.1.0",
+  "@tsrs/linux-arm64-gnu@7.1.0",
+  "@tsrs/linux-arm64-musl@7.1.0",
+  "@tsrs/linux-x64-gnu@7.1.0",
+  "@tsrs/linux-x64-musl@7.1.0",
+  "@tsrs/win32-arm64@7.1.0",
+  "@tsrs/win32-x64@7.1.0",
+  # Remove after 2026-12-22, when @types/bun@1.5.0 passes the 3-day gate.
+  "@types/bun@1.5.0",
+  "bun-types@1.5.0",
 ]
