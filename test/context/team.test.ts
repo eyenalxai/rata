@@ -10,8 +10,8 @@ import { fakeTerminal } from "@test/terminal-harness"
 import { describe, expect, test } from "bun:test"
 import { Array as Arr, Clock, Effect, Option, Schema } from "effect"
 
+import type { AuthCredential } from "@/config/auth"
 import type { StateType } from "@/domain/workflow-state"
-import type { CacheCredential } from "@/local/context-cache"
 
 import { LinkService } from "@/config/link"
 import { currentDirectory, RepoConfigService } from "@/config/repo"
@@ -107,7 +107,7 @@ const runContext = <A, E>(
 const now = (): Promise<number> => Effect.runPromise(Clock.currentTimeMillis)
 
 const warmCache = async (overrides: {
-  readonly credential?: CacheCredential
+  readonly credential?: AuthCredential
   readonly detail?: TeamDetail
   readonly fetchedAt?: number
 }): Promise<CacheSeed> => {
@@ -117,7 +117,7 @@ const warmCache = async (overrides: {
     teams: [
       {
         credential,
-        teamId: team.id,
+        teamId: teamId(team.id),
         detail: overrides.detail ?? detail,
         fetchedAt,
       },
@@ -358,13 +358,13 @@ describe("ContextResolver resolution", () => {
           teams: [
             {
               credential: cacheCredential("test-key"),
-              teamId: teamUuid,
+              teamId: teamId(teamUuid),
               detail: olderDetail,
               fetchedAt,
             },
             {
               credential: cacheCredential("work-key", "work"),
-              teamId: teamUuid,
+              teamId: teamId(teamUuid),
               detail: olderDetail,
               fetchedAt,
             },

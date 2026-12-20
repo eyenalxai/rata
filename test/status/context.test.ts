@@ -8,6 +8,7 @@ import { describe, expect, test } from "bun:test"
 import { Effect, Option, Schema } from "effect"
 
 import { statusCommand } from "@/cli/registry"
+import { teamId } from "@/domain/id"
 import { TeamDetail } from "@/linear/decode/team"
 import { Viewer } from "@/linear/decode/viewer"
 
@@ -115,7 +116,7 @@ describe("status context", () => {
         teams: [
           {
             credential,
-            teamId: "00000000-0000-0000-0000-000000000001",
+            teamId: teamId("00000000-0000-0000-0000-000000000001"),
             detail: cachedDetail,
             fetchedAt,
           },

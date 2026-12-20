@@ -1,5 +1,6 @@
 import { Clock, Context, Effect, Layer, Option, Ref } from "effect"
 
+import type { AuthCredential } from "@/config/auth"
 import type { RepoConfig } from "@/config/repo/model"
 import type { ResolvedContext } from "@/context/model"
 import type {
@@ -10,7 +11,6 @@ import type {
 } from "@/context/resolve/model"
 import type { TeamId } from "@/domain/id"
 import type { Team } from "@/linear/decode/team"
-import type { CacheCredential } from "@/local/context-cache"
 
 import { TeamService } from "@/api/team"
 import { missingWarning, repairStoredLink, resolveLinkedTeam } from "@/api/team/link"
@@ -54,7 +54,7 @@ const layer = Layer.effect(
     const loadDetail = Effect.fn("ContextResolver.loadDetail")(function* loadTeamDetail(
       teamId: TeamId,
       team: Team | null,
-      credential: CacheCredential,
+      credential: AuthCredential,
       refresh: boolean,
       now: number,
     ) {
@@ -87,7 +87,7 @@ const layer = Layer.effect(
 
     const loadTeamByRef = Effect.fn("ContextResolver.loadTeamByRef")(function* loadTeamByReference(
       ref: string,
-      credential: CacheCredential,
+      credential: AuthCredential,
       refresh: boolean,
       now: number,
     ) {
@@ -98,7 +98,7 @@ const layer = Layer.effect(
     const resolveLinked = Effect.fn("ContextResolver.resolveLinked")(
       function* resolveLinkedTeamContext(
         config: RepoConfig | undefined,
-        credential: CacheCredential,
+        credential: AuthCredential,
         refresh: boolean,
         now: number,
       ): Effect.fn.Return<LinkedTeam, ContextResolveError> {
@@ -160,7 +160,7 @@ const layer = Layer.effect(
       function* resolveContextTeam(
         options: ResolveOptions,
         config: RepoConfig | undefined,
-        credential: CacheCredential,
+        credential: AuthCredential,
         now: number,
       ) {
         if (options.withTeam === false) {
@@ -196,7 +196,7 @@ const layer = Layer.effect(
       const resolvedAuth = yield* auth.require
       const now = yield* Clock.currentTimeMillis
       const profile = Option.getOrNull(resolvedAuth.profile)
-      const credential: CacheCredential = { profile: resolvedAuth.profile, key: resolvedAuth.key }
+      const credential: AuthCredential = { profile: resolvedAuth.profile, key: resolvedAuth.key }
       const root = yield* locateRoot()
       const withTeam = options.withTeam !== false
       const loadedConfig = yield* loadConfig(withTeam)
@@ -231,7 +231,7 @@ const layer = Layer.effect(
       }
       const resolvedAuth = yield* auth.require
       const now = yield* Clock.currentTimeMillis
-      const credential: CacheCredential = { profile: resolvedAuth.profile, key: resolvedAuth.key }
+      const credential: AuthCredential = { profile: resolvedAuth.profile, key: resolvedAuth.key }
       return yield* loadViewer(credential, false, now)
     })
 

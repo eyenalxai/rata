@@ -239,7 +239,7 @@ describe("ResolvedContext", () => {
       teams: [
         {
           credential,
-          teamId: "00000000-0000-0000-0000-000000000001",
+          teamId: teamId("00000000-0000-0000-0000-000000000001"),
           detail,
           fetchedAt,
         },

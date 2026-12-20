@@ -4,6 +4,7 @@ import { Array as Arr, Context, Effect, Layer, Option, Stdio } from "effect"
 
 import type { LabelOperations } from "@/api/label"
 import type { TeamNotFoundError } from "@/api/team"
+import type { AuthCredential } from "@/config/auth"
 import type { AuthStoreError } from "@/config/auth/error"
 import type { LinkTargetOptions, TimezoneChange } from "@/config/link/team"
 import type { RepoConfigError } from "@/config/repo"
@@ -11,7 +12,6 @@ import type { RepoConfig } from "@/config/repo/model"
 import type { DatabaseError } from "@/db/database"
 import type { Team } from "@/linear/decode/team"
 import type { LinearApiError } from "@/linear/errors"
-import type { CacheCredential } from "@/local/context-cache"
 
 import { LabelService } from "@/api/label"
 import { TeamService } from "@/api/team"
@@ -132,14 +132,15 @@ const layer = Layer.effect(
       ) {
         const resolvedAuth = yield* auth.resolve
         const resolved = Option.getOrUndefined(resolvedAuth)
-        const targets: readonly CacheCredential[] = [
+        const targets: readonly AuthCredential[] = [
           { profile: workspace, key: apiKey },
           ...(resolved === undefined ? [] : [{ profile: resolved.profile, key: resolved.key }]),
         ]
-        yield* Effect.forEach(targets, (credential) => cache.invalidateTeam(teamId, credential), {
-          concurrency: 1,
-          discard: true,
-        })
+        yield* Effect.forEach(
+          Arr.dedupe(targets),
+          (credential) => cache.invalidateTeam(teamId, credential),
+          { concurrency: 1, discard: true },
+        )
       },
     )
 
