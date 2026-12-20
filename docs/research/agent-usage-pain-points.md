@@ -1,12 +1,12 @@
 # Agent usage pain points in rata
 
+> **Do not use as source of truth.** Exploratory research findings only. Verify every claim against current code, pinned source, or primary documentation before relying on it.
+
 Date: 2026-11-09
 Status: partial
 
-## Question
-
-How did agents use rata between 2026-10-24 and 2026-11-09, and which failures
-cost them the most calls?
+Scope: how agents used rata between 2026-10-24 and 2026-11-09, and which
+failures cost them the most calls.
 
 ## Answer
 

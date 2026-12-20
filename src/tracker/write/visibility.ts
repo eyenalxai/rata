@@ -45,7 +45,7 @@ const verifyVisible = <A extends { readonly id: string }>(
   const poll = Effect.gen(function* pollForVisibility() {
     while (true) {
       const nodes = yield* read().pipe(
-        // ADR-0006: the check is advisory, so a failed read cannot fail the write.
+        // The check is advisory, so a failed read cannot fail the write.
         Effect.orElseSucceed((): readonly A[] => []),
       )
       if (nodes.some((node) => node.id === id)) {
