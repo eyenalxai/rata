@@ -52,7 +52,6 @@ type Harness = {
   readonly seed: MemorySeed
   readonly profiles: readonly ProfileSeed[]
   readonly stdio: Partial<Stdio.Stdio>
-  readonly lines: string[]
   readonly env: Readonly<Record<string, string>>
   readonly input: readonly Terminal.UserInput[]
   readonly output: string[]
@@ -62,7 +61,6 @@ const makeHarness = (overrides: Partial<Harness> = {}): Harness => ({
   seed: makeLinkSeed(),
   profiles: [],
   stdio: {},
-  lines: [],
   env: defaultEnv,
   input: [],
   output: [],
@@ -111,7 +109,6 @@ const provide = <A, E>(
       terminal: fakeTerminal(harness.input, harness.output),
     },
     effect,
-    { lines: harness.lines },
   )
 
 const linkTeam = (handler: Handler, harness: Harness, linkOptions: LinkOptions) =>

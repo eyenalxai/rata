@@ -1152,6 +1152,7 @@ The lifecycle commands use the same plan/apply engine. The removed write forms (
 - `rata admin doctor` is removed and exits 2 as an unknown subcommand.
 - `bun run docs:generate`, `bun run docs:check`, `src/docs/` and the generated command blocks are removed. The docs are hand-maintained.
 - Repository config reads only SQLite. Legacy `.rata.json` files are not imported or deleted.
+- Auth profiles live only in SQLite. Legacy `auth.json` files are not imported or read.
 
 ## Changes in 0.12.0
 
