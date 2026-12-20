@@ -5,7 +5,7 @@ import { eq } from "drizzle-orm"
 import { Effect, Option, Schema } from "effect"
 
 import type { RepositoryLocation } from "@/config/repo-identity"
-import type { RepoConfig } from "@/config/repo/model"
+import type { LinkExpectation, RepoConfig } from "@/config/repo/model"
 import type { TeamId } from "@/domain/id"
 import type { Priority } from "@/domain/priority"
 
@@ -28,15 +28,19 @@ type LinkPatch = {
   readonly workspace?: string
 }
 
-type LinkExpectation = {
-  readonly team: string | null
-  readonly teamId: TeamId | null
-  readonly workspace: string | null
-} | null
+type RepositoryUpdate = Partial<{
+  team: string
+  teamId: TeamId
+  project: string | null
+  workspace: string | null
+  defaultAssignee: string | null
+  defaultLabels: string | null
+  defaultPriority: number | null
+}>
 
-type LinkedTeamExpectation = {
-  readonly team: string
-  readonly teamId: TeamId
+type LinkRow = {
+  readonly team: string | null
+  readonly teamId: string | null
   readonly workspace: string | null
 }
 
@@ -48,13 +52,29 @@ type PatchContext = {
   ) => Effect.Effect<A, RepoConfigError>
 }
 
+const linkMatches = (row: Option.Option<LinkRow>, expect: LinkExpectation | null): boolean =>
+  expect === null
+    ? Option.isNone(row)
+    : Option.isSome(row) &&
+      row.value.team === expect.team &&
+      row.value.teamId === expect.teamId &&
+      row.value.workspace === expect.workspace
+
+const updateRow = (
+  tx: EffectSQLiteBunTransaction<EmptyRelations>,
+  key: string,
+  columns: RepositoryUpdate,
+) =>
+  tx
+    .update(repositories)
+    .set(columns)
+    .where(eq(repositories.key, key))
+    .run()
+    .pipe(Effect.mapError(describeQueryFailure("write")))
+
 const encodeDefaultsPatch = Effect.fn("RepoConfig.encodeDefaultsPatch")(
   function* encodeDefaultsPatchColumns(patch: DefaultsPatch) {
-    const columns: {
-      defaultAssignee?: string | null
-      defaultLabels?: string | null
-      defaultPriority?: number | null
-    } = {}
+    const columns: RepositoryUpdate = {}
     if (patch.defaultAssignee !== undefined) {
       columns.defaultAssignee = patch.defaultAssignee
     }
@@ -82,74 +102,71 @@ const encodeDefaultsPatch = Effect.fn("RepoConfig.encodeDefaultsPatch")(
 )
 
 const makePatches = ({ locate, transaction }: PatchContext) => {
+  const writeDefaults = (
+    directory: string,
+    patch: DefaultsPatch,
+    expect: LinkExpectation | null,
+  ): Effect.Effect<RepoConfig, RepoConfigError> =>
+    Effect.gen(function* patchStoredDefaults() {
+      const location = yield* locate(directory)
+      const columns = yield* encodeDefaultsPatch(patch)
+      const hasColumns =
+        columns.defaultAssignee !== undefined ||
+        columns.defaultLabels !== undefined ||
+        columns.defaultPriority !== undefined
+      return yield* transaction("write", (tx) =>
+        Effect.gen(function* updateStoredDefaults() {
+          const row = yield* findRowIn(tx, location)
+          if (Option.isNone(row)) {
+            return yield* conflictFailure(
+              "The repository config changed while updating the defaults.",
+            )
+          }
+          if (expect !== null && !linkMatches(row, expect)) {
+            return yield* conflictFailure(
+              "The linked team changed while updating the repository defaults.",
+            )
+          }
+          if (hasColumns) {
+            yield* updateRow(tx, row.value.key, columns)
+          }
+          return yield* decodeConfig({ ...row.value, ...columns })
+        }),
+      )
+    })
+
   const patchDefaults = Effect.fn("RepoConfig.patchDefaults")(function* patchDefaultsConfig(
     directory: string,
     patch: DefaultsPatch,
-    expect?: LinkedTeamExpectation,
   ) {
-    const location = yield* locate(directory)
-    const columns = yield* encodeDefaultsPatch(patch)
-    const hasColumns =
-      columns.defaultAssignee !== undefined ||
-      columns.defaultLabels !== undefined ||
-      columns.defaultPriority !== undefined
-    return yield* transaction("write", (tx) =>
-      Effect.gen(function* patchStoredDefaults() {
-        const row = yield* findRowIn(tx, location)
-        if (
-          expect !== undefined &&
-          (Option.isNone(row) ||
-            row.value.team !== expect.team ||
-            row.value.teamId !== expect.teamId ||
-            row.value.workspace !== expect.workspace)
-        ) {
-          return yield* conflictFailure(
-            "The linked team changed while updating the repository defaults.",
-          )
-        }
-        if (Option.isNone(row)) {
-          return Option.none<RepoConfig>()
-        }
-        if (hasColumns) {
-          yield* tx
-            .update(repositories)
-            .set(columns)
-            .where(eq(repositories.key, row.value.key))
-            .run()
-            .pipe(Effect.mapError(describeQueryFailure("write")))
-        }
-        const config = yield* decodeConfig({ ...row.value, ...columns })
-        return Option.some(config)
-      }),
-    )
+    return yield* writeDefaults(directory, patch, null)
   })
+
+  const patchLinkedDefaults = Effect.fn("RepoConfig.patchLinkedDefaults")(
+    function* patchLinkedDefaultsConfig(
+      directory: string,
+      patch: DefaultsPatch,
+      expect: LinkExpectation,
+    ) {
+      return yield* writeDefaults(directory, patch, expect)
+    },
+  )
 
   const patchLink = Effect.fn("RepoConfig.patchLink")(function* patchLinkConfig(
     directory: string,
     patch: LinkPatch,
-    expect: LinkExpectation,
+    expect: LinkExpectation | null,
   ) {
     const location = yield* locate(directory)
     return yield* transaction("write", (tx) =>
       Effect.gen(function* patchStoredLink() {
         const row = yield* findRowIn(tx, location)
-        if (expect === null) {
-          if (Option.isSome(row)) {
-            return yield* conflictFailure(
-              "The linked team changed while updating the repository link.",
-            )
-          }
-        } else if (
-          Option.isNone(row) ||
-          row.value.team !== expect.team ||
-          row.value.teamId !== expect.teamId ||
-          row.value.workspace !== expect.workspace
-        ) {
+        if (!linkMatches(row, expect)) {
           return yield* conflictFailure(
             "The linked team changed while updating the repository link.",
           )
         }
-        const columns = {
+        const columns: RepositoryUpdate = {
           team: patch.team,
           teamId: patch.teamId,
           ...(patch.project === undefined ? {} : { project: patch.project }),
@@ -173,24 +190,13 @@ const makePatches = ({ locate, transaction }: PatchContext) => {
             .pipe(Effect.mapError(describeQueryFailure("write")))
           return yield* decodeConfig(inserted)
         }
-        yield* tx
-          .update(repositories)
-          .set(columns)
-          .where(eq(repositories.key, row.value.key))
-          .run()
-          .pipe(Effect.mapError(describeQueryFailure("write")))
+        yield* updateRow(tx, row.value.key, columns)
         return yield* decodeConfig({ ...row.value, ...columns })
       }),
     )
   })
 
-  return { patchDefaults, patchLink }
+  return { patchDefaults, patchLinkedDefaults, patchLink }
 }
 
-export {
-  type DefaultsPatch,
-  type LinkExpectation,
-  type LinkPatch,
-  makePatches,
-  type LinkedTeamExpectation,
-}
+export { type DefaultsPatch, type LinkPatch, makePatches }

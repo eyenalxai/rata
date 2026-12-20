@@ -57,6 +57,25 @@ describe("RepoConfigService.write", () => {
   })
 })
 
+describe("RepoConfigService.patchDefaults", () => {
+  test("rejects updating defaults when the stored row is missing", async () => {
+    const result = await withRepoConfig(
+      repoTree,
+      [],
+      Effect.gen(function* patchMissing() {
+        const service = yield* RepoConfigService
+        return yield* Effect.flip(service.patchDefaults("/repo", { defaultPriority: "high" }))
+      }),
+    )
+
+    expect(result._tag).toBe("RepoConfigError")
+    if (result._tag === "RepoConfigError") {
+      expect(result.code).toBe("conflict")
+      expect(result.message).toContain("defaults")
+    }
+  })
+})
+
 describe("RepoConfigService.remove", () => {
   test("removes the row and reports whether it existed", async () => {
     const result = await withRepoConfig(

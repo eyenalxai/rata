@@ -15,4 +15,16 @@ const RepoConfig = Schema.Struct({
 
 type RepoConfig = typeof RepoConfig.Type
 
-export { RepoConfig }
+type LinkExpectation = {
+  readonly team: string | null
+  readonly teamId: TeamId | null
+  readonly workspace: string | null
+}
+
+const linkExpectationOf = (config: RepoConfig): LinkExpectation => ({
+  team: config.team ?? null,
+  teamId: config.teamId ?? null,
+  workspace: config.workspace ?? null,
+})
+
+export { type LinkExpectation, linkExpectationOf, RepoConfig }

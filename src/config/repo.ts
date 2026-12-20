@@ -5,19 +5,14 @@ import { eq } from "drizzle-orm"
 import { Context, Effect, Layer, Option, Schema } from "effect"
 
 import type { RepositoryLocation } from "@/config/repo-identity"
-import type { RepoConfig } from "@/config/repo/model"
-import type {
-  DefaultsPatch,
-  LinkExpectation,
-  LinkPatch,
-  LinkedTeamExpectation,
-} from "@/config/repo/patch"
+import type { LinkExpectation, RepoConfig } from "@/config/repo/model"
+import type { DefaultsPatch, LinkPatch } from "@/config/repo/patch"
 
+import { RepositoryIdentity } from "@/config/repo-identity"
 import { DefaultLabelsJson } from "@/config/repo/decode"
 import { describeQueryFailure, RepoConfigError } from "@/config/repo/error"
 import { makePatches } from "@/config/repo/patch"
 import { decodeConfig, findRowIn } from "@/config/repo/row"
-import { RepositoryIdentity } from "@/config/repo-identity"
 import { Database } from "@/db/database"
 import { repositories } from "@/db/schema"
 import { storedPriority } from "@/domain/priority"
@@ -31,12 +26,16 @@ type RepoConfigShape = {
   readonly patchDefaults: (
     directory: string,
     patch: DefaultsPatch,
-    expect?: LinkedTeamExpectation,
-  ) => Effect.Effect<Option.Option<RepoConfig>, RepoConfigError>
+  ) => Effect.Effect<RepoConfig, RepoConfigError>
+  readonly patchLinkedDefaults: (
+    directory: string,
+    patch: DefaultsPatch,
+    expect: LinkExpectation,
+  ) => Effect.Effect<RepoConfig, RepoConfigError>
   readonly patchLink: (
     directory: string,
     patch: LinkPatch,
-    expect: LinkExpectation,
+    expect: LinkExpectation | null,
   ) => Effect.Effect<RepoConfig, RepoConfigError>
 }
 
@@ -73,11 +72,13 @@ const layer = Layer.effect(
       run: (tx: EffectSQLiteBunTransaction<EmptyRelations>) => Effect.Effect<A, RepoConfigError>,
     ): Effect.Effect<A, RepoConfigError> =>
       Effect.flatMap(openedDatabase, (opened) =>
-        opened.drizzle.transaction(run).pipe(
-          Effect.mapError((cause) =>
-            Schema.is(RepoConfigError)(cause) ? cause : describeQueryFailure(action)(cause),
+        opened.drizzle
+          .transaction(run)
+          .pipe(
+            Effect.mapError((cause) =>
+              Schema.is(RepoConfigError)(cause) ? cause : describeQueryFailure(action)(cause),
+            ),
           ),
-        ),
       )
 
     const upsert = Effect.fn("RepoConfig.upsert")(function* upsertRow(
@@ -149,10 +150,14 @@ const layer = Layer.effect(
       return true
     })
 
-    const { patchDefaults, patchLink } = makePatches({ locate, transaction })
+    const { patchDefaults, patchLinkedDefaults, patchLink } = makePatches({
+      locate,
+      transaction,
+    })
 
     return RepoConfigService.of({
       patchDefaults,
+      patchLinkedDefaults,
       patchLink,
       read,
       remove,
@@ -167,7 +172,6 @@ export {
   layer,
   type LinkExpectation,
   type LinkPatch,
-  type LinkedTeamExpectation,
   RepoConfigError,
   RepoConfigService,
 }

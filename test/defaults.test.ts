@@ -83,6 +83,72 @@ const gatedGateway = (
   }
 }
 
+const keyedGateway = (
+  started: Deferred.Deferred<null>,
+  resume: Deferred.Deferred<null>,
+): LinearGatewayShape => {
+  const base = makeMemoryGateway(memorySeed())
+  return {
+    ...base,
+    withKey: (apiKey) => {
+      const scoped = base.withKey(apiKey)
+      return {
+        ...scoped,
+        label: {
+          ...scoped.label,
+          listAvailable: (id, options) =>
+            Effect.gen(function* gatedKeyedLabelLookup() {
+              yield* Deferred.succeed(started, null)
+              yield* Deferred.await(resume)
+              return yield* scoped.label.listAvailable(id, options)
+            }),
+        },
+      }
+    },
+  }
+}
+
+const linkedToScratch: readonly RepositorySeed[] = [
+  {
+    key: process.cwd(),
+    team: scratch.key,
+    teamId: teamId(scratch.id),
+    defaultLabels: ["enhancement"],
+    defaultPriority: 3,
+  },
+]
+
+const runLinkRace = async <A, E>(
+  operation: (defaults: IssueDefaultsService["Service"]) => Effect.Effect<A, E>,
+) => {
+  const started = await Effect.runPromise(Deferred.make<null>())
+  const resume = await Effect.runPromise(Deferred.make<null>())
+  return runTest(
+    { gateway: keyedGateway(started, resume), repositories: linkedToScratch },
+    Effect.gen(function* concurrentLink() {
+      const defaults = yield* IssueDefaultsService
+      const link = yield* LinkService
+      const repoConfig = yield* RepoConfigService
+      const linking = yield* link
+        .link({
+          team: Option.some(team.key),
+          project: Option.none(),
+          workspace: Option.none(),
+          create: false,
+          name: Option.none(),
+          timezone: Option.none(),
+        })
+        .pipe(Effect.result, Effect.forkChild)
+      yield* Deferred.await(started)
+      const updated = yield* operation(defaults)
+      yield* Deferred.succeed(resume, null)
+      const linkOutcome = yield* Fiber.join(linking)
+      const stored = yield* repoConfig.read(process.cwd())
+      return { linkOutcome, stored, updated }
+    }),
+  )
+}
+
 describe("IssueDefaultsService.set", () => {
   test("stores each default in the repository config", async () => {
     const result = await runDefaults(
@@ -349,6 +415,51 @@ describe("IssueDefaultsService.set", () => {
         defaultPriority: "high",
       }),
     )
+  })
+
+  test("keeps a concurrent link and priority update", async () => {
+    const result = await runLinkRace((defaults) => defaults.set({ priority: "high" }))
+
+    expect(Result.isSuccess(result.linkOutcome)).toBe(true)
+    expect(result.updated).toEqual({ assignee: null, labels: ["enhancement"], priority: "high" })
+    expect(result.stored).toEqual(
+      Option.some({
+        team: "RAT",
+        teamId: linkedTeam,
+        defaultLabels: ["enhancement"],
+        defaultPriority: "high",
+      }),
+    )
+  })
+
+  test("keeps a concurrent link and assignee update", async () => {
+    const result = await runLinkRace((defaults) => defaults.set({ assignee: "me" }))
+
+    expect(Result.isSuccess(result.linkOutcome)).toBe(true)
+    expect(result.updated).toEqual({
+      assignee: "me",
+      labels: ["enhancement"],
+      priority: "medium",
+    })
+    expect(result.stored).toEqual(
+      Option.some({
+        team: "RAT",
+        teamId: linkedTeam,
+        defaultAssignee: "me",
+        defaultLabels: ["enhancement"],
+        defaultPriority: "medium",
+      }),
+    )
+  })
+
+  test("keeps a concurrent link and defaults unset", async () => {
+    const result = await runLinkRace((defaults) =>
+      defaults.unset({ assignee: false, labels: true, priority: true }),
+    )
+
+    expect(Result.isSuccess(result.linkOutcome)).toBe(true)
+    expect(result.updated).toEqual({ assignee: null, labels: [], priority: null })
+    expect(result.stored).toEqual(Option.some({ team: "RAT", teamId: linkedTeam }))
   })
 })
 

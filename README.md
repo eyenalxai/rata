@@ -236,15 +236,15 @@ after a write does not run the mutation again.
 Every failure exits with the code of its class. The code is stable, so a script
 branches on the number, not the message.
 
-| Code | Meaning                                                                                                    |
-| ---- | ---------------------------------------------------------------------------------------------------------- |
-| `0`  | Success, including a skipped idempotent write                                                              |
-| `1`  | Internal error                                                                                             |
-| `2`  | Usage: bad input, missing flag, missing link, unknown command, parse error. Checked input is `validation`. |
-| `3`  | Not found: issue, comment, label, project, team, section                                                   |
-| `4`  | Conflict: stale `updatedAt`, or an object in the wrong state                                               |
-| `5`  | Auth: missing or invalid key, or forbidden                                                                 |
-| `6`  | Retryable: rate limit or network                                                                           |
+| Code | Meaning                                                                                                                  |
+| ---- | ------------------------------------------------------------------------------------------------------------------------ |
+| `0`  | Success, including a skipped idempotent write                                                                            |
+| `1`  | Internal error                                                                                                           |
+| `2`  | Usage: bad input, missing flag, missing link, unknown command, parse error. Checked input is `validation`.               |
+| `3`  | Not found: issue, comment, label, project, team, section                                                                 |
+| `4`  | Conflict: stale `updatedAt`, a link changed during a link or label-aware defaults write, or an object in the wrong state |
+| `5`  | Auth: missing or invalid key, or forbidden                                                                               |
+| `6`  | Retryable: rate limit or network                                                                                         |
 
 The issue reads select dotted paths with `--select` on a JSON read; it implies
 JSON. The admin reads use the same flag:
@@ -804,6 +804,10 @@ stores the canonical team key and team UUID pair, so later reads use the UUID.
 Legacy key-only, UUID-in-key and team-name links are replaced by a new link. The
 explicit `--workspace` wins. A team found by `--team` records the profile that
 holds it. Without a profile, `link` keeps the `workspace` of an existing config.
+`link` and stale-link repairs write only the fields they own in a transaction,
+so concurrent updates of other fields are kept. If the stored link changes while
+the write is in flight, the command fails with `conflict` instead of overwriting
+the newer link.
 
 `--format json` prints one stable document with the linked team and the
 repository config:
@@ -868,10 +872,13 @@ resolves every label against the team and fails with `not_found` for a missing
 label. It also checks the default assignee before storing it: malformed syntax
 fails with `validation`, and an unknown user UUID fails with `not_found`,
 leaving the stored defaults unchanged. `admin config set --label` replaces the
-default list; `admin config unset` clears only the named fields. Each update
-patches only the fields it owns in a transaction; concurrent updates of
-different fields keep both, and a link changed while labels are resolved fails
-with `conflict` without overwriting it.
+default list; `admin config unset` clears only the named fields. Updates that
+do not resolve labels and `admin config unset` patch only the fields they own in
+a transaction without checking the link, so concurrent updates of different
+fields and a concurrent relink keep both. When `--label` resolves labels, the
+update still patches only its defaults fields, but a link changed in the
+meantime fails with `conflict` without writing. If the stored config row
+disappears during a defaults update, it fails with `conflict`.
 
 `admin config show --format json` prints:
 

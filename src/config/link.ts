@@ -7,8 +7,8 @@ import type { TeamNotFoundError } from "@/api/team"
 import type { AuthCredential } from "@/config/auth"
 import type { AuthStoreError } from "@/config/auth/error"
 import type { LinkTargetOptions, TimezoneChange } from "@/config/link/team"
-import type { LinkExpectation, RepoConfigError } from "@/config/repo"
-import type { RepoConfig } from "@/config/repo/model"
+import type { RepoConfigError } from "@/config/repo"
+import type { LinkExpectation, RepoConfig } from "@/config/repo/model"
 import type { DatabaseError } from "@/db/database"
 import type { Team } from "@/linear/decode/team"
 import type { LinearApiError } from "@/linear/errors"
@@ -19,6 +19,7 @@ import { Auth } from "@/config/auth"
 import { invalidLinkOptions, LinkError, updateTeamTimezone } from "@/config/link/team"
 import { resolveLinkTarget } from "@/config/link/workspace"
 import { currentDirectory, RepoConfigService } from "@/config/repo"
+import { linkExpectationOf } from "@/config/repo/model"
 import { findLabelByName } from "@/domain/label"
 import { collectConnection, pageSize } from "@/linear/connection"
 import { LinearGateway } from "@/linear/gateway"
@@ -50,15 +51,6 @@ type LinkServiceShape = {
   >
 }
 
-const linkExpectationOf = (config: Option.Option<RepoConfig>): LinkExpectation =>
-  Option.isNone(config)
-    ? null
-    : {
-        team: config.value.team ?? null,
-        teamId: config.value.teamId ?? null,
-        workspace: config.value.workspace ?? null,
-      }
-
 class LinkService extends Context.Service<LinkService, LinkServiceShape>()(
   "rata-cli/config/link/LinkService",
 ) {}
@@ -78,7 +70,7 @@ const layer = Layer.effect(
       team: Team,
       project: Option.Option<string>,
       workspace: Option.Option<string>,
-      expect: LinkExpectation,
+      expect: LinkExpectation | null,
     ) {
       const directory = yield* currentDirectory
       const stored = yield* repoConfig.patchLink(
@@ -178,7 +170,7 @@ const layer = Layer.effect(
         updated.team,
         options.project,
         target.workspace,
-        linkExpectationOf(existing),
+        Option.isNone(existing) ? null : linkExpectationOf(existing.value),
       )
       yield* invalidateTeamCache(updated.team.id, target.workspace, target.apiKey)
       return {
