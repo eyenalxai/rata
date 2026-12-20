@@ -20,27 +20,39 @@ import { LabelPayload } from "@/linear/decode/label"
 import { LinearGateway } from "@/linear/gateway"
 import { makeMutationRunner, mutationValue } from "@/linear/mutation"
 
-class LabelNotFoundError extends Schema.TaggedError<LabelNotFoundError>()("LabelNotFoundError", {
+class LabelNotFoundError extends Schema.TaggedError<
+  LabelNotFoundError,
+  { readonly brand: unique symbol }
+>()("LabelNotFoundError", {
   code: Schema.tag("not_found"),
-  name: Schema.String,
+  labelName: Schema.String,
   teamId: TeamId,
   message: Schema.String,
 }) {}
 
-class LabelCreateError extends Schema.TaggedError<LabelCreateError>()("LabelCreateError", {
+class LabelCreateError extends Schema.TaggedError<
+  LabelCreateError,
+  { readonly brand: unique symbol }
+>()("LabelCreateError", {
   code: Schema.tag("conflict"),
-  name: Schema.String,
+  labelName: Schema.String,
   message: Schema.String,
 }) {}
 
-class LabelExistsError extends Schema.TaggedError<LabelExistsError>()("LabelExistsError", {
+class LabelExistsError extends Schema.TaggedError<
+  LabelExistsError,
+  { readonly brand: unique symbol }
+>()("LabelExistsError", {
   code: Schema.tag("conflict"),
-  name: Schema.String,
+  labelName: Schema.String,
   existingName: Schema.String,
   message: Schema.String,
 }) {}
 
-class LabelUpdateError extends Schema.TaggedError<LabelUpdateError>()("LabelUpdateError", {
+class LabelUpdateError extends Schema.TaggedError<
+  LabelUpdateError,
+  { readonly brand: unique symbol }
+>()("LabelUpdateError", {
   code: Schema.tag("conflict"),
   ref: Schema.String,
   message: Schema.String,
@@ -48,7 +60,7 @@ class LabelUpdateError extends Schema.TaggedError<LabelUpdateError>()("LabelUpda
 
 const labelNotFoundError = (teamId: TeamId, name: string): LabelNotFoundError =>
   new LabelNotFoundError({
-    name,
+    labelName: name,
     teamId,
     message: `No label named ${name} in team ${teamId} or the workspace. Run \`rata admin label list --team <team key>\` to see the labels.`,
   })
@@ -146,7 +158,7 @@ const makeLabelOperations = (
         return { label: existing, created: false }
       }
       return yield* new LabelExistsError({
-        name: options.name,
+        labelName: options.name,
         existingName: existing.name,
         message: `The label \`${existing.name}\` already exists.`,
       })
@@ -162,7 +174,7 @@ const makeLabelOperations = (
       select: (payload) =>
         mutationValue(payload.issueLabelCreate.success, payload.issueLabelCreate.issueLabel),
       message: `Linear did not create the label ${options.name}.`,
-      failure: (message) => new LabelCreateError({ name: options.name, message }),
+      failure: (message) => new LabelCreateError({ labelName: options.name, message }),
     })
     return { label, created: true }
   })
@@ -205,23 +217,23 @@ const makeLabelOperations = (
 class LabelService extends Context.Service<
   LabelService,
   LabelOperations & { readonly withKey: (apiKey: Redacted.Redacted) => LabelOperations }
->()("rata-cli/api/label/LabelService") {
-  static readonly layer = Layer.effect(
-    LabelService,
-    Effect.gen(function* labelServiceLayer() {
-      const gateway = yield* LinearGateway
-      const client = yield* LinearClient
-      const repoTeam = yield* RepoTeam
-      return LabelService.of({
-        ...makeLabelOperations(gateway, makeMutationRunner(client), repoTeam),
-        withKey: (apiKey) => {
-          const scoped = client.withKey(apiKey)
-          return makeLabelOperations(gateway.withKey(apiKey), makeMutationRunner(scoped), repoTeam)
-        },
-      })
-    }),
-  )
-}
+>()("rata-cli/api/label/LabelService") {}
+
+const layer = Layer.effect(
+  LabelService,
+  Effect.gen(function* labelServiceLayer() {
+    const gateway = yield* LinearGateway
+    const client = yield* LinearClient
+    const repoTeam = yield* RepoTeam
+    return LabelService.of({
+      ...makeLabelOperations(gateway, makeMutationRunner(client), repoTeam),
+      withKey: (apiKey) => {
+        const scoped = client.withKey(apiKey)
+        return makeLabelOperations(gateway.withKey(apiKey), makeMutationRunner(scoped), repoTeam)
+      },
+    })
+  }),
+)
 
 export {
   LabelCreateError,
@@ -235,4 +247,5 @@ export {
   LabelUpdateError,
   type LabelUpdateOptions,
   type LabelWriteError,
+  layer,
 }

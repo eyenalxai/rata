@@ -227,7 +227,9 @@ const teamShowSpec = defineCommand("show", {
   run: (input) =>
     Effect.gen(function* showTeam() {
       const repoConfig = yield* RepoConfigService
-      const linked = Option.getOrUndefined(yield* repoConfig.read(yield* currentDirectory))
+      const directory = yield* currentDirectory
+      const readConfig = yield* repoConfig.read(directory)
+      const linked = Option.getOrUndefined(readConfig)
       const ref = Option.isSome(input.ref) ? input.ref.value : linked?.team
       if (ref === undefined) {
         return yield* new TeamResolutionError({

@@ -82,7 +82,8 @@ const validateNamedFilters = Effect.fn("TrackerFilters.validateNames")(function*
     yield* resolveLabelName(resolver, context, options.label)
   }
   if (options.project !== undefined && !isUuid(options.project)) {
-    yield* requireName("project", options.project, yield* projectNames(gateway))
+    const names = yield* projectNames(gateway)
+    yield* requireName("project", options.project, names)
   }
 })
 

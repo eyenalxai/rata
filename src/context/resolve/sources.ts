@@ -21,8 +21,9 @@ type ContextSourcesDependencies = {
 
 const makeContextSources = ({ identity, loadViewer, repoConfig }: ContextSourcesDependencies) => {
   const locateRoot = Effect.fn("ContextResolver.locateRoot")(function* locateRepositoryRoot() {
+    const directory = yield* currentDirectory
     const location = yield* identity
-      .locate(yield* currentDirectory)
+      .locate(directory)
       .pipe(
         Effect.mapError((error) => new RepoConfigError({ message: error.message, cause: error })),
       )
@@ -34,7 +35,8 @@ const makeContextSources = ({ identity, loadViewer, repoConfig }: ContextSources
       if (!withTeam) {
         return Option.none<RepoConfig>()
       }
-      return yield* repoConfig.read(yield* currentDirectory)
+      const directory = yield* currentDirectory
+      return yield* repoConfig.read(directory)
     })
 
   const loadViewerFor = (options: ResolveOptions, profile: string, keyHash: string, now: number) =>

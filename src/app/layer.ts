@@ -4,26 +4,29 @@ import type { ChildProcessSpawner } from "effect/process"
 
 import { Layer } from "effect"
 
+import type { LinearClient } from "@/api/client"
+import type { Auth } from "@/config/auth"
 import type { Database } from "@/db/database"
+import type { LinearGateway } from "@/linear/gateway"
 
-import { LinearClient } from "@/api/client"
-import { LabelService } from "@/api/label"
-import { ProjectService } from "@/api/project"
-import { RepoTeam } from "@/api/repo-team"
-import { TeamService } from "@/api/team"
-import { Auth } from "@/config/auth"
-import { IssueDefaultsService } from "@/config/defaults"
-import { LinkService } from "@/config/link"
-import { RepoConfigService } from "@/config/repo"
-import { RepositoryIdentity } from "@/config/repo-identity"
-import { ContextResolver } from "@/context/resolve"
-import { LinearGateway } from "@/linear/gateway"
-import { ContextCache } from "@/local/context-cache"
-import { IssueApply } from "@/tracker/apply"
-import { IssuePublish } from "@/tracker/publish"
-import { IssueReader } from "@/tracker/read"
-import { IssueWorkflow } from "@/tracker/workflow"
-import { IssueWriter } from "@/tracker/write"
+import { layer as linearClientLayer } from "@/api/client"
+import { layer as labelServiceLayer } from "@/api/label"
+import { layer as projectServiceLayer } from "@/api/project"
+import { layer as repoTeamLayer } from "@/api/repo-team"
+import { layer as teamServiceLayer } from "@/api/team"
+import { layer as authLayer } from "@/config/auth"
+import { layer as issueDefaultsLayer } from "@/config/defaults"
+import { layer as linkLayer } from "@/config/link"
+import { layer as repoConfigLayer } from "@/config/repo"
+import { layer as repositoryIdentityLayer } from "@/config/repo-identity"
+import { layer as contextResolverLayer } from "@/context/resolve"
+import { layer as linearGatewayLayer } from "@/linear/gateway"
+import { layer as contextCacheLayer } from "@/local/context-cache"
+import { layer as issueApplyLayer } from "@/tracker/apply"
+import { layer as issuePublishLayer } from "@/tracker/publish"
+import { layer as issueReaderLayer } from "@/tracker/read"
+import { layer as issueWorkflowLayer } from "@/tracker/workflow"
+import { layer as issueWriterLayer } from "@/tracker/write"
 
 type PlatformServices =
   | FileSystem.FileSystem
@@ -47,40 +50,40 @@ const appLayer = (adapters: AppAdapters) => {
   const database = adapters.database.pipe(
     Layer.provide(Layer.mergeAll(adapters.platform, adapters.config)),
   )
-  const identity = RepositoryIdentity.layer.pipe(Layer.provide(adapters.platform))
-  const repoConfig = RepoConfigService.layer.pipe(
+  const identity = repositoryIdentityLayer.pipe(Layer.provide(adapters.platform))
+  const repoConfig = repoConfigLayer.pipe(
     Layer.provide(Layer.mergeAll(database, identity, adapters.platform)),
   )
-  const auth = Auth.layer.pipe(
+  const auth = authLayer.pipe(
     Layer.provide(Layer.mergeAll(repoConfig, database, adapters.platform)),
   )
   const gateway =
-    adapters.gateway ?? LinearGateway.layer.pipe(Layer.provide(Layer.mergeAll(auth, adapters.http)))
+    adapters.gateway ?? linearGatewayLayer.pipe(Layer.provide(Layer.mergeAll(auth, adapters.http)))
   const client =
     adapters.client === undefined
-      ? LinearClient.layer.pipe(Layer.provide(gateway))
+      ? linearClientLayer.pipe(Layer.provide(gateway))
       : adapters.client.pipe(Layer.provide(Layer.mergeAll(auth, adapters.http)))
-  const teams = TeamService.layer.pipe(Layer.provide(Layer.mergeAll(gateway, client)))
-  const contextCache = ContextCache.layer.pipe(Layer.provide(database))
-  const contextResolver = ContextResolver.layer.pipe(
+  const teams = teamServiceLayer.pipe(Layer.provide(Layer.mergeAll(gateway, client)))
+  const contextCache = contextCacheLayer.pipe(Layer.provide(database))
+  const contextResolver = contextResolverLayer.pipe(
     Layer.provide(Layer.mergeAll(auth, gateway, teams, repoConfig, identity, contextCache)),
   )
-  const repoTeam = RepoTeam.layer.pipe(Layer.provide(Layer.mergeAll(teams, repoConfig)))
-  const labels = LabelService.layer.pipe(Layer.provide(Layer.mergeAll(gateway, client, repoTeam)))
-  const projects = ProjectService.layer.pipe(
+  const repoTeam = repoTeamLayer.pipe(Layer.provide(Layer.mergeAll(teams, repoConfig)))
+  const labels = labelServiceLayer.pipe(Layer.provide(Layer.mergeAll(gateway, client, repoTeam)))
+  const projects = projectServiceLayer.pipe(
     Layer.provide(Layer.mergeAll(gateway, client, repoTeam)),
   )
-  const reader = IssueReader.layer.pipe(Layer.provide(Layer.mergeAll(gateway, contextResolver)))
-  const apply = IssueApply.layer.pipe(
+  const reader = issueReaderLayer.pipe(Layer.provide(Layer.mergeAll(gateway, contextResolver)))
+  const apply = issueApplyLayer.pipe(
     Layer.provide(Layer.mergeAll(gateway, contextResolver, reader)),
   )
-  const workflow = IssueWorkflow.layer.pipe(Layer.provide(Layer.mergeAll(reader, apply)))
-  const publish = IssuePublish.layer.pipe(Layer.provide(Layer.mergeAll(gateway, contextResolver)))
-  const writer = IssueWriter.layer.pipe(Layer.provide(Layer.mergeAll(gateway, contextResolver)))
-  const defaults = IssueDefaultsService.layer.pipe(
+  const workflow = issueWorkflowLayer.pipe(Layer.provide(Layer.mergeAll(reader, apply)))
+  const publish = issuePublishLayer.pipe(Layer.provide(Layer.mergeAll(gateway, contextResolver)))
+  const writer = issueWriterLayer.pipe(Layer.provide(Layer.mergeAll(gateway, contextResolver)))
+  const defaults = issueDefaultsLayer.pipe(
     Layer.provide(Layer.mergeAll(labels, repoConfig, repoTeam)),
   )
-  const link = LinkService.layer.pipe(
+  const link = linkLayer.pipe(
     Layer.provide(
       Layer.mergeAll(teams, labels, repoConfig, adapters.platform, auth, gateway, contextCache),
     ),

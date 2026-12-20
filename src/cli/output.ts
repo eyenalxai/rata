@@ -137,7 +137,10 @@ const writeTrackerError = (
         ...(options.debug === true ? [debugText(options.cause ?? report)] : []),
       ]
     })
-    yield* Effect.forEach(lines, (line) => Console.error(line), { discard: true })
+    yield* Effect.forEach(lines, (line) => Console.error(line), {
+      discard: true,
+      concurrency: 1,
+    })
     return { code: exitCodeOf(report.code) }
   })
 

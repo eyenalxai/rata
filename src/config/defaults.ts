@@ -100,105 +100,104 @@ const isNone = (value: string): boolean => Str.toLowerCase(value) === "none"
 class IssueDefaultsService extends Context.Service<
   IssueDefaultsService,
   IssueDefaultsServiceShape
->()("rata-cli/config/defaults/IssueDefaultsService") {
-  static readonly layer = Layer.effect(
-    IssueDefaultsService,
-    Effect.gen(function* issueDefaultsLayer() {
-      const repoConfig = yield* RepoConfigService
-      const repoTeam = yield* RepoTeam
-      const labels = yield* LabelService
+>()("rata-cli/config/defaults/IssueDefaultsService") {}
 
-      const readConfig = Effect.fn("IssueDefaults.readConfig")(function* readStoredConfig() {
-        return Option.getOrUndefined(yield* repoConfig.read(yield* currentDirectory))
-      })
+const layer = Layer.effect(
+  IssueDefaultsService,
+  Effect.gen(function* issueDefaultsLayer() {
+    const repoConfig = yield* RepoConfigService
+    const repoTeam = yield* RepoTeam
+    const labels = yield* LabelService
 
-      const show = readConfig().pipe(Effect.map(issueDefaults))
+    const readConfig = Effect.fn("IssueDefaults.readConfig")(function* readStoredConfig() {
+      const directory = yield* currentDirectory
+      const storedConfig = yield* repoConfig.read(directory)
+      return Option.getOrUndefined(storedConfig)
+    })
 
-      const requireLinkedConfig = Effect.fn("IssueDefaults.requireLinked")(function* linked() {
-        const config = yield* readConfig()
-        if (config === undefined || config.team === undefined) {
-          return yield* new TeamResolutionError({
-            message: "No repository link. Run `rata admin link --team <key>` first.",
-          })
+    const show = readConfig().pipe(Effect.map(issueDefaults))
+
+    const requireLinkedConfig = Effect.fn("IssueDefaults.requireLinked")(function* linked() {
+      const config = yield* readConfig()
+      if (config === undefined || config.team === undefined) {
+        return yield* new TeamResolutionError({
+          message: "No repository link. Run `rata admin link --team <key>` first.",
+        })
+      }
+      const teamId = yield* repoTeam.resolve()
+      const refreshed = yield* readConfig()
+      return { config: refreshed ?? config, teamId }
+    })
+
+    const resolveLabels = Effect.fn("IssueDefaults.resolveLabels")(function* resolveLabelNames(
+      teamId: TeamId,
+      names: readonly string[],
+    ) {
+      const resolved: string[] = []
+      const seen = new Set<string>()
+      for (const name of names) {
+        const label = yield* labels.byName(teamId, name)
+        if (!seen.has(label.id)) {
+          seen.add(label.id)
+          resolved.push(label.name)
         }
-        const teamId = yield* repoTeam.resolve()
-        const refreshed = yield* readConfig()
-        return { config: refreshed ?? config, teamId }
-      })
+      }
+      return resolved
+    })
 
-      const resolveLabels = Effect.fn("IssueDefaults.resolveLabels")(function* resolveLabelNames(
-        teamId: TeamId,
-        names: readonly string[],
-      ) {
-        const resolved: string[] = []
-        const seen = new Set<string>()
-        for (const name of names) {
-          const label = yield* labels.byName(teamId, name)
-          if (!seen.has(label.id)) {
-            seen.add(label.id)
-            resolved.push(label.name)
-          }
-        }
-        return resolved
-      })
+    const write = Effect.fn("IssueDefaults.write")(function* writeDefaults(
+      config: RepoConfig,
+      defaults: IssueDefaults,
+    ) {
+      const directory = yield* currentDirectory
+      yield* repoConfig.write(directory, configWithDefaults(config, defaults))
+    })
 
-      const write = Effect.fn("IssueDefaults.write")(function* writeDefaults(
-        config: RepoConfig,
-        defaults: IssueDefaults,
-      ) {
-        yield* repoConfig.write(yield* currentDirectory, configWithDefaults(config, defaults))
-      })
+    const set = Effect.fn("IssueDefaults.set")(function* setDefaults(options: SetDefaultsOptions) {
+      const { config, teamId } = yield* requireLinkedConfig()
+      const current = issueDefaults(config)
+      const resolvedLabels =
+        options.labels === undefined ? current.labels : yield* resolveLabels(teamId, options.labels)
+      const next: IssueDefaults = {
+        assignee:
+          options.assignee === undefined
+            ? current.assignee
+            : isNone(options.assignee)
+              ? null
+              : options.assignee,
+        labels: resolvedLabels,
+        priority:
+          options.priority === undefined
+            ? current.priority
+            : options.priority === "none"
+              ? null
+              : options.priority,
+      }
+      if (options.dryRun !== true) {
+        yield* write(config, next)
+      }
+      return next
+    })
 
-      const set = Effect.fn("IssueDefaults.set")(function* setDefaults(
-        options: SetDefaultsOptions,
-      ) {
-        const { config, teamId } = yield* requireLinkedConfig()
-        const current = issueDefaults(config)
-        const resolvedLabels =
-          options.labels === undefined
-            ? current.labels
-            : yield* resolveLabels(teamId, options.labels)
-        const next: IssueDefaults = {
-          assignee:
-            options.assignee === undefined
-              ? current.assignee
-              : isNone(options.assignee)
-                ? null
-                : options.assignee,
-          labels: resolvedLabels,
-          priority:
-            options.priority === undefined
-              ? current.priority
-              : options.priority === "none"
-                ? null
-                : options.priority,
-        }
-        if (options.dryRun !== true) {
-          yield* write(config, next)
-        }
-        return next
-      })
+    const unset = Effect.fn("IssueDefaults.unset")(function* unsetDefaults(
+      options: UnsetDefaultsOptions,
+    ) {
+      const config = yield* readConfig()
+      const current = issueDefaults(config)
+      const next: IssueDefaults = {
+        assignee: options.assignee ? null : current.assignee,
+        labels: options.labels ? [] : current.labels,
+        priority: options.priority ? null : current.priority,
+      }
+      if (options.dryRun !== true && config !== undefined) {
+        yield* write(config, next)
+      }
+      return next
+    })
 
-      const unset = Effect.fn("IssueDefaults.unset")(function* unsetDefaults(
-        options: UnsetDefaultsOptions,
-      ) {
-        const config = yield* readConfig()
-        const current = issueDefaults(config)
-        const next: IssueDefaults = {
-          assignee: options.assignee ? null : current.assignee,
-          labels: options.labels ? [] : current.labels,
-          priority: options.priority ? null : current.priority,
-        }
-        if (options.dryRun !== true && config !== undefined) {
-          yield* write(config, next)
-        }
-        return next
-      })
-
-      return IssueDefaultsService.of({ set, show, unset })
-    }),
-  )
-}
+    return IssueDefaultsService.of({ set, show, unset })
+  }),
+)
 
 export {
   type DefaultsDocument,
@@ -206,4 +205,5 @@ export {
   formatDefaults,
   type IssueDefaultsError,
   IssueDefaultsService,
+  layer,
 }

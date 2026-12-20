@@ -5,25 +5,25 @@ import type { Section } from "@/domain/section"
 import { normalizeLineEndings } from "@/domain/body/text"
 import { isSectionLevel } from "@/domain/section"
 
-class SectionNotFoundError extends Schema.TaggedError<SectionNotFoundError>()(
-  "SectionNotFoundError",
-  {
-    code: Schema.tag("not_found"),
-    heading: Schema.String,
-    available: Schema.Array(Schema.String),
-    message: Schema.String,
-  },
-) {}
+class SectionNotFoundError extends Schema.TaggedError<
+  SectionNotFoundError,
+  { readonly brand: unique symbol }
+>()("SectionNotFoundError", {
+  code: Schema.tag("not_found"),
+  heading: Schema.String,
+  available: Schema.Array(Schema.String),
+  message: Schema.String,
+}) {}
 
-class SectionAmbiguousError extends Schema.TaggedError<SectionAmbiguousError>()(
-  "SectionAmbiguousError",
-  {
-    code: Schema.tag("ambiguous"),
-    heading: Schema.String,
-    lines: Schema.Array(Schema.Finite),
-    message: Schema.String,
-  },
-) {}
+class SectionAmbiguousError extends Schema.TaggedError<
+  SectionAmbiguousError,
+  { readonly brand: unique symbol }
+>()("SectionAmbiguousError", {
+  code: Schema.tag("ambiguous"),
+  heading: Schema.String,
+  lines: Schema.Array(Schema.Finite),
+  message: Schema.String,
+}) {}
 
 type SectionLookupError = SectionNotFoundError | SectionAmbiguousError
 

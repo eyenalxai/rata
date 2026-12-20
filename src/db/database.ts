@@ -18,11 +18,14 @@ import {
   Scope,
 } from "effect"
 
-class DatabaseError extends Schema.TaggedError<DatabaseError>()("DatabaseError", {
-  code: Schema.tag("internal"),
-  message: Schema.String,
-  cause: Schema.optional(Schema.Defect()),
-}) {}
+class DatabaseError extends Schema.TaggedError<DatabaseError, { readonly brand: unique symbol }>()(
+  "DatabaseError",
+  {
+    code: Schema.tag("internal"),
+    message: Schema.String,
+    cause: Schema.optional(Schema.Defect()),
+  },
+) {}
 
 type OpenDatabase = {
   readonly file: string
@@ -126,24 +129,24 @@ const openDatabase = (
     return { drizzle, file }
   })
 
-class Database extends Context.Service<Database, DatabaseShape>()("rata-cli/db/database") {
-  static readonly layer = Layer.effect(
-    Database,
-    Effect.gen(function* databaseLayer() {
-      const fs = yield* FileSystem.FileSystem
-      const path = yield* Path.Path
-      const scope = yield* Scope.make("sequential")
-      yield* Effect.addFinalizer(() => Scope.close(scope, Exit.void))
-      const file = yield* Effect.result(resolveDatabaseFile(path))
-      const open = Effect.gen(function* openStoredDatabase() {
-        if (Result.isFailure(file)) {
-          return yield* file.failure
-        }
-        return yield* openDatabase(fs, path, file.success, scope)
-      })
-      return Database.of({ open: yield* Effect.cached(open) })
-    }),
-  )
-}
+class Database extends Context.Service<Database, DatabaseShape>()("rata-cli/db/database") {}
 
-export { Database, DatabaseError, migrationsCandidates, type OpenDatabase }
+const layer = Layer.effect(
+  Database,
+  Effect.gen(function* databaseLayer() {
+    const fs = yield* FileSystem.FileSystem
+    const path = yield* Path.Path
+    const scope = yield* Scope.make("sequential")
+    yield* Effect.addFinalizer(() => Scope.close(scope, Exit.void))
+    const file = yield* Effect.result(resolveDatabaseFile(path))
+    const open = Effect.gen(function* openStoredDatabase() {
+      if (Result.isFailure(file)) {
+        return yield* file.failure
+      }
+      return yield* openDatabase(fs, path, file.success, scope)
+    })
+    return Database.of({ open: yield* Effect.cached(open) })
+  }),
+)
+
+export { Database, DatabaseError, layer, migrationsCandidates, type OpenDatabase }

@@ -6,7 +6,7 @@ import { migrate } from "drizzle-orm/effect-sqlite-bun/migrator"
 import { ConfigProvider, Effect, FileSystem, Layer, Path } from "effect"
 import path from "node:path"
 
-import { Database, migrationsCandidates } from "@/db/database"
+import { Database, layer as databaseServiceLayer, migrationsCandidates } from "@/db/database"
 import { profiles, repositories } from "@/db/schema"
 
 const migrationsFolder = path.resolve(import.meta.dir, "../drizzle")
@@ -15,7 +15,7 @@ const permissionBits = (mode: number) => mode % 0o1000
 
 const databaseLayer = (env: Record<string, string>) =>
   Layer.merge(
-    Database.layer.pipe(
+    databaseServiceLayer.pipe(
       Layer.provide(platformLayer),
       Layer.provide(ConfigProvider.layer(ConfigProvider.fromEnvRecord(env))),
     ),

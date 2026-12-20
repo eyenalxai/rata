@@ -24,7 +24,7 @@ const specFor = (spec: OutputSpecs, kind: OutputSpec["kind"]): OutputSpec | unde
 }
 
 const writeLines = (lines: readonly string[]): Effect.Effect<void> =>
-  Effect.forEach(lines, writeLine, { discard: true })
+  Effect.forEach(lines, writeLine, { discard: true, concurrency: 1 })
 
 const valueAt = (value: unknown, path: readonly string[]): unknown => {
   let current = value
@@ -84,7 +84,8 @@ const renderResource = (
       options.select,
       spec.select?.at ?? [],
     )
-    yield* writeLine(yield* jsonText(selected))
+    const text = yield* jsonText(selected)
+    yield* writeLine(text)
   })
 
 const renderCollection = (
@@ -100,7 +101,8 @@ const renderCollection = (
     const items = yield* selectItems(options.select, spec.shape, output.items).pipe(
       Effect.mapError(toTrackerError),
     )
-    yield* writeLine(yield* jsonText({ [output.key]: items, pageInfo: output.pageInfo }))
+    const text = yield* jsonText({ [output.key]: items, pageInfo: output.pageInfo })
+    yield* writeLine(text)
   })
 
 const renderOutput = (

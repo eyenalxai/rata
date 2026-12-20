@@ -20,15 +20,18 @@ const collectWorkspaces = Effect.fn("Workspace.collect")(function* collectWorksp
   const auth = yield* Auth
   const gateway = yield* LinearGateway
   const profiles = yield* auth.profiles
-  return yield* Effect.forEach(profiles, (profile) =>
-    gateway.viewerWithKey(profile.apiKey).pipe(
-      Effect.result,
-      Effect.map((result): WorkspaceEntry => ({
-        name: profile.name,
-        default: profile.isDefault,
-        result,
-      })),
-    ),
+  return yield* Effect.forEach(
+    profiles,
+    (profile) =>
+      gateway.viewerWithKey(profile.apiKey).pipe(
+        Effect.result,
+        Effect.map((result): WorkspaceEntry => ({
+          name: profile.name,
+          default: profile.isDefault,
+          result,
+        })),
+      ),
+    { concurrency: 1 },
   )
 })
 

@@ -52,7 +52,8 @@ const configAction = (
 
 const repositoryRoot = Effect.fn("Cli.Config.repositoryRoot")(function* repositoryRootEffect() {
   const identity = yield* RepositoryIdentity
-  const location = yield* identity.locate(yield* currentDirectory)
+  const directory = yield* currentDirectory
+  const location = yield* identity.locate(directory)
   return location.root
 })
 
@@ -73,7 +74,8 @@ const configShowSpec = defineCommand("show", {
   run: () =>
     Effect.gen(function* showDefaults() {
       const service = yield* IssueDefaultsService
-      const document = defaultsDocument(yield* service.show)
+      const shown = yield* service.show
+      const document = defaultsDocument(shown)
       return {
         kind: "resource",
         value: { defaults: document },
@@ -116,10 +118,11 @@ const configSetSpec = defineCommand("set", {
         })
       }
       const service = yield* IssueDefaultsService
+      const priority = yield* resolvePriority(input.priority)
       const defaults = yield* service.set({
         assignee: Option.getOrUndefined(input.assignee),
         labels: Option.getOrUndefined(input.label),
-        priority: Option.getOrUndefined(yield* resolvePriority(input.priority)),
+        priority: Option.getOrUndefined(priority),
         dryRun: control.dryRun,
       })
       const document = defaultsDocument(defaults)

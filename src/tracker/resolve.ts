@@ -108,7 +108,9 @@ const resolveLabels = Effect.fn("Tracker.resolveLabels")(function* resolveTracke
     return []
   }
   const resolved = yield* resolver.resolveNames(context, { labels: names })
-  return yield* Effect.forEach(names, (name) => resolvedName(resolved.labels, name))
+  return yield* Effect.forEach(names, (name) => resolvedName(resolved.labels, name), {
+    concurrency: 1,
+  })
 })
 
 export {

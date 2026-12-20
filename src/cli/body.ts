@@ -1,6 +1,9 @@
 import { Effect, FileSystem, Option, Schema, Stdio, Stream, String as Str } from "effect"
 
-class BodyInputError extends Schema.TaggedError<BodyInputError>()("BodyInputError", {
+class BodyInputError extends Schema.TaggedError<
+  BodyInputError,
+  { readonly brand: unique symbol }
+>()("BodyInputError", {
   code: Schema.tag("validation"),
   message: Schema.String,
   cause: Schema.optional(Schema.Defect()),
@@ -38,7 +41,8 @@ const resolveBody = Effect.fn("Cli.Body.resolveBody")(function* resolveBody(
     return Option.none<string>()
   }
   if (bodyFile.value === "-") {
-    return Option.some(yield* readStandardInput())
+    const text = yield* readStandardInput()
+    return Option.some(text)
   }
   const fs = yield* FileSystem.FileSystem
   const text = yield* fs

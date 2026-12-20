@@ -145,15 +145,6 @@ const disabledEffectRules: RuleConfig = {
   // Effect v4 marks the modules that rata exports in its types as unstable as a
   // whole, so their public surfaces trip this maintainer rule.
   "effecttsgo/api-stability-leak": "off",
-  // These wait for the schema brand and error payload fixes.
-  "effecttsgo/schema-class-missing-brand": "off",
-  "effecttsgo/error-payload-shadows-name": "off",
-  // These wait for the generator, concurrency and layer wiring fixes.
-  "effecttsgo/yield-in-call-argument": "off",
-  "effecttsgo/missing-concurrency-option": "off",
-  "effecttsgo/provide-merge-all-to-array": "off",
-  "effecttsgo/for-loop-push-to-for-each": "off",
-  "effecttsgo/no-static-layer-on-service": "off",
 }
 
 const ignorePatterns = [

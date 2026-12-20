@@ -55,7 +55,7 @@ const samples: Record<ErrorCode, CodedError> = {
   usage: new TrackerError({ code: "usage", message: "bad flag", hint: null }),
   validation: new InvalidIssueRef({ input: "x", message: "bad ref" }),
   not_linked: new TeamResolutionError({ message: "no team" }),
-  ambiguous: new ProjectNameAmbiguousError({ name: "Tracker", message: "two projects" }),
+  ambiguous: new ProjectNameAmbiguousError({ projectName: "Tracker", message: "two projects" }),
   not_found: new ProjectNotFoundError({ ref: "Tracker", message: "no project" }),
   conflict: new ConflictError({ expected: "a", current: "b", message: "The issue changed." }),
   auth: new LinearAuthError({ code: "auth", message: "rejected", status: 401 }),

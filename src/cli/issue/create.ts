@@ -139,6 +139,7 @@ const createSpec = defineCommand("create", {
       const context = yield* resolveIssueContext({ requireTeam: true, team, viewer: false })
       const body = yield* control.readBody
       const writer = yield* IssueWriter
+      const priority = yield* resolvePriority(input.priority)
       const options: IssueCreateOptions = {
         title: input.title,
         body: Option.getOrUndefined(body),
@@ -148,7 +149,7 @@ const createSpec = defineCommand("create", {
         project: Option.getOrUndefined(input.project),
         state: Option.getOrUndefined(input.state),
         assignee: Option.getOrUndefined(input.assignee),
-        priority: Option.getOrUndefined(yield* resolvePriority(input.priority)),
+        priority: Option.getOrUndefined(priority),
         waitSeconds: 0,
       }
       if (control.dryRun) {

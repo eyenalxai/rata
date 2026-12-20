@@ -16,7 +16,10 @@ import { ErrorCodeSchema } from "@/domain/error"
 const sectionBatchReasons = ["missing", "duplicate", "overlap", "empty"] as const
 type SectionBatchReason = (typeof sectionBatchReasons)[number]
 
-class SectionBatchError extends Schema.TaggedError<SectionBatchError>()("SectionBatchError", {
+class SectionBatchError extends Schema.TaggedError<
+  SectionBatchError,
+  { readonly brand: unique symbol }
+>()("SectionBatchError", {
   code: ErrorCodeSchema,
   reason: Schema.Literals(sectionBatchReasons),
   heading: Schema.String,

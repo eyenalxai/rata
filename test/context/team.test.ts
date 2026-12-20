@@ -212,7 +212,8 @@ describe("ContextResolver resolution", () => {
         const context = yield* ContextResolver
         const repoConfig = yield* RepoConfigService
         const resolved = yield* context.resolve({})
-        const stored = yield* repoConfig.read(yield* currentDirectory)
+        const directory = yield* currentDirectory
+        const stored = yield* repoConfig.read(directory)
         return { resolved, stored }
       }),
       { repositories: [{ key: process.cwd(), team: "RAT", teamId: staleUuid }] },
@@ -240,7 +241,8 @@ describe("ContextResolver resolution", () => {
         const context = yield* ContextResolver
         const repoConfig = yield* RepoConfigService
         const resolved = yield* context.resolve({})
-        const stored = yield* repoConfig.read(yield* currentDirectory)
+        const directory = yield* currentDirectory
+        const stored = yield* repoConfig.read(directory)
         return { resolved, stored }
       }),
       {
@@ -275,9 +277,11 @@ describe("ContextResolver resolution", () => {
           name: Option.none(),
           timezone: Option.none(),
         })
-        const afterLink = yield* repoConfig.read(yield* currentDirectory)
+        const afterLinkDirectory = yield* currentDirectory
+        const afterLink = yield* repoConfig.read(afterLinkDirectory)
         const resolved = yield* context.resolve({})
-        const afterRead = yield* repoConfig.read(yield* currentDirectory)
+        const afterReadDirectory = yield* currentDirectory
+        const afterRead = yield* repoConfig.read(afterReadDirectory)
         return { afterLink, afterRead, resolved }
       }),
       {
@@ -306,7 +310,8 @@ describe("ContextResolver resolution", () => {
         const context = yield* ContextResolver
         const repoConfig = yield* RepoConfigService
         const resolved = yield* context.resolve({})
-        const stored = yield* repoConfig.read(yield* currentDirectory)
+        const directory = yield* currentDirectory
+        const stored = yield* repoConfig.read(directory)
         return { resolved, stored }
       }),
       {
@@ -344,7 +349,8 @@ describe("ContextResolver resolution", () => {
           timezone: Option.none(),
         })
         const resolved = yield* context.resolve({})
-        const stored = yield* repoConfig.read(yield* currentDirectory)
+        const directory = yield* currentDirectory
+        const stored = yield* repoConfig.read(directory)
         return { resolved, stored }
       }),
       {

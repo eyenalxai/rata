@@ -88,12 +88,16 @@ const drainNodeConnection = <Node, Item>(input: {
       }),
       input.fetchPage,
     )
-    return yield* Effect.forEach(input.nodes, (node) => {
-      const items = collected.get(input.idOf(node))
-      return items === undefined
-        ? Effect.fail(malformedPayload())
-        : Effect.succeed(input.update(node, items))
-    })
+    return yield* Effect.forEach(
+      input.nodes,
+      (node) => {
+        const items = collected.get(input.idOf(node))
+        return items === undefined
+          ? Effect.fail(malformedPayload())
+          : Effect.succeed(input.update(node, items))
+      },
+      { concurrency: 1 },
+    )
   })
 
 const rebuildChildren = <
@@ -104,16 +108,23 @@ const rebuildChildren = <
   drained: readonly Item[],
 ): Effect.Effect<readonly Node[], LinearApiError> => {
   const byId = new Map(Arr.map(drained, (child): readonly [IssueId, Item] => [child.id, child]))
-  return Effect.forEach(nodes, (node) =>
-    Effect.forEach(node.children.nodes, (child) => {
-      const found = byId.get(child.id)
-      return found === undefined ? Effect.fail(malformedPayload()) : Effect.succeed(found)
-    }).pipe(
-      Effect.map((children) => ({
-        ...node,
-        children: { nodes: children, pageInfo: lastPageInfo },
-      })),
-    ),
+  return Effect.forEach(
+    nodes,
+    (node) =>
+      Effect.forEach(
+        node.children.nodes,
+        (child) => {
+          const found = byId.get(child.id)
+          return found === undefined ? Effect.fail(malformedPayload()) : Effect.succeed(found)
+        },
+        { concurrency: 1 },
+      ).pipe(
+        Effect.map((children) => ({
+          ...node,
+          children: { nodes: children, pageInfo: lastPageInfo },
+        })),
+      ),
+    { concurrency: 1 },
   )
 }
 

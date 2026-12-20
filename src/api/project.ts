@@ -54,149 +54,148 @@ type ProjectServiceShape = {
 
 class ProjectService extends Context.Service<ProjectService, ProjectServiceShape>()(
   "rata-cli/api/project/ProjectService",
-) {
-  static readonly layer = Layer.effect(
-    ProjectService,
-    Effect.gen(function* projectServiceLayer() {
-      const gateway = yield* LinearGateway
-      const client = yield* LinearClient
-      const repoTeam = yield* RepoTeam
-      const mutations = makeMutationRunner(client)
+) {}
 
-      const list = Effect.fn("ProjectService.list")(function* listProjects(
-        options: ProjectListOptions,
-      ) {
-        return yield* gateway.project.list(options)
-      })
+const layer = Layer.effect(
+  ProjectService,
+  Effect.gen(function* projectServiceLayer() {
+    const gateway = yield* LinearGateway
+    const client = yield* LinearClient
+    const repoTeam = yield* RepoTeam
+    const mutations = makeMutationRunner(client)
 
-      const projectById = Effect.fn("ProjectService.projectById")(function* projectById(
-        id: ProjectId,
-      ) {
-        return yield* gateway.project.byId(id)
-      })
+    const list = Effect.fn("ProjectService.list")(function* listProjects(
+      options: ProjectListOptions,
+    ) {
+      return yield* gateway.project.list(options)
+    })
 
-      const allByName = Effect.fn("ProjectService.allByName")(function* allByName(name: string) {
-        const all = yield* collectConnection((after) =>
-          list({ after, limit: pageSize, includeArchived: true }),
-        )
-        return Arr.filter(all, (project) => Str.toLowerCase(project.name) === Str.toLowerCase(name))
-      })
+    const projectById = Effect.fn("ProjectService.projectById")(function* projectById(
+      id: ProjectId,
+    ) {
+      return yield* gateway.project.byId(id)
+    })
 
-      const resolveProject = Effect.fn("ProjectService.resolveProject")(function* resolveProject<E>(
-        ref: string,
-        state: "live" | "trashed",
-        wrongState: (project: Project) => E,
-      ): Effect.fn.Return<
-        Project,
-        LinearApiError | ProjectNotFoundError | ProjectNameAmbiguousError | E
-      > {
-        const wantTrashed = state === "trashed"
-        if (isUuid(ref)) {
-          const project = yield* projectById(projectId(ref))
-          if (project === undefined) {
-            return yield* new ProjectNotFoundError({
-              ref,
-              message: `No project with id ${ref}. Run \`rata admin project list\` to see the projects.`,
-            })
-          }
-          if (project.trashed !== wantTrashed) {
-            return yield* Effect.fail(wrongState(project))
-          }
-          return project
-        }
-        const matches = yield* allByName(ref)
-        const wanted = Arr.filter(matches, (project) => project.trashed === wantTrashed)
-        if (wanted.length > 1) {
-          return yield* new ProjectNameAmbiguousError({
-            name: ref,
-            message: `More than one ${state} project is named ${ref}. Pass the project UUID instead.`,
-          })
-        }
-        const match = wanted[0]
-        if (match === undefined) {
-          const other = matches[0]
-          if (other !== undefined) {
-            return yield* Effect.fail(wrongState(other))
-          }
+    const allByName = Effect.fn("ProjectService.allByName")(function* allByName(name: string) {
+      const all = yield* collectConnection((after) =>
+        list({ after, limit: pageSize, includeArchived: true }),
+      )
+      return Arr.filter(all, (project) => Str.toLowerCase(project.name) === Str.toLowerCase(name))
+    })
+
+    const resolveProject = Effect.fn("ProjectService.resolveProject")(function* resolveProject<E>(
+      ref: string,
+      state: "live" | "trashed",
+      wrongState: (project: Project) => E,
+    ): Effect.fn.Return<
+      Project,
+      LinearApiError | ProjectNotFoundError | ProjectNameAmbiguousError | E
+    > {
+      const wantTrashed = state === "trashed"
+      if (isUuid(ref)) {
+        const project = yield* projectById(projectId(ref))
+        if (project === undefined) {
           return yield* new ProjectNotFoundError({
             ref,
-            message: `No project named ${ref}. Run \`rata admin project list\` to see the projects.`,
+            message: `No project with id ${ref}. Run \`rata admin project list\` to see the projects.`,
           })
         }
-        return match
-      })
-
-      const resolve = Effect.fn("ProjectService.resolve")(function* resolveLive(ref: string) {
-        return yield* resolveProject(ref, "live", alreadyDeletedError)
-      })
-
-      const resolveTrashed = Effect.fn("ProjectService.resolveTrashed")(
-        function* resolveTrashedProject(ref: string) {
-          return yield* resolveProject(ref, "trashed", notDeletedError)
-        },
-      )
-
-      const deleteProject = Effect.fn("ProjectService.delete")(function* deleteProject(
-        project: Project,
-      ) {
-        const deleted = yield* mutations.run({
-          document: projectDeleteMutation,
-          variables: { id: project.id },
-          response: Schema.Struct({ projectDelete: ProjectArchivePayload }),
-          select: (payload) =>
-            mutationValue(payload.projectDelete.success, payload.projectDelete.entity),
-          message: `Linear did not delete the project ${project.name}.`,
-        })
-        return { id: deleted.id, name: deleted.name }
-      })
-
-      const restoreProject = Effect.fn("ProjectService.restore")(function* restoreProject(
-        project: Project,
-      ) {
-        const restored = yield* mutations.run({
-          document: projectUnarchiveMutation,
-          variables: { id: project.id },
-          response: Schema.Struct({ projectUnarchive: ProjectArchivePayload }),
-          select: (payload) =>
-            mutationValue(payload.projectUnarchive.success, payload.projectUnarchive.entity),
-          message: `Linear did not restore the project ${project.name}.`,
-        })
-        return { id: restored.id, name: restored.name }
-      })
-
-      const create = Effect.fn("ProjectService.create")(function* createProject(
-        options: ProjectCreateOptions,
-      ) {
-        const requested =
-          options.teams !== undefined && options.teams.length > 0 ? options.teams : []
-        const teamIds =
-          requested.length > 0
-            ? yield* Effect.forEach(requested, (team) => repoTeam.resolve(team))
-            : [yield* repoTeam.resolve()]
-        const input: Record<string, unknown> = { name: options.name, teamIds }
-        if (options.description !== undefined) {
-          input.description = options.description
+        if (project.trashed !== wantTrashed) {
+          return yield* Effect.fail(wrongState(project))
         }
-        return yield* mutations.run({
-          document: projectCreateMutation,
-          variables: { input },
-          response: Schema.Struct({ projectCreate: ProjectCreatePayload }),
-          select: (payload) =>
-            mutationValue(payload.projectCreate.success, payload.projectCreate.project),
-          message: `Linear did not create the project ${options.name}.`,
+        return project
+      }
+      const matches = yield* allByName(ref)
+      const wanted = Arr.filter(matches, (project) => project.trashed === wantTrashed)
+      if (wanted.length > 1) {
+        return yield* new ProjectNameAmbiguousError({
+          projectName: ref,
+          message: `More than one ${state} project is named ${ref}. Pass the project UUID instead.`,
         })
-      })
+      }
+      const match = wanted[0]
+      if (match === undefined) {
+        const other = matches[0]
+        if (other !== undefined) {
+          return yield* Effect.fail(wrongState(other))
+        }
+        return yield* new ProjectNotFoundError({
+          ref,
+          message: `No project named ${ref}. Run \`rata admin project list\` to see the projects.`,
+        })
+      }
+      return match
+    })
 
-      return ProjectService.of({
-        create,
-        delete: deleteProject,
-        list,
-        resolve,
-        resolveTrashed,
-        restore: restoreProject,
-      })
-    }),
-  )
-}
+    const resolve = Effect.fn("ProjectService.resolve")(function* resolveLive(ref: string) {
+      return yield* resolveProject(ref, "live", alreadyDeletedError)
+    })
 
-export { ProjectService }
+    const resolveTrashed = Effect.fn("ProjectService.resolveTrashed")(
+      function* resolveTrashedProject(ref: string) {
+        return yield* resolveProject(ref, "trashed", notDeletedError)
+      },
+    )
+
+    const deleteProject = Effect.fn("ProjectService.delete")(function* deleteProject(
+      project: Project,
+    ) {
+      const deleted = yield* mutations.run({
+        document: projectDeleteMutation,
+        variables: { id: project.id },
+        response: Schema.Struct({ projectDelete: ProjectArchivePayload }),
+        select: (payload) =>
+          mutationValue(payload.projectDelete.success, payload.projectDelete.entity),
+        message: `Linear did not delete the project ${project.name}.`,
+      })
+      return { id: deleted.id, name: deleted.name }
+    })
+
+    const restoreProject = Effect.fn("ProjectService.restore")(function* restoreProject(
+      project: Project,
+    ) {
+      const restored = yield* mutations.run({
+        document: projectUnarchiveMutation,
+        variables: { id: project.id },
+        response: Schema.Struct({ projectUnarchive: ProjectArchivePayload }),
+        select: (payload) =>
+          mutationValue(payload.projectUnarchive.success, payload.projectUnarchive.entity),
+        message: `Linear did not restore the project ${project.name}.`,
+      })
+      return { id: restored.id, name: restored.name }
+    })
+
+    const create = Effect.fn("ProjectService.create")(function* createProject(
+      options: ProjectCreateOptions,
+    ) {
+      const requested = options.teams !== undefined && options.teams.length > 0 ? options.teams : []
+      const teamIds =
+        requested.length > 0
+          ? yield* Effect.forEach(requested, (team) => repoTeam.resolve(team), { concurrency: 1 })
+          : [yield* repoTeam.resolve()]
+      const input: Record<string, unknown> = { name: options.name, teamIds }
+      if (options.description !== undefined) {
+        input.description = options.description
+      }
+      return yield* mutations.run({
+        document: projectCreateMutation,
+        variables: { input },
+        response: Schema.Struct({ projectCreate: ProjectCreatePayload }),
+        select: (payload) =>
+          mutationValue(payload.projectCreate.success, payload.projectCreate.project),
+        message: `Linear did not create the project ${options.name}.`,
+      })
+    })
+
+    return ProjectService.of({
+      create,
+      delete: deleteProject,
+      list,
+      resolve,
+      resolveTrashed,
+      restore: restoreProject,
+    })
+  }),
+)
+
+export { layer, ProjectService }

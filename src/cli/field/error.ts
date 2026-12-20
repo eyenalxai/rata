@@ -1,6 +1,9 @@
 import { Schema } from "effect"
 
-class FieldSelectionError extends Schema.TaggedError<FieldSelectionError>()("FieldSelectionError", {
+class FieldSelectionError extends Schema.TaggedError<
+  FieldSelectionError,
+  { readonly brand: unique symbol }
+>()("FieldSelectionError", {
   code: Schema.tag("validation"),
   message: Schema.String,
   hint: Schema.optional(Schema.String),

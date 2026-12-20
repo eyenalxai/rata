@@ -2,7 +2,7 @@ import type { Duration } from "effect"
 import type { HttpClient } from "effect/http"
 
 import { describe, expect, test } from "bun:test"
-import { Clock, ConfigProvider, Effect, Fiber, Layer, Option, Redacted, Schema } from "effect"
+import { Clock, ConfigProvider, Effect, Fiber, Option, Redacted, Schema } from "effect"
 import { HttpClient as HttpClientModule, HttpClientError, HttpClientResponse } from "effect/http"
 import { TestClock } from "effect/testing"
 
@@ -65,7 +65,8 @@ const runUnitFailure = (http: HttpClient.HttpClient) =>
 const clockedHttp = (retryAfter: string, times: number[]): HttpClient.HttpClient =>
   HttpClientModule.make((request) =>
     Effect.gen(function* recordRequest() {
-      times.push(yield* Clock.currentTimeMillis)
+      const now = yield* Clock.currentTimeMillis
+      times.push(now)
       return HttpClientResponse.fromWeb(
         request,
         jsonResponse({ errors: [{ message: "slow down" }] }, 429, { "retry-after": retryAfter }),
@@ -91,7 +92,7 @@ const runClockedMutation = async (
     )
     yield* TestClock.adjust(adjustment)
     return yield* Fiber.join(fiber)
-  }).pipe(Effect.provide(Layer.mergeAll(TestClock.layer(), clockConfig)), Effect.runPromise)
+  }).pipe(Effect.provide([TestClock.layer(), clockConfig]), Effect.runPromise)
   return { outcome, times }
 }
 
@@ -218,12 +219,10 @@ describe("mutation runner", () => {
       yield* TestClock.adjust("2 minutes")
       return yield* Fiber.join(fiber)
     }).pipe(
-      Effect.provide(
-        Layer.mergeAll(
-          TestClock.layer(),
-          ConfigProvider.layer(ConfigProvider.fromEnvRecord({ RATA_LINEAR_TIMEOUT: "5 seconds" })),
-        ),
-      ),
+      Effect.provide([
+        TestClock.layer(),
+        ConfigProvider.layer(ConfigProvider.fromEnvRecord({ RATA_LINEAR_TIMEOUT: "5 seconds" })),
+      ]),
       Effect.runPromise,
     )
     expect(Option.isSome(outcome)).toBe(true)

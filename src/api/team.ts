@@ -15,13 +15,19 @@ import { DeletePayload, TeamWritePayload } from "@/linear/decode/team"
 import { LinearGateway } from "@/linear/gateway"
 import { makeMutationRunner, mutationValue } from "@/linear/mutation"
 
-class TeamNotFoundError extends Schema.TaggedError<TeamNotFoundError>()("TeamNotFoundError", {
+class TeamNotFoundError extends Schema.TaggedError<
+  TeamNotFoundError,
+  { readonly brand: unique symbol }
+>()("TeamNotFoundError", {
   code: Schema.tag("not_found"),
   key: Schema.String,
   message: Schema.String,
 }) {}
 
-class TeamResolutionError extends Schema.TaggedError<TeamResolutionError>()("TeamResolutionError", {
+class TeamResolutionError extends Schema.TaggedError<
+  TeamResolutionError,
+  { readonly brand: unique symbol }
+>()("TeamResolutionError", {
   code: Schema.tag("not_linked"),
   message: Schema.String,
 }) {}
@@ -167,25 +173,26 @@ const makeTeamOperations = (
 
 class TeamService extends Context.Service<TeamService, TeamServiceShape>()(
   "rata-cli/api/team/TeamService",
-) {
-  static readonly layer = Layer.effect(
-    TeamService,
-    Effect.gen(function* teamServiceLayer() {
-      const gateway = yield* LinearGateway
-      const client = yield* LinearClient
-      return TeamService.of({
-        ...makeTeamOperations(gateway, makeMutationRunner(client)),
-        withKey: (apiKey) => {
-          const scoped = client.withKey(apiKey)
-          return makeTeamOperations(gateway.withKey(apiKey), makeMutationRunner(scoped))
-        },
-      })
-    }),
-  )
-}
+) {}
+
+const layer = Layer.effect(
+  TeamService,
+  Effect.gen(function* teamServiceLayer() {
+    const gateway = yield* LinearGateway
+    const client = yield* LinearClient
+    return TeamService.of({
+      ...makeTeamOperations(gateway, makeMutationRunner(client)),
+      withKey: (apiKey) => {
+        const scoped = client.withKey(apiKey)
+        return makeTeamOperations(gateway.withKey(apiKey), makeMutationRunner(scoped))
+      },
+    })
+  }),
+)
 
 export {
   type DeletedTeam,
+  layer,
   type TeamCreateOptions,
   TeamNotFoundError,
   type TeamOperations,

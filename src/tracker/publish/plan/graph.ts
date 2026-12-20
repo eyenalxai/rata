@@ -67,8 +67,11 @@ const resolveReferences = Effect.fn("IssuePublish.resolveReferences")(function* 
   dependencies: PublishDependencies,
   tokens: readonly string[],
 ): Effect.fn.Return<ReadonlyMap<string, IssueId>, PublishPlanError> {
-  const entries = yield* Effect.forEach(tokens, (token) =>
-    dependencies.resolvers.resolveIssueId(token).pipe(Effect.map((id) => [token, id] as const)),
+  const entries = yield* Effect.forEach(
+    tokens,
+    (token) =>
+      dependencies.resolvers.resolveIssueId(token).pipe(Effect.map((id) => [token, id] as const)),
+    { concurrency: 1 },
   )
   return new Map(entries)
 })
