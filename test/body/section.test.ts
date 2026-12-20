@@ -1,10 +1,15 @@
 import { describe, expect, test } from "bun:test"
 import { Array as Arr, Result } from "effect"
 
-import { parseSections, readSection } from "@/domain/body/section"
 import { editSections, SectionBatchError } from "@/domain/body/section/batch"
 import { appendSection, replaceSection } from "@/domain/body/section/edit"
-import { SectionAmbiguousError, SectionNotFoundError } from "@/domain/body/section/model"
+import {
+  parseBody,
+  publicSection,
+  resolveSection,
+  SectionAmbiguousError,
+  SectionNotFoundError,
+} from "@/domain/body/section/model"
 
 const success = (result: Result.Result<string, unknown>): string => {
   if (Result.isFailure(result)) {
@@ -20,14 +25,14 @@ const failure = (result: Result.Result<unknown, unknown>): unknown => {
   return result.failure
 }
 
-describe("parseSections", () => {
+describe("parseBody", () => {
   test("reads ATX headings and ignores setext and unterminated heading marks", () => {
     const body = Arr.join(
       ["# Title", "Setext", "======", "##NoSpace", "####### Too deep", "### Closed ###", "Body"],
       "\n",
     )
 
-    expect(parseSections(body)).toEqual([
+    expect(Arr.map(parseBody(body).sections, publicSection)).toEqual([
       {
         heading: "Title",
         level: 1,
@@ -56,7 +61,7 @@ describe("parseSections", () => {
       "\n",
     )
 
-    const sections = parseSections(body)
+    const sections = Arr.map(parseBody(body).sections, publicSection)
 
     expect(Arr.map(sections, (section) => section.heading)).toEqual(["Parent", "Child", "Sibling"])
     expect(sections[0]?.content).toBe("Parent body.\n\n### Child\n\nChild body.")
@@ -83,29 +88,34 @@ describe("parseSections", () => {
       "\n",
     )
 
-    expect(Arr.map(parseSections(body), (section) => section.heading)).toEqual(["Real", "After"])
+    expect(
+      Arr.map(Arr.map(parseBody(body).sections, publicSection), (section) => section.heading),
+    ).toEqual(["Real", "After"])
   })
 
   test("normalizes CRLF line endings", () => {
     const body = "## Handoff log\r\n\r\nLine one.\r\n\r\n## Next\r\n\r\nBody\r\n"
+    const sections = Arr.map(parseBody(body).sections, publicSection)
 
-    expect(parseSections(body)[0]?.content).toBe("Line one.")
-    expect(parseSections(body)[0]?.line).toBe(1)
+    expect(sections[0]?.content).toBe("Line one.")
+    expect(sections[0]?.line).toBe(1)
   })
 
   test("accepts ATX headings indented by up to three spaces", () => {
     const body = "   ## Handoff log\n\nLine one.\n"
 
-    expect(parseSections(body)).toEqual([
+    expect(Arr.map(parseBody(body).sections, publicSection)).toEqual([
       { heading: "Handoff log", level: 2, content: "Line one.", line: 1 },
     ])
   })
 })
 
-describe("readSection", () => {
+describe("resolveSection", () => {
   test("returns the content without the heading", () => {
     const body = "# Title\n\nIntro\n\n## Handoff log\n\nLine one.\n\nLine two.\n\n## Next\n"
-    const section = Result.getOrThrow(readSection(body, "Handoff log"))
+    const section = Result.getOrThrow(
+      Result.map(resolveSection(parseBody(body).sections, "Handoff log"), publicSection),
+    )
 
     expect(section).toEqual({
       heading: "Handoff log",
@@ -116,7 +126,7 @@ describe("readSection", () => {
   })
 
   test("lists the available headings when the section is missing", () => {
-    const error = failure(readSection("## A\n\n## B\n", "C"))
+    const error = failure(resolveSection(parseBody("## A\n\n## B\n").sections, "C"))
 
     expect(error).toBeInstanceOf(SectionNotFoundError)
     expect(error).toMatchObject({
@@ -126,14 +136,16 @@ describe("readSection", () => {
   })
 
   test("reports duplicate headings with their line numbers", () => {
-    const error = failure(readSection("## A\n\nx\n\n## A\n\ny\n", "A"))
+    const error = failure(resolveSection(parseBody("## A\n\nx\n\n## A\n\ny\n").sections, "A"))
 
     expect(error).toBeInstanceOf(SectionAmbiguousError)
     expect(error).toMatchObject({ heading: "A", lines: [1, 5] })
   })
 
   test("matches headings exactly and case-sensitively", () => {
-    expect(Result.isFailure(readSection("## Handoff log\n\nx\n", "handoff log"))).toBe(true)
+    expect(
+      Result.isFailure(resolveSection(parseBody("## Handoff log\n\nx\n").sections, "handoff log")),
+    ).toBe(true)
   })
 })
 

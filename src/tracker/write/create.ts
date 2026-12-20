@@ -2,13 +2,11 @@ import { Array as Arr, Effect } from "effect"
 
 import type { ResolvedContext } from "@/context/model"
 import type { ContextResolver } from "@/context/resolve"
-import type { IssueId } from "@/domain/id"
 import type { IssueDefaults } from "@/domain/issue-defaults"
 import type { Priority } from "@/domain/priority"
 import type { MutationRunner } from "@/linear/mutation"
 import type { ResolvedLabel } from "@/tracker/write/model"
 import type { makeIssueWriteResolvers } from "@/tracker/write/resolvers"
-import type { makeVisibilityChecks } from "@/tracker/write/visibility"
 import type { IssueCreateOptions } from "@/tracker/write/write-types"
 
 import { priorityValue } from "@/domain/priority"
@@ -23,7 +21,6 @@ type CreateDependencies = {
   readonly mutations: MutationRunner
   readonly contexts: ContextResolver["Service"]
   readonly resolvers: ReturnType<typeof makeIssueWriteResolvers>
-  readonly visibility: ReturnType<typeof makeVisibilityChecks>
 }
 
 const labelsFor = (options: IssueCreateOptions, defaults: IssueDefaults): readonly string[] => [
@@ -55,7 +52,7 @@ const dedupeLabels = (labels: readonly ResolvedLabel[]): readonly ResolvedLabel[
   return unique
 }
 
-const makeCreateWrites = ({ mutations, contexts, resolvers, visibility }: CreateDependencies) => {
+const makeCreateWrites = ({ mutations, contexts, resolvers }: CreateDependencies) => {
   const resolve = Effect.fn("IssueWriter.resolveCreate")(function* resolveCreate(
     context: ResolvedContext,
     options: IssueCreateOptions,
@@ -76,10 +73,8 @@ const makeCreateWrites = ({ mutations, contexts, resolvers, visibility }: Create
       const state = yield* resolveStateName(contexts, context, options.state)
       input.stateId = state.id
     }
-    let parentId: IssueId | null = null
     if (options.parent !== undefined) {
-      parentId = yield* resolvers.resolveIssueId(options.parent)
-      input.parentId = parentId
+      input.parentId = yield* resolvers.resolveIssueId(options.parent)
     }
     const project = options.project ?? context.project
     if (project !== null) {
@@ -96,7 +91,6 @@ const makeCreateWrites = ({ mutations, contexts, resolvers, visibility }: Create
 
     return {
       input,
-      parentId,
       plan: {
         team: options.team ?? context.storedTeam ?? teamId,
         title: options.title,
@@ -111,7 +105,7 @@ const makeCreateWrites = ({ mutations, contexts, resolvers, visibility }: Create
     context: ResolvedContext,
     options: IssueCreateOptions,
   ) {
-    const { input, parentId } = yield* resolve(context, options)
+    const { input } = yield* resolve(context, options)
     const issue = yield* mutations
       .run({
         document: createIssueMutation,
@@ -121,11 +115,7 @@ const makeCreateWrites = ({ mutations, contexts, resolvers, visibility }: Create
         message: "Linear did not create the issue.",
       })
       .pipe(Effect.map(toSummary))
-    const visible =
-      parentId === null
-        ? null
-        : yield* visibility.waitForChild(parentId, issue.id, options.waitSeconds)
-    return { issue, visible }
+    return { issue }
   })
 
   const planCreate = Effect.fn("IssueWriter.planCreate")(function* planCreate(

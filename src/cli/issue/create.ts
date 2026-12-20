@@ -150,7 +150,6 @@ const createSpec = defineCommand("create", {
         state: Option.getOrUndefined(input.state),
         assignee: Option.getOrUndefined(input.assignee),
         priority: Option.getOrUndefined(priority),
-        waitSeconds: 0,
       }
       if (control.dryRun) {
         const plan = yield* writer.planCreate(context, options)

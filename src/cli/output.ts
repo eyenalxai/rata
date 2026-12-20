@@ -6,7 +6,6 @@ import type { ErrorCode } from "@/domain/error"
 
 import { exitCodeOf, toTrackerError } from "@/cli/error-report"
 import { TrackerError } from "@/domain/error"
-import { maxPageSize } from "@/linear/connection"
 
 const jsonOutput = Schema.fromJsonString(Schema.Unknown, { space: 2 })
 const defectJson = Schema.Defect()
@@ -76,21 +75,9 @@ const errorJsonText = (value: unknown): string => {
   return Result.isSuccess(encoded) ? encoded.success : fallbackErrorJson
 }
 
-const writeJson = (value: unknown): Effect.Effect<void> =>
-  Effect.sync(() => {
-    const encoded = Schema.encodeResult(jsonOutput)(value)
-    if (Result.isFailure(encoded)) {
-      throw new Error("could not serialize the output as JSON", { cause: encoded.failure })
-    }
-    return encoded.success
-  }).pipe(Effect.flatMap((text) => Console.log(text)))
-
 const writeLine = (line: string): Effect.Effect<void> => Console.log(line)
 
 const warningLine = (message: string): Effect.Effect<void> => Console.error(`warning: ${message}`)
-
-const noChange = (result: { readonly status: string }): string =>
-  result.status === "skipped" ? " (no change)" : ""
 
 const isEnabledFlag = (value: string): boolean => value !== "" && value !== "0" && value !== "false"
 
@@ -168,19 +155,6 @@ const errorLine = (code: ErrorCode, message: string, hint?: string) =>
 const nextPageHint = (name: string, endCursor: string): string =>
   `More ${name} available. Continue with --after ${endCursor}`
 
-const validatePageSize = (limit: number) =>
-  Effect.gen(function* validate() {
-    if (limit < 1) {
-      yield* errorLine("validation", "The --limit flag must be at least 1.")
-      return false
-    }
-    if (limit > maxPageSize) {
-      yield* errorLine("validation", `The --limit flag must be at most ${maxPageSize}.`)
-      return false
-    }
-    return true
-  })
-
 const reportFailure = (error: unknown) =>
   Effect.gen(function* reportFailureEffect() {
     const json = yield* JsonOutput
@@ -193,11 +167,8 @@ export {
   errorLine,
   jsonText,
   nextPageHint,
-  noChange,
   reportFailure,
   reportTrackerError,
-  validatePageSize,
   warningLine,
-  writeJson,
   writeLine,
 }

@@ -184,27 +184,7 @@ const labelsQuery = `query IssueLabels($id: String!, $first: Int!, $after: Strin
   }
 }`
 
-const commentsQuery = `query IssueComments($id: String!, $first: Int!, $after: String) {
-  issue(id: $id) {
-    comments(first: $first, after: $after, orderBy: createdAt) {
-      nodes { ${commentFields} }
-      pageInfo { hasNextPage endCursor }
-    }
-  }
-}`
-
-const attachmentsQuery = `query IssueAttachments($id: String!, $first: Int!, $after: String) {
-  issue(id: $id) {
-    attachments(first: $first, after: $after) {
-      nodes { ${attachmentFields} }
-      pageInfo { hasNextPage endCursor }
-    }
-  }
-}`
-
 export {
-  attachmentsQuery,
-  commentsQuery,
   issueIdQuery,
   issueSummaryQuery,
   issueTeamQuery,

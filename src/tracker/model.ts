@@ -26,12 +26,6 @@ import { isClosedState } from "@/domain/workflow-state"
 const sortFields = ["priority"] as const
 type SortField = (typeof sortFields)[number]
 
-const listIncludes = ["relations"] as const
-type ListInclude = (typeof listIncludes)[number]
-
-const isListInclude = (value: string): value is ListInclude =>
-  Arr.some(listIncludes, (include) => include === value)
-
 type IssueSummary = {
   readonly id: IssueId
   readonly identifier: string
@@ -107,7 +101,7 @@ type IssueListOptions = PageOptions & {
   readonly text?: string | undefined
   readonly unblocked?: boolean | undefined
   readonly unassigned?: boolean | undefined
-  readonly include?: ListInclude | undefined
+  readonly include?: "relations" | undefined
   readonly sort?: SortField | undefined
 }
 
@@ -182,8 +176,6 @@ const sortOrders: Readonly<Record<SortField, Order.Order<IssueSummaryNode>>> = {
   }),
 }
 
-const collectsAllPages = (options: IssueListOptions): boolean => options.all === true
-
 const sortAndLimitNodes = (
   nodes: readonly IssueSummaryNode[],
   options: IssueListOptions,
@@ -193,10 +185,7 @@ const sortAndLimitNodes = (
 }
 
 export {
-  byCreatedAt,
   byPriority,
-  collectsAllPages,
-  type IssueBlocker,
   type IssueListOptions,
   type IssuePage,
   type IssueReadDocument,
@@ -208,11 +197,7 @@ export {
   type IssueWorkingSet,
   type IssueWorkingSetFull,
   isBlocked,
-  isListInclude,
-  type ListInclude,
-  listIncludes,
   sortAndLimitNodes,
-  type SortField,
   sortFields,
   summaryFieldsOf,
   toBlockers,
