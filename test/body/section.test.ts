@@ -11,6 +11,8 @@ import {
   SectionNotFoundError,
 } from "@/domain/body/section/model"
 
+const sectionsOf = (body: string) => Arr.map(parseBody(body).sections, publicSection)
+
 const success = (result: Result.Result<string, unknown>): string => {
   if (Result.isFailure(result)) {
     throw result.failure
@@ -32,7 +34,7 @@ describe("parseBody", () => {
       "\n",
     )
 
-    expect(Arr.map(parseBody(body).sections, publicSection)).toEqual([
+    expect(sectionsOf(body)).toEqual([
       {
         heading: "Title",
         level: 1,
@@ -61,7 +63,7 @@ describe("parseBody", () => {
       "\n",
     )
 
-    const sections = Arr.map(parseBody(body).sections, publicSection)
+    const sections = sectionsOf(body)
 
     expect(Arr.map(sections, (section) => section.heading)).toEqual(["Parent", "Child", "Sibling"])
     expect(sections[0]?.content).toBe("Parent body.\n\n### Child\n\nChild body.")
@@ -88,14 +90,12 @@ describe("parseBody", () => {
       "\n",
     )
 
-    expect(
-      Arr.map(Arr.map(parseBody(body).sections, publicSection), (section) => section.heading),
-    ).toEqual(["Real", "After"])
+    expect(Arr.map(sectionsOf(body), (section) => section.heading)).toEqual(["Real", "After"])
   })
 
   test("normalizes CRLF line endings", () => {
     const body = "## Handoff log\r\n\r\nLine one.\r\n\r\n## Next\r\n\r\nBody\r\n"
-    const sections = Arr.map(parseBody(body).sections, publicSection)
+    const sections = sectionsOf(body)
 
     expect(sections[0]?.content).toBe("Line one.")
     expect(sections[0]?.line).toBe(1)
@@ -104,7 +104,7 @@ describe("parseBody", () => {
   test("accepts ATX headings indented by up to three spaces", () => {
     const body = "   ## Handoff log\n\nLine one.\n"
 
-    expect(Arr.map(parseBody(body).sections, publicSection)).toEqual([
+    expect(sectionsOf(body)).toEqual([
       { heading: "Handoff log", level: 2, content: "Line one.", line: 1 },
     ])
   })
