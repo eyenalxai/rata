@@ -570,6 +570,45 @@ describe("issue publish", () => {
     expect(recordOf(specDoc.parent)).toMatchObject({ identifier: "RAT-1" })
   })
 
+  test("a partial batch response keeps created nodes and fails only the missing node", async () => {
+    const seedValue = seed()
+    const gateway = makeMemoryGateway({ ...seedValue, omitBatchTitles: ["The client"] })
+    const { lines, exit } = await runPublish(seedValue, gateway, {
+      team: "RAT",
+      parent: "RAT-1",
+      nodes: [
+        { key: "client", kind: "ticket", title: "The client" },
+        { key: "spec", kind: "spec", title: "The spec", blockedBy: ["RAT-9"] },
+      ],
+    })
+
+    const result = resultOf(lines)
+    expect(exit.code).toBe(1)
+    expect(result).toMatchObject({
+      status: "failed",
+      dryRun: false,
+      changed: ["node:spec"],
+      failed: { action: "create", target: "client", status: "failed" },
+      error: { code: "internal" },
+    })
+    expect(result.actions).toEqual([
+      expect.objectContaining({ action: "create", target: "spec", status: "updated" }),
+    ])
+    expect(itemsOf(lines, "nodes")).toEqual([
+      expect.objectContaining({ key: "client", action: "failed", identifier: null }),
+      expect.objectContaining({ key: "spec", action: "created" }),
+    ])
+    expect(itemsOf(lines, "edges")).toEqual([
+      expect.objectContaining({ from: "RAT-9", to: "spec", action: "pending" }),
+    ])
+
+    const spec = Option.getOrUndefined(
+      Arr.findFirst(itemsOf(lines, "nodes"), (node) => node.key === "spec"),
+    )
+    const specDoc = await readDoc(seedValue, gateway, String(spec?.identifier))
+    expect(recordOf(specDoc.parent)).toMatchObject({ identifier: "RAT-1" })
+  })
+
   test("a failed batch reports the failed nodes and no created nodes", async () => {
     const seedValue = seed({ failOn: ["mutation IssueBatchCreate"] })
     const gateway = makeMemoryGateway(seedValue)
@@ -582,18 +621,20 @@ describe("issue publish", () => {
       ],
     })
 
-    expect(resultOf(lines)).toMatchObject({
+    const result = resultOf(lines)
+    expect(result).toMatchObject({
       status: "failed",
       changed: [],
       failed: { action: "create", target: "spec, client", status: "failed" },
       error: { code: "internal" },
     })
+    expect(result.actions).toEqual([])
     expect(itemsOf(lines, "nodes")).toEqual([
       expect.objectContaining({ key: "spec", action: "failed", identifier: null }),
       expect.objectContaining({ key: "client", action: "failed", identifier: null }),
     ])
     expect(itemsOf(lines, "edges")).toEqual([
-      expect.objectContaining({ from: "spec", to: "client", action: "create" }),
+      expect.objectContaining({ from: "spec", to: "client", action: "pending" }),
     ])
     expect(exit.code).toBe(1)
   })

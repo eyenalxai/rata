@@ -2,7 +2,11 @@ import { Array as Arr, Effect, Result } from "effect"
 
 import type { MutationRunner } from "@/linear/mutation"
 import type { MutableNodeResults } from "@/tracker/publish/execute/results"
-import type { PublishErrorClassifier, PublishPlan, PublishResult } from "@/tracker/publish/model"
+import type {
+  PublishErrorClassifier,
+  PublishExecutionResult,
+  PublishPlan,
+} from "@/tracker/publish/model"
 
 import { TrackerError } from "@/domain/error"
 import { CreateRelationResponse, IssueBatchCreateResponse } from "@/linear/decode/issue"
@@ -10,14 +14,13 @@ import { mutationValue } from "@/linear/mutation"
 import { issueBatchCreateMutation } from "@/tracker/publish/documents"
 import {
   actionsFrom,
+  applyBatchResponse,
   batchKeys,
   changedFrom,
   changedReuseWarning,
   failureResult,
   initialEdgeResults,
   initialNodeResults,
-  markBatchFailed,
-  nodeResult,
   nodesInOrder,
 } from "@/tracker/publish/execute/results"
 import { createRelationMutation } from "@/tracker/write/documents"
@@ -32,7 +35,7 @@ const executePublish = Effect.fn("IssuePublish.execute")(function* runPublish(
   mutations: MutationRunner,
   plan: PublishPlan,
   classifyError: PublishErrorClassifier,
-): Effect.fn.Return<PublishResult> {
+): Effect.fn.Return<PublishExecutionResult> {
   let nodes: MutableNodeResults = initialNodeResults(plan)
   const edges = initialEdgeResults(plan)
   for (const batch of plan.batches) {
@@ -47,7 +50,7 @@ const executePublish = Effect.fn("IssuePublish.execute")(function* runPublish(
       }),
     )
     if (Result.isFailure(outcome)) {
-      nodes = yield* markBatchFailed(nodes, batch)
+      nodes = applyBatchResponse(nodes, batch, []).nodes
       return yield* failureResult(
         plan,
         nodes,
@@ -62,40 +65,29 @@ const executePublish = Effect.fn("IssuePublish.execute")(function* runPublish(
         classifyError,
       )
     }
-    const byId = new Map(Arr.map(outcome.success, (issue) => [String(issue.id), issue] as const))
-    for (const node of batch) {
-      const issue = byId.get(node.id)
-      if (issue === undefined) {
-        nodes = yield* markBatchFailed(nodes, batch)
-        return yield* failureResult(
-          plan,
-          nodes,
-          edges,
-          {
-            action: "create",
-            target: batchTarget(batch),
-            status: "failed",
-            changes: { keys: Arr.map(batch, (item) => item.key) },
-          },
-          new TrackerError({
-            code: "internal",
-            message: `The Linear batch response is missing the issue ${node.id}.`,
-            hint: null,
-          }),
-          classifyError,
-        )
-      }
-      const current = yield* nodeResult(nodes, node.key)
-      nodes.set(node.key, {
-        ...current,
-        id: String(issue.id),
-        identifier: issue.identifier,
-        priority: issue.priority,
-        state: issue.state.name,
-        assignee: issue.assignee?.id ?? null,
-        labels: Arr.map(issue.labels.nodes, (label) => label.name),
-        action: "created",
-      })
+    const transition = applyBatchResponse(nodes, batch, outcome.success)
+    nodes = transition.nodes
+    if (transition.missing.length > 0) {
+      return yield* failureResult(
+        plan,
+        nodes,
+        edges,
+        {
+          action: "create",
+          target: batchTarget(transition.missing),
+          status: "failed",
+          changes: { keys: Arr.map(transition.missing, (node) => node.key) },
+        },
+        new TrackerError({
+          code: "internal",
+          message: `The Linear batch response is missing the issue ${Arr.join(
+            Arr.map(transition.missing, (node) => node.id),
+            ", ",
+          )}.`,
+          hint: null,
+        }),
+        classifyError,
+      )
     }
   }
   for (let index = 0; index < plan.edges.length; index += 1) {

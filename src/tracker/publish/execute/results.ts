@@ -1,14 +1,22 @@
 import { Array as Arr, Effect } from "effect"
 
 import type { PlanStatus, WriteAction } from "@/domain/plan"
+import type { IssueSummaryNode } from "@/linear/decode/issue"
 import type {
   FailedPublishAction,
+  PublishCreateNodePlan,
+  PublishDryRunEdge,
+  PublishDryRunNode,
+  PublishDryRunResult,
   PublishEdgeResult,
   PublishErrorClassifier,
+  PublishExecutionResult,
+  PublishNodePlan,
+  PublishNodePlanAction,
   PublishNodeResult,
+  PublishNodeResultAction,
   PublishPlan,
   PublishPlanError,
-  PublishResult,
   PublishReuseNodePlan,
 } from "@/tracker/publish/model"
 
@@ -18,12 +26,22 @@ type NodeResults = ReadonlyMap<string, PublishNodeResult>
 
 type MutableNodeResults = Map<string, PublishNodeResult>
 
-const initialNodeResult = (node: PublishPlan["nodes"][number]): PublishNodeResult => ({
+type BatchTransition = {
+  readonly nodes: MutableNodeResults
+  readonly missing: readonly PublishCreateNodePlan[]
+}
+
+const initialNodeActions: Readonly<Record<PublishNodePlanAction, PublishNodeResultAction>> = {
+  create: "pending",
+  reuse: "reused",
+}
+
+const nodeFields = (node: PublishNodePlan) => ({
   key: node.key,
   kind: node.kind,
   title: node.title,
   id: node.id,
-  identifier: node.action === "reuse" ? node.existing.identifier : null,
+  identifier: node.existing?.identifier ?? null,
   parent: node.parent,
   labels: node.labels,
   priority: node.priority,
@@ -32,29 +50,29 @@ const initialNodeResult = (node: PublishPlan["nodes"][number]): PublishNodeResul
   body: node.body,
   changed: node.changed,
   changes: node.changes,
+})
+
+const plannedNodeResult = (node: PublishNodePlan): PublishDryRunNode => ({
+  ...nodeFields(node),
   action: node.action,
+})
+
+const initialNodeResult = (node: PublishNodePlan): PublishNodeResult => ({
+  ...nodeFields(node),
+  action: initialNodeActions[node.action],
 })
 
 const batchKeys = (plan: PublishPlan): readonly (readonly string[])[] =>
   Arr.map(plan.batches, (batch) => Arr.map(batch, (node) => node.key))
 
 const initialNodeResults = (plan: PublishPlan): MutableNodeResults =>
-  new Map(
-    Arr.map(
-      plan.nodes,
-      (node) =>
-        [
-          node.key,
-          {
-            ...initialNodeResult(node),
-            action: node.action === "reuse" ? "reused" : "create",
-          },
-        ] as const,
-    ),
-  )
+  new Map(Arr.map(plan.nodes, (node) => [node.key, initialNodeResult(node)] as const))
+
+const plannedEdgeResults = (plan: PublishPlan): readonly PublishDryRunEdge[] =>
+  Arr.map(plan.edges, (edge) => ({ from: edge.from, to: edge.to, action: edge.action }))
 
 const initialEdgeResults = (plan: PublishPlan): PublishEdgeResult[] =>
-  Arr.map(plan.edges, (edge) => ({ from: edge.from, to: edge.to, action: edge.action }))
+  Arr.map(plan.edges, (edge) => ({ from: edge.from, to: edge.to, action: "pending" }))
 
 const nodeResult = (nodes: NodeResults, key: string): Effect.Effect<PublishNodeResult> => {
   const result = nodes.get(key)
@@ -71,6 +89,41 @@ const nodesInOrder = Effect.fnUntraced(function* orderedNodes(
     concurrency: 1,
   })
 })
+
+const applyBatchResponse = (
+  nodes: NodeResults,
+  batch: readonly PublishCreateNodePlan[],
+  issues: readonly IssueSummaryNode[],
+): BatchTransition => {
+  const byId = new Map(Arr.map(issues, (issue) => [String(issue.id), issue] as const))
+  const matched: { readonly node: PublishCreateNodePlan; readonly issue: IssueSummaryNode }[] = []
+  const missing: PublishCreateNodePlan[] = []
+  for (const node of batch) {
+    const issue = byId.get(node.id)
+    if (issue === undefined) {
+      missing.push(node)
+    } else {
+      matched.push({ node, issue })
+    }
+  }
+  const updated = new Map(nodes)
+  for (const { node, issue } of matched) {
+    updated.set(node.key, {
+      ...nodeFields(node),
+      id: String(issue.id),
+      identifier: issue.identifier,
+      priority: issue.priority,
+      state: issue.state.name,
+      assignee: issue.assignee?.id ?? null,
+      labels: Arr.map(issue.labels.nodes, (label) => label.name),
+      action: "created",
+    })
+  }
+  for (const node of missing) {
+    updated.set(node.key, { ...initialNodeResult(node), action: "failed" })
+  }
+  return { nodes: updated, missing }
+}
 
 const statusOfNode = (action: PublishNodeResult["action"]): PlanStatus | undefined => {
   if (action === "reused") {
@@ -100,7 +153,11 @@ const actionsFrom = Effect.fnUntraced(function* publishActions(
     }
   }
   for (const [index, edge] of plan.edges.entries()) {
-    const status = statusOfEdge(edges[index]?.action ?? "create")
+    const result = edges[index]
+    if (result === undefined) {
+      continue
+    }
+    const status = statusOfEdge(result.action)
     if (status !== undefined) {
       actions.push(edgeStep(edge, status))
     }
@@ -155,7 +212,7 @@ const failureResult = Effect.fnUntraced(function* publishFailure(
   failed: FailedPublishAction,
   cause: PublishPlanError,
   classifyError: PublishErrorClassifier,
-): Effect.fn.Return<PublishResult> {
+): Effect.fn.Return<PublishExecutionResult> {
   const changed = yield* changedFrom(plan, nodes, edges)
   const actions = yield* actionsFrom(plan, nodes, edges)
   const ordered = yield* nodesInOrder(plan, nodes)
@@ -176,7 +233,7 @@ const failureResult = Effect.fnUntraced(function* publishFailure(
   }
 })
 
-const dryRunPublish = (plan: PublishPlan): PublishResult => ({
+const dryRunPublish = (plan: PublishPlan): PublishDryRunResult => ({
   action: "publish",
   status: plan.changed.length === 0 ? "skipped" : "updated",
   changed: plan.changed,
@@ -185,25 +242,14 @@ const dryRunPublish = (plan: PublishPlan): PublishResult => ({
   order: plan.order,
   batches: batchKeys(plan),
   actions: plan.actions,
-  nodes: Arr.map(plan.nodes, initialNodeResult),
-  edges: initialEdgeResults(plan),
+  nodes: Arr.map(plan.nodes, plannedNodeResult),
+  edges: plannedEdgeResults(plan),
   warning: changedReuseWarning(plan),
-})
-
-const markBatchFailed = Effect.fnUntraced(function* markPublishBatchFailed(
-  nodes: NodeResults,
-  batch: PublishPlan["batches"][number],
-): Effect.fn.Return<MutableNodeResults> {
-  const updated = new Map(nodes)
-  for (const node of batch) {
-    const current = yield* nodeResult(nodes, node.key)
-    updated.set(node.key, { ...current, action: "failed" })
-  }
-  return updated
 })
 
 export {
   actionsFrom,
+  applyBatchResponse,
   batchKeys,
   changedFrom,
   changedReuseWarning,
@@ -212,7 +258,6 @@ export {
   initialEdgeResults,
   initialNodeResults,
   type MutableNodeResults,
-  markBatchFailed,
   nodeResult,
   nodesInOrder,
 }

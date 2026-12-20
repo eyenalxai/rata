@@ -1139,13 +1139,17 @@ engine orders the nodes, derives a stable client UUID from the parent and key
 (the team scopes a top-level node), reads the existing ids before it creates,
 and creates up to 50 nodes per `issueBatchCreate`. It adds only the missing
 blocking edges. A cycle or an unknown key fails before the first write. A retry
-reuses the nodes and skips the edges that already exist. A reused node reports
-the stored title, parent, labels, priority, state and assignee, plus `changed`
-and the changed field names in `changes`. The retry keeps the stored values; it
-does not update or reject the node. `result.warning` names the changed fields and
-the next step. Linear does not store `kind`, so a reused node reports
-`kind: null`; the create path echoes the document value. The result is
-`{ nodes, edges, result }`; `--dry-run` writes nothing.
+reuses the nodes and skips the edges that already exist. A batch response is
+matched by issue id before its outcomes are recorded: a partial response keeps
+the matched nodes as `created` and marks only the missing nodes `failed`. Planned
+nodes and edges that never execute report `pending` and are left out of
+`result.actions`. A reused node reports the stored title, parent, labels,
+priority, state and assignee, plus `changed` and the changed field names in
+`changes`. The retry keeps the stored values; it does not update or reject the
+node. `result.warning` names the changed fields and the next step. Linear does
+not store `kind`, so a reused node reports `kind: null`; the create path echoes
+the document value. The result is `{ nodes, edges, result }`; `--dry-run` writes
+nothing.
 
 ### Lifecycle
 

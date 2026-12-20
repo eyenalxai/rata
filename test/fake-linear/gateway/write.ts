@@ -69,6 +69,7 @@ type MemoryWriteState = {
   readonly teams: readonly MemoryTeam[]
   readonly labels: readonly MemoryLabel[]
   readonly projects: readonly MemoryProject[]
+  readonly omitBatchTitles?: readonly string[] | undefined
 }
 
 const unsupported = (message: string) =>
@@ -374,6 +375,9 @@ const createIssues = (state: MemoryWriteState, variables: Record<string, unknown
   const working = [...state.issues]
   const created: { readonly issue: MemoryIssue; readonly parentId: string | null }[] = []
   for (const item of input.issues) {
+    if (Arr.some(state.omitBatchTitles ?? [], (title) => title === item.title)) {
+      continue
+    }
     const team = Option.getOrUndefined(
       Arr.findFirst(state.teams, (candidate) => candidate.id === item.teamId),
     )

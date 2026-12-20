@@ -43,12 +43,17 @@ type PublishReuseNodePlan = PublishNodePlanBase & {
 
 type PublishNodePlan = PublishCreateNodePlan | PublishReuseNodePlan
 
-type PublishEdgePlan = {
+type PublishEdgeBase = {
   readonly from: string
   readonly to: string
+}
+
+type PublishEdgePlanAction = "create" | "skip"
+
+type PublishEdgePlan = PublishEdgeBase & {
   readonly fromId: string
   readonly toId: string
-  readonly action: "create" | "skip"
+  readonly action: PublishEdgePlanAction
 }
 
 type PublishPlan = {
@@ -63,30 +68,29 @@ type PublishPlan = {
   readonly actions: readonly WriteAction[]
 }
 
-type PublishNodeResultAction = "create" | "reuse" | "created" | "reused" | "failed"
+type PublishNodePlanAction = "create" | "reuse"
 
-type PublishNodeResult = {
-  readonly key: string
-  readonly kind: PublishKind | null
-  readonly title: string
-  readonly id: string
+type PublishNodeResultBase = PublishNodePlanBase & {
   readonly identifier: string | null
-  readonly parent: string | null
-  readonly labels: readonly string[]
-  readonly priority: Priority | null
-  readonly state: string | null
-  readonly assignee: string | null
-  readonly body: string | null
-  readonly changed: boolean
-  readonly changes: readonly string[]
+}
+
+type PublishDryRunNode = PublishNodeResultBase & {
+  readonly action: PublishNodePlanAction
+}
+
+type PublishNodeResultAction = "created" | "reused" | "failed" | "pending"
+
+type PublishNodeResult = PublishNodeResultBase & {
   readonly action: PublishNodeResultAction
 }
 
-type PublishEdgeResultAction = "create" | "skip" | "created" | "skipped" | "failed"
+type PublishDryRunEdge = PublishEdgeBase & {
+  readonly action: PublishEdgePlanAction
+}
 
-type PublishEdgeResult = {
-  readonly from: string
-  readonly to: string
+type PublishEdgeResultAction = "created" | "skipped" | "failed" | "pending"
+
+type PublishEdgeResult = PublishEdgeBase & {
   readonly action: PublishEdgeResultAction
 }
 
@@ -97,21 +101,32 @@ type FailedPublishAction = {
   readonly changes: Readonly<Record<string, unknown>>
 }
 
-type PublishResult = {
+type PublishResultBase = {
   readonly action: "publish"
   readonly status: "updated" | "skipped" | "failed"
   readonly changed: readonly string[]
-  readonly dryRun: boolean
   readonly snapshot: string | null
   readonly order: readonly string[]
   readonly batches: readonly (readonly string[])[]
   readonly actions: readonly WriteAction[]
-  readonly nodes: readonly PublishNodeResult[]
-  readonly edges: readonly PublishEdgeResult[]
   readonly warning: string | null
   readonly failed?: FailedPublishAction | undefined
   readonly cause?: TrackerError | undefined
 }
+
+type PublishExecutionResult = PublishResultBase & {
+  readonly dryRun: false
+  readonly nodes: readonly PublishNodeResult[]
+  readonly edges: readonly PublishEdgeResult[]
+}
+
+type PublishDryRunResult = PublishResultBase & {
+  readonly dryRun: true
+  readonly nodes: readonly PublishDryRunNode[]
+  readonly edges: readonly PublishDryRunEdge[]
+}
+
+type PublishResult = PublishExecutionResult | PublishDryRunResult
 
 type PublishDependencies = {
   readonly gateway: LinearGatewayShape
@@ -128,15 +143,15 @@ type IssuePublishShape = {
     context: ResolvedContext,
     document: PublishDocument,
   ) => Effect.Effect<PublishPlan, PublishPlanError>
-  readonly dryRun: (plan: PublishPlan) => PublishResult
+  readonly dryRun: (plan: PublishPlan) => PublishDryRunResult
   readonly execute: (
     plan: PublishPlan,
     classifyError: PublishErrorClassifier,
-  ) => Effect.Effect<PublishResult>
+  ) => Effect.Effect<PublishExecutionResult>
 }
 
 const nodeStep = (node: PublishNodePlan, status: PlanStatus): WriteAction => ({
-  action: node.action === "reuse" ? "reuse" : "create",
+  action: node.action,
   target: node.key,
   status,
   changes: {
@@ -169,14 +184,22 @@ export {
   type IssuePublishShape,
   type PublishCreateNodePlan,
   type PublishDependencies,
+  type PublishDryRunEdge,
+  type PublishDryRunNode,
+  type PublishDryRunResult,
+  type PublishEdgeBase,
   type PublishEdgePlan,
+  type PublishEdgePlanAction,
   type PublishEdgeResult,
   type PublishEdgeResultAction,
   type PublishErrorClassifier,
+  type PublishExecutionResult,
   type PublishNodePlan,
+  type PublishNodePlanAction,
   type PublishNodePlanBase,
   type PublishNodeResult,
   type PublishNodeResultAction,
+  type PublishNodeResultBase,
   type PublishPlan,
   type PublishPlanError,
   type PublishResult,
