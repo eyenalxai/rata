@@ -7,13 +7,16 @@ import type {
   PublishCreateNodePlan,
   PublishDryRunEdge,
   PublishDryRunNode,
+  PublishDryRunResult,
   PublishEdgeResult,
   PublishErrorClassifier,
+  PublishExecutionResult,
   PublishNodePlan,
+  PublishNodePlanAction,
   PublishNodeResult,
+  PublishNodeResultAction,
   PublishPlan,
   PublishPlanError,
-  PublishResult,
   PublishReuseNodePlan,
 } from "@/tracker/publish/model"
 
@@ -28,12 +31,17 @@ type BatchTransition = {
   readonly missing: readonly PublishCreateNodePlan[]
 }
 
+const initialNodeActions: Readonly<Record<PublishNodePlanAction, PublishNodeResultAction>> = {
+  create: "pending",
+  reuse: "reused",
+}
+
 const nodeFields = (node: PublishNodePlan) => ({
   key: node.key,
   kind: node.kind,
   title: node.title,
   id: node.id,
-  identifier: node.action === "reuse" ? node.existing.identifier : null,
+  identifier: node.existing?.identifier ?? null,
   parent: node.parent,
   labels: node.labels,
   priority: node.priority,
@@ -51,7 +59,7 @@ const plannedNodeResult = (node: PublishNodePlan): PublishDryRunNode => ({
 
 const initialNodeResult = (node: PublishNodePlan): PublishNodeResult => ({
   ...nodeFields(node),
-  action: node.action === "reuse" ? "reused" : "pending",
+  action: initialNodeActions[node.action],
 })
 
 const batchKeys = (plan: PublishPlan): readonly (readonly string[])[] =>
@@ -116,11 +124,6 @@ const applyBatchResponse = (
   }
   return { nodes: updated, missing }
 }
-
-const markBatchFailed = (
-  nodes: NodeResults,
-  batch: readonly PublishCreateNodePlan[],
-): MutableNodeResults => applyBatchResponse(nodes, batch, []).nodes
 
 const statusOfNode = (action: PublishNodeResult["action"]): PlanStatus | undefined => {
   if (action === "reused") {
@@ -209,7 +212,7 @@ const failureResult = Effect.fnUntraced(function* publishFailure(
   failed: FailedPublishAction,
   cause: PublishPlanError,
   classifyError: PublishErrorClassifier,
-): Effect.fn.Return<PublishResult> {
+): Effect.fn.Return<PublishExecutionResult> {
   const changed = yield* changedFrom(plan, nodes, edges)
   const actions = yield* actionsFrom(plan, nodes, edges)
   const ordered = yield* nodesInOrder(plan, nodes)
@@ -230,7 +233,7 @@ const failureResult = Effect.fnUntraced(function* publishFailure(
   }
 })
 
-const dryRunPublish = (plan: PublishPlan): PublishResult => ({
+const dryRunPublish = (plan: PublishPlan): PublishDryRunResult => ({
   action: "publish",
   status: plan.changed.length === 0 ? "skipped" : "updated",
   changed: plan.changed,
@@ -254,7 +257,6 @@ export {
   failureResult,
   initialEdgeResults,
   initialNodeResults,
-  markBatchFailed,
   type MutableNodeResults,
   nodeResult,
   nodesInOrder,

@@ -43,11 +43,14 @@ type PublishReuseNodePlan = PublishNodePlanBase & {
 
 type PublishNodePlan = PublishCreateNodePlan | PublishReuseNodePlan
 
-type PublishEdgePlanAction = "create" | "skip"
-
-type PublishEdgePlan = {
+type PublishEdgeBase = {
   readonly from: string
   readonly to: string
+}
+
+type PublishEdgePlanAction = "create" | "skip"
+
+type PublishEdgePlan = PublishEdgeBase & {
   readonly fromId: string
   readonly toId: string
   readonly action: PublishEdgePlanAction
@@ -67,20 +70,8 @@ type PublishPlan = {
 
 type PublishNodePlanAction = "create" | "reuse"
 
-type PublishNodeResultBase = {
-  readonly key: string
-  readonly kind: PublishKind | null
-  readonly title: string
-  readonly id: string
+type PublishNodeResultBase = PublishNodePlanBase & {
   readonly identifier: string | null
-  readonly parent: string | null
-  readonly labels: readonly string[]
-  readonly priority: Priority | null
-  readonly state: string | null
-  readonly assignee: string | null
-  readonly body: string | null
-  readonly changed: boolean
-  readonly changes: readonly string[]
 }
 
 type PublishDryRunNode = PublishNodeResultBase & {
@@ -93,17 +84,13 @@ type PublishNodeResult = PublishNodeResultBase & {
   readonly action: PublishNodeResultAction
 }
 
-type PublishDryRunEdge = {
-  readonly from: string
-  readonly to: string
+type PublishDryRunEdge = PublishEdgeBase & {
   readonly action: PublishEdgePlanAction
 }
 
 type PublishEdgeResultAction = "created" | "skipped" | "failed" | "pending"
 
-type PublishEdgeResult = {
-  readonly from: string
-  readonly to: string
+type PublishEdgeResult = PublishEdgeBase & {
   readonly action: PublishEdgeResultAction
 }
 
@@ -156,15 +143,15 @@ type IssuePublishShape = {
     context: ResolvedContext,
     document: PublishDocument,
   ) => Effect.Effect<PublishPlan, PublishPlanError>
-  readonly dryRun: (plan: PublishPlan) => PublishResult
+  readonly dryRun: (plan: PublishPlan) => PublishDryRunResult
   readonly execute: (
     plan: PublishPlan,
     classifyError: PublishErrorClassifier,
-  ) => Effect.Effect<PublishResult>
+  ) => Effect.Effect<PublishExecutionResult>
 }
 
 const nodeStep = (node: PublishNodePlan, status: PlanStatus): WriteAction => ({
-  action: node.action === "reuse" ? "reuse" : "create",
+  action: node.action,
   target: node.key,
   status,
   changes: {
@@ -199,16 +186,20 @@ export {
   type PublishDependencies,
   type PublishDryRunEdge,
   type PublishDryRunNode,
+  type PublishDryRunResult,
+  type PublishEdgeBase,
   type PublishEdgePlan,
   type PublishEdgePlanAction,
   type PublishEdgeResult,
   type PublishEdgeResultAction,
   type PublishErrorClassifier,
+  type PublishExecutionResult,
   type PublishNodePlan,
   type PublishNodePlanAction,
   type PublishNodePlanBase,
   type PublishNodeResult,
   type PublishNodeResultAction,
+  type PublishNodeResultBase,
   type PublishPlan,
   type PublishPlanError,
   type PublishResult,

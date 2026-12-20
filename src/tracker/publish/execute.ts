@@ -2,7 +2,11 @@ import { Array as Arr, Effect, Result } from "effect"
 
 import type { MutationRunner } from "@/linear/mutation"
 import type { MutableNodeResults } from "@/tracker/publish/execute/results"
-import type { PublishErrorClassifier, PublishPlan, PublishResult } from "@/tracker/publish/model"
+import type {
+  PublishErrorClassifier,
+  PublishExecutionResult,
+  PublishPlan,
+} from "@/tracker/publish/model"
 
 import { TrackerError } from "@/domain/error"
 import { CreateRelationResponse, IssueBatchCreateResponse } from "@/linear/decode/issue"
@@ -17,7 +21,6 @@ import {
   failureResult,
   initialEdgeResults,
   initialNodeResults,
-  markBatchFailed,
   nodesInOrder,
 } from "@/tracker/publish/execute/results"
 import { createRelationMutation } from "@/tracker/write/documents"
@@ -32,7 +35,7 @@ const executePublish = Effect.fn("IssuePublish.execute")(function* runPublish(
   mutations: MutationRunner,
   plan: PublishPlan,
   classifyError: PublishErrorClassifier,
-): Effect.fn.Return<PublishResult> {
+): Effect.fn.Return<PublishExecutionResult> {
   let nodes: MutableNodeResults = initialNodeResults(plan)
   const edges = initialEdgeResults(plan)
   for (const batch of plan.batches) {
@@ -47,7 +50,7 @@ const executePublish = Effect.fn("IssuePublish.execute")(function* runPublish(
       }),
     )
     if (Result.isFailure(outcome)) {
-      nodes = markBatchFailed(nodes, batch)
+      nodes = applyBatchResponse(nodes, batch, []).nodes
       return yield* failureResult(
         plan,
         nodes,
