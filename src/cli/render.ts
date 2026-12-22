@@ -1,12 +1,14 @@
-import { Array as Arr, Effect, Option, Predicate } from "effect"
+import { Array as Arr, Effect, Option } from "effect"
 
 import type { FieldPath, FieldShape } from "@/cli/field/shape"
 import type { CliExit, CommandOutput, OutputFormat, OutputSpec, OutputSpecs } from "@/cli/spec"
+import type { JsonObject } from "@/domain/json"
 
 import { toTrackerError } from "@/cli/error-report"
 import { selectItems, selectObject } from "@/cli/fields"
 import { jsonText, writeLine } from "@/cli/output"
 import { TrackerError } from "@/domain/error"
+import { isJsonObject } from "@/domain/json"
 
 type RenderOptions = {
   readonly format: OutputFormat
@@ -27,9 +29,9 @@ const writeLines = (lines: readonly string[]): Effect.Effect<void> =>
   Effect.forEach(lines, writeLine, { discard: true, concurrency: 1 })
 
 const valueAt = (value: unknown, path: readonly string[]) => {
-  let current = value
+  let current: unknown = value
   for (const key of path) {
-    if (!Predicate.isObject(current)) {
+    if (!isJsonObject(current)) {
       current = undefined
       break
     }
@@ -40,14 +42,14 @@ const valueAt = (value: unknown, path: readonly string[]) => {
 
 const valueWith = (value: unknown, path: readonly string[], next: unknown) => {
   const frames: {
-    readonly object: Readonly<Record<PropertyKey, unknown>>
+    readonly object: JsonObject
     readonly key: string
   }[] = []
-  let current = value
+  let current: unknown = value
   let index = 0
   while (index < path.length) {
     const key = path[index]
-    if (key === undefined || !Predicate.isObject(current)) {
+    if (key === undefined || !isJsonObject(current)) {
       break
     }
     frames.push({ object: current, key })

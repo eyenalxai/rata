@@ -7,6 +7,7 @@ import type {
   ConnectionEntry,
   PendingConnection,
 } from "@/linear/operations/issue/working-set/model"
+import type { AliasVariables } from "@/linear/variables"
 
 import { lastPageInfo } from "@/linear/connection"
 import { LinearGraphQLError } from "@/linear/errors"
@@ -18,7 +19,7 @@ const malformedPayload = (): LinearApiError =>
     details: [],
   })
 
-const aliasVariables = (pending: readonly PendingConnection[]): Record<string, string> =>
+const aliasVariables = (pending: readonly PendingConnection[]): AliasVariables =>
   Rec.fromEntries(
     Arr.flatMap(pending, (item, index): readonly (readonly [string, string])[] => [
       [`id${index}`, item.id],

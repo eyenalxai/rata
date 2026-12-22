@@ -5,9 +5,9 @@ import type {
   MemoryTeam,
 } from "@test/fake-linear/gateway/model"
 
-import { Array as Arr, Number as Num, Option, Schema, String as Str } from "effect"
+import { decodeVariables } from "@test/fake-linear/model"
+import { Array as Arr, Number as Num, Option, String as Str } from "effect"
 
-import type { RelationType } from "@/domain/relation"
 import type {
   IssueAttachment,
   IssueChild,
@@ -16,51 +16,21 @@ import type {
   IssueUser,
 } from "@/linear/decode/issue"
 import type { Viewer } from "@/linear/decode/viewer"
+import type { IssueCreateInput } from "@/linear/input"
+import type { GraphQLVariables } from "@/linear/schema"
 
 import { attachmentId, commentId, issueId, userId } from "@/domain/id"
-import { isPriorityValue, priorityFromValue } from "@/domain/priority"
+import { priorityFromValue } from "@/domain/priority"
 import { LinearGraphQLError } from "@/linear/errors"
-
-const UpdateInput = Schema.Struct({
-  title: Schema.optional(Schema.String),
-  description: Schema.optional(Schema.NullOr(Schema.String)),
-  stateId: Schema.optional(Schema.String),
-  priority: Schema.optional(Schema.Finite),
-  assigneeId: Schema.optional(Schema.NullOr(Schema.String)),
-  projectId: Schema.optional(Schema.NullOr(Schema.String)),
-  parentId: Schema.optional(Schema.NullOr(Schema.String)),
-})
-type UpdateInput = typeof UpdateInput.Type
-
-const RelationInput = Schema.Struct({
-  issueId: Schema.String,
-  relatedIssueId: Schema.String,
-  type: Schema.Literals(["blocks", "duplicate", "related", "similar"]),
-})
-type RelationInput = typeof RelationInput.Type
-
-const CommentInput = Schema.Struct({
-  issueId: Schema.String,
-  body: Schema.String,
-  id: Schema.optional(Schema.String),
-})
-type CommentInput = typeof CommentInput.Type
-
-const CreateIssueInput = Schema.Struct({
-  id: Schema.optional(Schema.String),
-  teamId: Schema.String,
-  title: Schema.optional(Schema.String),
-  description: Schema.optional(Schema.NullOr(Schema.String)),
-  parentId: Schema.optional(Schema.NullOr(Schema.String)),
-  labelIds: Schema.optional(Schema.Array(Schema.String)),
-  stateId: Schema.optional(Schema.NullOr(Schema.String)),
-  assigneeId: Schema.optional(Schema.NullOr(Schema.String)),
-  priority: Schema.optional(Schema.Finite),
-})
-type CreateIssueInput = typeof CreateIssueInput.Type
-
-const BatchCreateInput = Schema.Struct({ issues: Schema.Array(CreateIssueInput) })
-type BatchCreateInput = typeof BatchCreateInput.Type
+import {
+  AttachGitHubPrVariables,
+  CreateCommentVariables,
+  CreateRelationVariables,
+  DeleteRelationVariables,
+  IssueBatchCreateVariables,
+  IssueLabelVariables,
+  UpdateIssueVariables,
+} from "@/linear/variables"
 
 type MemoryWriteState = {
   readonly viewer: Viewer
@@ -73,11 +43,6 @@ type MemoryWriteState = {
 
 const unsupported = (message: string) =>
   new LinearGraphQLError({ code: "internal", message, details: [] })
-
-const decodeInput = <S extends Schema.ConstraintDecoder<unknown>>(
-  schema: S,
-  value: unknown,
-): S["Type"] | undefined => Option.getOrUndefined(Schema.decodeUnknownOption(schema)(value))
 
 const childOf = (issue: MemoryIssue): IssueChild => ({
   id: issue.summary.id,
@@ -137,12 +102,9 @@ const userOf = (state: MemoryWriteState, id: string | null): IssueUser | null =>
 
 const updatedAt = () => "2026-01-07T00:00:00.000Z"
 
-const updateIssue = (state: MemoryWriteState, variables: Record<string, unknown>) => {
-  const input = decodeInput(UpdateInput, variables.input)
-  if (input === undefined) {
-    throw unsupported("The update input is not valid.")
-  }
-  const issue = requireIssue(state, String(variables.id))
+const updateIssue = (state: MemoryWriteState, variables: GraphQLVariables) => {
+  const { id, input } = decodeVariables(UpdateIssueVariables, variables)
+  const issue = requireIssue(state, String(id))
   const team = Option.getOrUndefined(
     Arr.findFirst(state.teams, (candidate) => candidate.id === issue.team.id),
   )
@@ -187,11 +149,7 @@ const updateIssue = (state: MemoryWriteState, variables: Record<string, unknown>
                 }
           })()
   const priority =
-    input.priority === undefined
-      ? issue.summary.priority
-      : isPriorityValue(input.priority)
-        ? priorityFromValue(input.priority)
-        : issue.summary.priority
+    input.priority === undefined ? issue.summary.priority : priorityFromValue(input.priority)
   const updated: MemoryIssue = {
     ...issue,
     summary: {
@@ -281,7 +239,7 @@ const resolveCreateLabels = (
 const createSummary = (
   state: MemoryWriteState,
   team: MemoryTeam,
-  item: CreateIssueInput,
+  item: IssueCreateInput,
   working: readonly MemoryIssue[],
 ): { readonly issue: MemoryIssue; readonly parentId: string | null } => {
   const identifier = nextIdentifier(team, working)
@@ -298,14 +256,20 @@ const createSummary = (
   if (item.parentId !== undefined && item.parentId !== null && parent === undefined) {
     throw unsupported(`No issue matches ${item.parentId}.`)
   }
-  const priority =
-    item.priority !== undefined && isPriorityValue(item.priority)
-      ? priorityFromValue(item.priority)
-      : "none"
+  const project =
+    item.projectId === undefined || item.projectId === null
+      ? null
+      : Option.getOrElse(
+          Arr.findFirst(state.projects, (candidate) => candidate.id === item.projectId),
+          () => {
+            throw unsupported(`No project matches ${item.projectId}.`)
+          },
+        )
+  const priority = item.priority === undefined ? "none" : priorityFromValue(item.priority)
   const summary: IssueSummaryNode = {
     id,
     identifier,
-    title: item.title ?? "Untitled",
+    title: item.title,
     url: `https://linear.app/acme/issue/${identifier}/title`,
     state: { name: resolvedState.name, type: resolvedState.type },
     priority,
@@ -315,7 +279,7 @@ const createSummary = (
       item.assigneeId === undefined || item.assigneeId === null
         ? null
         : userOf(state, item.assigneeId),
-    project: null,
+    project: project === null ? null : { id: project.id, name: project.name },
     parent:
       parent === undefined
         ? null
@@ -366,11 +330,8 @@ const commitCreated = (
   }
 }
 
-const createIssues = (state: MemoryWriteState, variables: Record<string, unknown>) => {
-  const input = decodeInput(BatchCreateInput, variables.input)
-  if (input === undefined) {
-    throw unsupported("The batch create input is not valid.")
-  }
+const createIssues = (state: MemoryWriteState, variables: GraphQLVariables) => {
+  const { input } = decodeVariables(IssueBatchCreateVariables, variables)
   const working = [...state.issues]
   const created: { readonly issue: MemoryIssue; readonly parentId: string | null }[] = []
   for (const item of input.issues) {
@@ -410,11 +371,12 @@ const labelOf = (state: MemoryWriteState, issue: MemoryIssue, id: string) => {
 
 const changeLabel = (
   state: MemoryWriteState,
-  variables: Record<string, unknown>,
+  variables: GraphQLVariables,
   mode: "add" | "remove",
 ) => {
-  const issue = requireIssue(state, String(variables.id))
-  const label = labelOf(state, issue, String(variables.labelId))
+  const { id, labelId } = decodeVariables(IssueLabelVariables, variables)
+  const issue = requireIssue(state, String(id))
+  const label = labelOf(state, issue, String(labelId))
   const present = Arr.some(issue.summary.labels.nodes, (candidate) => candidate.id === label.id)
   const labels =
     mode === "add"
@@ -435,16 +397,13 @@ const changeLabel = (
   }
 }
 
-const createComment = (state: MemoryWriteState, variables: Record<string, unknown>) => {
-  const input = decodeInput(CommentInput, variables.input)
-  if (input === undefined) {
-    throw unsupported("The comment input is not valid.")
-  }
-  const issue = requireIssue(state, input.issueId)
+const createComment = (state: MemoryWriteState, variables: GraphQLVariables) => {
+  const { input } = decodeVariables(CreateCommentVariables, variables)
+  const issue = requireIssue(state, String(input.issueId))
   const existing = Option.getOrUndefined(
     Arr.findFirst(
       issue.comments ?? [],
-      (comment) => input.id !== undefined && String(comment.id) === input.id,
+      (comment) => input.id !== undefined && String(comment.id) === String(input.id),
     ),
   )
   if (existing !== undefined) {
@@ -471,17 +430,11 @@ const createComment = (state: MemoryWriteState, variables: Record<string, unknow
   return { commentCreate: { success: true, comment } }
 }
 
-const relationTypeOf = (value: string): RelationType =>
-  value === "blocks" || value === "duplicate" || value === "related" ? value : "similar"
-
-const createRelation = (state: MemoryWriteState, variables: Record<string, unknown>) => {
-  const input = decodeInput(RelationInput, variables.input)
-  if (input === undefined) {
-    throw unsupported("The relation input is not valid.")
-  }
-  const source = requireIssue(state, input.issueId)
-  const target = requireIssue(state, input.relatedIssueId)
-  const type = relationTypeOf(input.type)
+const createRelation = (state: MemoryWriteState, variables: GraphQLVariables) => {
+  const { input } = decodeVariables(CreateRelationVariables, variables)
+  const source = requireIssue(state, String(input.issueId))
+  const target = requireIssue(state, String(input.relatedIssueId))
+  const type = input.type
   const exists = Arr.some(
     source.relations ?? [],
     (relation) =>
@@ -523,9 +476,9 @@ const splitRelationId = (
   return { inverse, identifier: Str.slice(0, separator)(rest), index }
 }
 
-const attachPullRequest = (state: MemoryWriteState, variables: Record<string, unknown>) => {
-  const issue = requireIssue(state, String(variables.issueId))
-  const url = String(variables.url)
+const attachPullRequest = (state: MemoryWriteState, variables: GraphQLVariables) => {
+  const { issueId: issueRef, url } = decodeVariables(AttachGitHubPrVariables, variables)
+  const issue = requireIssue(state, String(issueRef))
   const existing = Option.getOrUndefined(
     Arr.findFirst(issue.attachments ?? [], (attachment) => attachment.url === url),
   )
@@ -547,16 +500,17 @@ const attachPullRequest = (state: MemoryWriteState, variables: Record<string, un
   return { attachmentLinkGitHubPR: { success: true, attachment } }
 }
 
-const deleteRelation = (state: MemoryWriteState, variables: Record<string, unknown>) => {
-  const parsed = splitRelationId(String(variables.id))
+const deleteRelation = (state: MemoryWriteState, variables: GraphQLVariables) => {
+  const { id } = decodeVariables(DeleteRelationVariables, variables)
+  const parsed = splitRelationId(String(id))
   if (parsed === undefined) {
-    throw unsupported(`No relation matches ${String(variables.id)}.`)
+    throw unsupported(`No relation matches ${String(id)}.`)
   }
   const issue = requireIssue(state, parsed.identifier)
   if (parsed.inverse) {
     const relation = (issue.inverseRelations ?? [])[parsed.index]
     if (relation === undefined) {
-      throw unsupported(`No relation matches ${String(variables.id)}.`)
+      throw unsupported(`No relation matches ${String(id)}.`)
     }
     const other = Option.getOrUndefined(
       Arr.findFirst(
@@ -582,7 +536,7 @@ const deleteRelation = (state: MemoryWriteState, variables: Record<string, unkno
   } else {
     const relation = (issue.relations ?? [])[parsed.index]
     if (relation === undefined) {
-      throw unsupported(`No relation matches ${String(variables.id)}.`)
+      throw unsupported(`No relation matches ${String(id)}.`)
     }
     const other = Option.getOrUndefined(
       Arr.findFirst(

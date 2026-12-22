@@ -124,7 +124,7 @@ describe("ProjectService.create", () => {
       configWithTeam("RAT"),
     )
     const create = requestOf(fake.requests, "mutation ProjectCreate")
-    expect(inputOf(create?.variables ?? {})).toEqual({
+    expect(inputOf(create?.variables ?? {})).toStrictEqual({
       name: "Spec: login",
       teamIds: ["team-2", thirdTeam.id],
     })

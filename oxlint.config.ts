@@ -190,9 +190,6 @@ export default defineConfig({
     ...baseRules,
     ...effectRuleSeverities,
     ...disabledEffectRules,
-    // Schema-derived GraphQL and JSON boundary types replace the unsafe
-    // dictionaries in the follow-up (RATA-201) and enable this rule.
-    "quality/no-unsafe-dictionary-type": "off",
   },
   overrides: [
     ...strictCloudflareOverrides,

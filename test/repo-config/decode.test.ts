@@ -1,11 +1,13 @@
 import { describe, expect, test } from "bun:test"
 import { Result } from "effect"
 
+import type { JsonObject } from "@/domain/json"
+
 import { decodeStoredRepository } from "@/config/repo/decode"
 
 type StoredRow = Parameters<typeof decodeStoredRepository>[0]
 
-const row = (overrides: Record<string, unknown>): StoredRow => ({
+const row = (overrides: JsonObject): StoredRow => ({
   key: "/repo/.git",
   team: null,
   teamId: null,

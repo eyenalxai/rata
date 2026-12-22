@@ -182,7 +182,7 @@ describe("rata admin label create", () => {
     const recorder = createHandler()
     const lines: string[] = []
     await runLabel(recorder.handler, ["create", "--name", "bug"], lines)
-    expect(requestOf(recorder, "mutation CreateLabel")?.variables).toEqual({
+    expect(requestOf(recorder, "mutation CreateLabel")?.variables).toStrictEqual({
       input: { name: "bug", teamId: "00000000-0000-0000-0000-000000000001" },
     })
     expect(lines).toContain("Created label bug.")
@@ -272,7 +272,7 @@ describe("rata admin label edit", () => {
       ["edit", "BUG", "--color", "#00ff00", "--format", "json"],
       lines,
     )
-    expect(requestOf(recorder, "mutation UpdateLabel")?.variables).toEqual({
+    expect(requestOf(recorder, "mutation UpdateLabel")?.variables).toStrictEqual({
       id: "label-2",
       input: { color: "#00ff00" },
     })
@@ -308,7 +308,7 @@ describe("rata admin label edit", () => {
         Str.includes("query AvailableLabels")(request.query),
       ),
     ).toBe(false)
-    expect(requestOf(recorder, "mutation UpdateLabel")?.variables).toEqual({
+    expect(requestOf(recorder, "mutation UpdateLabel")?.variables).toStrictEqual({
       id: ref,
       input: { name: "regression" },
     })

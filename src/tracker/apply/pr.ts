@@ -1,6 +1,7 @@
 import { Array as Arr, Effect, Schema, String as Str } from "effect"
 
 import type { MutationRunner } from "@/linear/mutation"
+import type { AttachGitHubPrVariables } from "@/linear/variables"
 import type { IssueWorkingSetFull } from "@/tracker/model"
 import type { ApplyPlanError, ApplyStep } from "@/tracker/plan"
 
@@ -57,7 +58,7 @@ const planPrStep = (
         : dependencies.mutations
             .run({
               document: attachGitHubPrMutation,
-              variables: { issueId: snapshot.id, url: trimmed },
+              variables: { issueId: snapshot.id, url: trimmed } satisfies AttachGitHubPrVariables,
               response: AttachPrResponse,
               select: (data) =>
                 mutationValue(

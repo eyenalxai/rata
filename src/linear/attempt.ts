@@ -6,6 +6,7 @@ import { HttpClientResponse } from "effect/http"
 import type { LinearApiError } from "@/linear/errors"
 import type { ClientSchema } from "@/linear/schema"
 
+import { JsonValue } from "@/domain/json"
 import {
   graphQLErrorCode,
   LinearAuthError,
@@ -18,7 +19,7 @@ const GraphQLErrorPayload = Schema.Struct({ message: Schema.String })
 
 const responseEnvelope = Schema.Struct({
   errors: Schema.optional(Schema.Array(GraphQLErrorPayload)),
-  data: Schema.optional(Schema.Unknown),
+  data: Schema.optionalKey(JsonValue),
 })
 
 const parseRetryAfter = (

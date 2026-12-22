@@ -2,9 +2,14 @@ import type { HttpClientRequest } from "effect/http"
 
 import { Array as Arr, Option, Schema } from "effect"
 
+import type { GraphQLVariables } from "@/linear/schema"
+import type { PageVariables } from "@/linear/variables"
+
+import { JsonObject } from "@/domain/json"
+
 const GraphQLRequest = Schema.Struct({
   query: Schema.String,
-  variables: Schema.Record(Schema.String, Schema.Unknown),
+  variables: JsonObject,
 })
 
 type GraphQLRequest = typeof GraphQLRequest.Type & { readonly authorization?: string }
@@ -112,17 +117,25 @@ const readRequest = (request: HttpClientRequest.HttpClientRequest): GraphQLReque
   return decoded.value
 }
 
-const recordSchema = Schema.Record(Schema.String, Schema.Unknown)
+const decodeVariables = <S extends Schema.ConstraintDecoder<unknown>>(
+  schema: S,
+  variables: GraphQLVariables,
+): S["Type"] => {
+  const decoded = Schema.decodeOption(schema)(variables)
+  if (Option.isNone(decoded)) {
+    throw new Error("Expected valid GraphQL variables.")
+  }
+  return decoded.value
+}
 
 const paginate = <A extends { readonly id: string }>(
   nodes: readonly A[],
-  variables: Record<string, unknown>,
+  variables: PageVariables,
 ): {
   readonly nodes: readonly A[]
   readonly pageInfo: { readonly hasNextPage: boolean; readonly endCursor: string | null }
 } => {
-  const first = typeof variables.first === "number" ? variables.first : 50
-  const after = typeof variables.after === "string" ? variables.after : null
+  const { first, after } = variables
   const start =
     after === null
       ? 0
@@ -141,12 +154,12 @@ const paginate = <A extends { readonly id: string }>(
   }
 }
 
-const inputOf = (variables: Record<string, unknown>): Record<string, unknown> => {
-  const decoded = Schema.decodeUnknownOption(recordSchema)(variables.input)
+const inputOf = (variables: GraphQLVariables): JsonObject => {
+  const decoded = Schema.decodeUnknownOption(JsonObject)(variables.input)
   return Option.isSome(decoded) ? decoded.value : {}
 }
 
-const stringField = (record: Record<string, unknown>, name: string): string => {
+const stringField = (record: JsonObject, name: string): string => {
   const value = record[name]
   if (typeof value !== "string") {
     throw new TypeError(`Expected a string field ${name}.`)
@@ -155,6 +168,7 @@ const stringField = (record: Record<string, unknown>, name: string): string => {
 }
 
 export {
+  decodeVariables,
   defaultEnv,
   defaultPriorities,
   defaultViewer,

@@ -9,6 +9,7 @@ import {
   TeamId,
   UserId,
 } from "@/domain/id"
+import { JsonObject } from "@/domain/json"
 import { LabelValue } from "@/domain/label"
 import { PriorityFromValue } from "@/domain/priority"
 import { RelationTypeSchema } from "@/domain/relation"
@@ -94,7 +95,7 @@ const IssueAttachment = Schema.Struct({
   url: Schema.String,
   sourceType: Schema.NullOr(Schema.String),
   createdAt: Schema.String,
-  metadata: Schema.optional(Schema.Record(Schema.String, Schema.Unknown)),
+  metadata: Schema.optionalKey(JsonObject),
 })
 type IssueAttachment = typeof IssueAttachment.Type
 const IssueAttachmentConnection = Schema.Struct({
@@ -126,8 +127,8 @@ const IssueSummaryNode = Schema.Struct({
   project: Schema.NullOr(IssueProject),
   parent: Schema.NullOr(IssueParent),
   labels: IssueLabelNodes,
-  relations: Schema.optional(IssueRelationConnection),
-  inverseRelations: Schema.optional(IssueInverseRelationConnection),
+  relations: Schema.optionalKey(IssueRelationConnection),
+  inverseRelations: Schema.optionalKey(IssueInverseRelationConnection),
 })
 type IssueSummaryNode = typeof IssueSummaryNode.Type
 

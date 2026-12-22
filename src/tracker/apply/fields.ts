@@ -2,8 +2,11 @@ import { Array as Arr, Effect, Record as Rec, String as Str } from "effect"
 
 import type { ResolvedContext } from "@/context/model"
 import type { ApplyDocument } from "@/domain/apply"
+import type { JsonValue } from "@/domain/json"
 import type { WriteAction } from "@/domain/plan"
+import type { IssueUpdateInput } from "@/linear/input"
 import type { MutationRunner } from "@/linear/mutation"
+import type { UpdateIssueVariables } from "@/linear/variables"
 import type { IssueWorkingSetFull } from "@/tracker/model"
 import type { ApplyPlanError, ApplyStep } from "@/tracker/plan"
 import type { makeIssueWriteResolvers } from "@/tracker/write/resolvers"
@@ -19,8 +22,8 @@ type FieldName = "title" | "state" | "assignee" | "priority" | "project" | "pare
 type FieldPlan = {
   readonly name: FieldName
   readonly status: "updated" | "skipped"
-  readonly value: unknown
-  readonly input?: Readonly<Record<string, unknown>> | undefined
+  readonly value: JsonValue
+  readonly input?: IssueUpdateInput | undefined
 }
 
 type FieldDependencies = {
@@ -31,17 +34,18 @@ type FieldDependencies = {
 const validationError = (message: string, hint: string | null = null) =>
   new TrackerError({ code: "validation", message, hint })
 
-const unchanged = (name: FieldName, value: unknown): FieldPlan => ({
+const unchanged = (name: FieldName, value: JsonValue): FieldPlan => ({
   name,
   status: "skipped",
   value,
 })
 
-const changed = (
-  name: FieldName,
-  value: unknown,
-  input: Readonly<Record<string, unknown>>,
-): FieldPlan => ({ name, status: "updated", value, input })
+const changed = (name: FieldName, value: JsonValue, input: IssueUpdateInput): FieldPlan => ({
+  name,
+  status: "updated",
+  value,
+  input,
+})
 
 const planTitle = (title: string | undefined, snapshot: IssueWorkingSetFull) => {
   if (title === undefined) {
@@ -198,10 +202,15 @@ const fieldAction = (ref: string, plan: FieldPlan): WriteAction => ({
   changes: { field: plan.name, value: plan.value },
 })
 
-const inputOfPlans = (plans: readonly FieldPlan[]): Readonly<Record<string, unknown>> =>
-  Rec.fromEntries(
-    Arr.flatMap(plans, (plan) => (plan.input === undefined ? [] : Rec.toEntries(plan.input))),
-  )
+const inputOfPlans = (plans: readonly FieldPlan[]): IssueUpdateInput => {
+  const input: { -readonly [K in keyof IssueUpdateInput]: IssueUpdateInput[K] } = {}
+  for (const plan of plans) {
+    if (plan.input !== undefined) {
+      Object.assign(input, plan.input)
+    }
+  }
+  return input
+}
 
 const planFieldStep = Effect.fn("IssueApply.planFieldStep")(function* planFieldWrite(
   dependencies: FieldDependencies,
@@ -221,7 +230,7 @@ const planFieldStep = Effect.fn("IssueApply.planFieldStep")(function* planFieldW
     target: ref,
     status,
     changes: Rec.fromEntries(
-      Arr.map(updated, (plan): readonly [string, unknown] => [plan.name, plan.value]),
+      Arr.map(updated, (plan): readonly [string, JsonValue] => [plan.name, plan.value]),
     ),
     changed: Arr.map(updated, (plan) => plan.name),
     actions: Arr.map(plans, (plan) => fieldAction(ref, plan)),
@@ -231,7 +240,10 @@ const planFieldStep = Effect.fn("IssueApply.planFieldStep")(function* planFieldW
         : dependencies.mutations
             .run({
               document: updateIssueMutation,
-              variables: { id: snapshot.id, input: inputOfPlans(updated) },
+              variables: {
+                id: snapshot.id,
+                input: inputOfPlans(updated),
+              } satisfies UpdateIssueVariables,
               response: UpdateIssueResponse,
               select: (data) => mutationValue(data.issueUpdate.success, data.issueUpdate.issue),
               message: "Linear did not update the issue fields.",

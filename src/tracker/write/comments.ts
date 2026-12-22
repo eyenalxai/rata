@@ -3,7 +3,9 @@ import { Effect, Option, Result } from "effect"
 import type { CommentId, IssueId } from "@/domain/id"
 import type { LinearClientShape } from "@/linear/client"
 import type { IssueComment } from "@/linear/decode/issue"
+import type { CommentCreateInput } from "@/linear/input"
 import type { MutationRunner } from "@/linear/mutation"
+import type { CommentByIdVariables, CreateCommentVariables } from "@/linear/variables"
 import type { IssueWriteFailure } from "@/tracker/write/model"
 import type { makeIssueWriteResolvers } from "@/tracker/write/resolvers"
 import type { CommentCreateOptions, CommentCreateResult } from "@/tracker/write/write-types"
@@ -25,20 +27,26 @@ const makeCommentWrites = ({ client, mutations, resolvers }: CommentDependencies
   ): Effect.fn.Return<Option.Option<IssueComment>, IssueWriteFailure> {
     const data = yield* client.execute(
       commentByIdQuery,
-      { filter: { id: { eq: commentId } }, first: 1 },
+      { filter: { id: { eq: commentId } }, first: 1 } satisfies CommentByIdVariables,
       CommentByIdResponse,
     )
     return Option.fromNullishOr(data.comments.nodes[0])
   })
 
-  const postComment = (issueId: IssueId, body: string, id: CommentId | undefined) =>
-    mutations.run({
+  const postComment = (issueId: IssueId, body: string, id: CommentId | undefined) => {
+    const input: CommentCreateInput = {
+      issueId,
+      body,
+      ...(id === undefined ? null : { id }),
+    }
+    return mutations.run({
       document: createCommentMutation,
-      variables: { input: id === undefined ? { issueId, body } : { issueId, body, id } },
+      variables: { input } satisfies CreateCommentVariables,
       response: CreateCommentResponse,
       select: (data) => mutationValue(data.commentCreate.success, data.commentCreate.comment),
       message: "Linear did not create the comment.",
     })
+  }
 
   const resolveCreate = Effect.fn("IssueWriter.resolveCommentCreate")(
     function* resolveCommentCreate(ref: string, options: CommentCreateOptions) {

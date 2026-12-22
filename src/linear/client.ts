@@ -4,7 +4,7 @@ import { Config, Duration, Effect, Redacted, Schema } from "effect"
 import { HttpClientRequest } from "effect/http"
 
 import type { LinearApiError } from "@/linear/errors"
-import type { ClientSchema } from "@/linear/schema"
+import type { ClientSchema, GraphQLVariables } from "@/linear/schema"
 
 import { makeAttempt } from "@/linear/attempt"
 import { Viewer } from "@/linear/decode/viewer"
@@ -17,18 +17,18 @@ const endpoint = "https://api.linear.app/graphql"
 type LinearClientShape = {
   readonly execute: <S extends ClientSchema>(
     query: string,
-    variables: Record<string, unknown>,
+    variables: GraphQLVariables,
     data: S,
   ) => Effect.Effect<S["Type"], LinearApiError>
   readonly executeWithKey: <S extends ClientSchema>(
     apiKey: Redacted.Redacted,
     query: string,
-    variables: Record<string, unknown>,
+    variables: GraphQLVariables,
     data: S,
   ) => Effect.Effect<S["Type"], LinearApiError>
   readonly executeMutationAttempt: <S extends ClientSchema>(
     query: string,
-    variables: Record<string, unknown>,
+    variables: GraphQLVariables,
     data: S,
   ) => Effect.Effect<S["Type"], LinearApiError>
   readonly withKey: (apiKey: Redacted.Redacted) => LinearClientShape
@@ -43,7 +43,7 @@ const requestTimeout: Effect.Effect<Duration.Duration> = Config.Duration(
 const makeRequest = (
   apiKey: Redacted.Redacted,
   query: string,
-  variables: Record<string, unknown>,
+  variables: GraphQLVariables,
 ): HttpClientRequest.HttpClientRequest =>
   HttpClientRequest.post(endpoint).pipe(
     HttpClientRequest.setHeaders({
@@ -82,7 +82,7 @@ const makeClient = (
   >(
     apiKey: Redacted.Redacted,
     query: string,
-    variables: Record<string, unknown>,
+    variables: GraphQLVariables,
     data: S,
   ): Effect.fn.Return<S["Type"], LinearApiError> {
     return yield* send(makeRequest(apiKey, query, variables), data).pipe(
@@ -92,7 +92,7 @@ const makeClient = (
 
   const execute = Effect.fn("LinearClient.execute")(function* executeQuery<S extends ClientSchema>(
     query: string,
-    variables: Record<string, unknown>,
+    variables: GraphQLVariables,
     data: S,
   ): Effect.fn.Return<S["Type"], LinearApiError> {
     const apiKey = yield* key()
@@ -102,7 +102,7 @@ const makeClient = (
   const executeMutationAttempt = Effect.fn("LinearClient.executeMutationAttempt")(
     function* executeMutationAttemptRequest<S extends ClientSchema>(
       query: string,
-      variables: Record<string, unknown>,
+      variables: GraphQLVariables,
       data: S,
     ): Effect.fn.Return<S["Type"], LinearApiError> {
       const apiKey = yield* key()

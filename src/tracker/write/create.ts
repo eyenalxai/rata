@@ -1,8 +1,11 @@
 import { Array as Arr, Effect } from "effect"
 
 import type { ResolvedContext } from "@/context/model"
+import type { IssueId, ProjectId, TeamId, UserId, WorkflowStateId } from "@/domain/id"
 import type { IssueDefaults } from "@/domain/issue-defaults"
 import type { Priority } from "@/domain/priority"
+import type { IssueCreateInput } from "@/linear/input"
+import type { CreateIssueVariables } from "@/linear/variables"
 import type { ResolvedLabel } from "@/tracker/write/model"
 import type { IssueCreateStack } from "@/tracker/write/stack"
 import type { IssueCreateOptions } from "@/tracker/write/write-types"
@@ -38,6 +41,32 @@ const dedupeLabels = (labels: readonly ResolvedLabel[]): readonly ResolvedLabel[
   return unique
 }
 
+type CreateInputFields = {
+  readonly teamId: TeamId
+  readonly title: string
+  readonly body: string | undefined
+  readonly labels: readonly ResolvedLabel[]
+  readonly stateId: WorkflowStateId | undefined
+  readonly parentId: IssueId | undefined
+  readonly projectId: ProjectId | undefined
+  readonly assigneeId: UserId | null
+  readonly priority: Priority | null
+}
+
+const createInputOf = (fields: CreateInputFields): IssueCreateInput => ({
+  teamId: fields.teamId,
+  title: fields.title,
+  ...(fields.body !== undefined && fields.body.length > 0 ? { description: fields.body } : null),
+  ...(fields.labels.length === 0
+    ? null
+    : { labelIds: Arr.map(fields.labels, (label) => label.id) }),
+  ...(fields.stateId === undefined ? null : { stateId: fields.stateId }),
+  ...(fields.parentId === undefined ? null : { parentId: fields.parentId }),
+  ...(fields.projectId === undefined ? null : { projectId: fields.projectId }),
+  ...(fields.assigneeId === null ? null : { assigneeId: fields.assigneeId }),
+  ...(fields.priority === null ? null : { priority: priorityValue(fields.priority) }),
+})
+
 const makeCreateWrites = ({ mutations, contexts, resolvers }: CreateDependencies) => {
   const resolve = Effect.fn("IssueWriter.resolveCreate")(function* resolveCreate(
     context: ResolvedContext,
@@ -52,31 +81,26 @@ const makeCreateWrites = ({ mutations, contexts, resolvers }: CreateDependencies
     const resolved = names.length === 0 ? [] : yield* resolvers.resolveLabels(context, names)
     const labels = dedupeLabels(resolved)
 
-    const input: Record<string, unknown> = { teamId, title: options.title }
-    if (options.body !== undefined && options.body.length > 0) {
-      input.description = options.body
-    }
-    if (labels.length > 0) {
-      input.labelIds = Arr.map(labels, (label) => label.id)
-    }
-    if (options.state !== undefined) {
-      const state = yield* resolveStateName(contexts, context, options.state)
-      input.stateId = state.id
-    }
-    if (options.parent !== undefined) {
-      input.parentId = yield* resolvers.resolveIssueId(options.parent)
-    }
+    const stateId =
+      options.state === undefined
+        ? undefined
+        : (yield* resolveStateName(contexts, context, options.state)).id
+    const parentId =
+      options.parent === undefined ? undefined : yield* resolvers.resolveIssueId(options.parent)
     const project = options.project ?? context.project
-    if (project !== null) {
-      input.projectId = yield* resolvers.resolveProjectId(project)
-    }
-    if (resolvedAssignee !== null && resolvedAssignee.id !== null) {
-      input.assigneeId = resolvedAssignee.id
-    }
+    const projectId = project === null ? undefined : yield* resolvers.resolveProjectId(project)
     const priority = priorityFor(options, context.defaults)
-    if (priority !== null) {
-      input.priority = priorityValue(priority)
-    }
+    const input = createInputOf({
+      teamId,
+      title: options.title,
+      body: options.body,
+      labels,
+      stateId,
+      parentId,
+      projectId,
+      assigneeId: resolvedAssignee === null ? null : resolvedAssignee.id,
+      priority,
+    })
 
     return {
       input,
@@ -98,7 +122,7 @@ const makeCreateWrites = ({ mutations, contexts, resolvers }: CreateDependencies
     const issue = yield* mutations
       .run({
         document: createIssueMutation,
-        variables: { input },
+        variables: { input } satisfies CreateIssueVariables,
         response: CreateIssueResponse,
         select: (data) => mutationValue(data.issueCreate.success, data.issueCreate.issue),
         message: "Linear did not create the issue.",

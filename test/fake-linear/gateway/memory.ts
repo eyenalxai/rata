@@ -26,23 +26,24 @@ import {
   deleteRelation,
   updateIssue,
 } from "@test/fake-linear/gateway/write"
-import {
-  Array as Arr,
-  Effect,
-  Option,
-  Order,
-  Predicate,
-  Redacted,
-  Schema,
-  String as Str,
-} from "effect"
+import { decodeVariables } from "@test/fake-linear/model"
+import { Array as Arr, Effect, Option, Order, Redacted, Schema, String as Str } from "effect"
 
+import type { JsonObject } from "@/domain/json"
 import type { Connection } from "@/linear/connection"
 import type { TeamDetail } from "@/linear/decode/team"
 import type { LinearGatewayShape } from "@/linear/gateway"
+import type { GraphQLVariables } from "@/linear/schema"
 
 import { isUuid } from "@/domain/id"
 import { LinearAuthError, LinearGraphQLError } from "@/linear/errors"
+import {
+  CommentByIdVariables,
+  IssueRefsVariables,
+  IssueRefVariables,
+  IssueRelationsVariables,
+  IssueRelationsWithInverseVariables,
+} from "@/linear/variables"
 
 const paginate = <A extends { readonly id: string }>(
   nodes: readonly A[],
@@ -122,7 +123,7 @@ const teamDetail = (team: MemoryTeam, labels: readonly MemoryLabel[]): TeamDetai
   ),
 })
 
-const runWrite = (write: () => Record<string, unknown>) =>
+const runWrite = (write: () => JsonObject) =>
   Effect.try({
     try: write,
     catch: (error) =>
@@ -181,14 +182,12 @@ const makeMemoryGateway = (seed: MemorySeed): LinearGatewayShape => {
     return issue
   }
 
-  const queryCommentById = (variables: Record<string, unknown>) => {
-    const filter = variables.filter
-    const filterId = Predicate.isObject(filter) ? filter.id : undefined
-    const id = Predicate.isObject(filterId) ? filterId.eq : undefined
+  const queryCommentById = (variables: GraphQLVariables) => {
+    const { filter } = decodeVariables(CommentByIdVariables, variables)
     const comment = Option.getOrUndefined(
       Arr.findFirst(
         Arr.flatMap(issues, (issue) => issue.comments ?? []),
-        (candidate) => String(candidate.id) === id,
+        (candidate) => String(candidate.id) === String(filter.id.eq),
       ),
     )
     return {
@@ -196,10 +195,8 @@ const makeMemoryGateway = (seed: MemorySeed): LinearGatewayShape => {
     }
   }
 
-  const queryIssueRefs = (variables: Record<string, unknown>) => {
-    const filter = variables.filter as
-      | { readonly id?: { readonly in?: readonly string[] } }
-      | undefined
+  const queryIssueRefs = (variables: GraphQLVariables) => {
+    const { filter } = decodeVariables(IssueRefsVariables, variables)
     const refs = new Set(Arr.map(filter?.id?.in ?? [], String))
     const nodes = Arr.map(
       Arr.filter(
@@ -211,8 +208,9 @@ const makeMemoryGateway = (seed: MemorySeed): LinearGatewayShape => {
     return { issues: { nodes, pageInfo } }
   }
 
-  const queryIssueBody = (variables: Record<string, unknown>) => {
-    const issue = issueOrThrow(String(variables.id))
+  const queryIssueBody = (variables: GraphQLVariables) => {
+    const { id } = decodeVariables(IssueRefVariables, variables)
+    const issue = issueOrThrow(id)
     return {
       issue: {
         id: issue.summary.id,
@@ -223,7 +221,7 @@ const makeMemoryGateway = (seed: MemorySeed): LinearGatewayShape => {
     }
   }
 
-  const execute = ((query: string, variables: Record<string, unknown>) => {
+  const execute = ((query: string, variables: GraphQLVariables) => {
     const failure = Option.getOrUndefined(
       Arr.findFirst(seed.failOn ?? [], (fragment) => Str.includes(fragment)(query)),
     )
@@ -237,7 +235,8 @@ const makeMemoryGateway = (seed: MemorySeed): LinearGatewayShape => {
       )
     }
     if (Str.includes("query IssueRelationsWithInverse")(query)) {
-      const issue = findIssue(String(variables.id))
+      const { id } = decodeVariables(IssueRelationsWithInverseVariables, variables)
+      const issue = findIssue(String(id))
       return Effect.succeed(
         issue === undefined
           ? {
@@ -250,7 +249,8 @@ const makeMemoryGateway = (seed: MemorySeed): LinearGatewayShape => {
       )
     }
     if (Str.includes("query IssueRelations")(query)) {
-      const issue = findIssue(String(variables.id))
+      const { id } = decodeVariables(IssueRelationsVariables, variables)
+      const issue = findIssue(String(id))
       return Effect.succeed({
         issue: {
           relations:
@@ -259,7 +259,8 @@ const makeMemoryGateway = (seed: MemorySeed): LinearGatewayShape => {
       })
     }
     if (Str.includes("query IssueInverseRelations")(query)) {
-      const issue = findIssue(String(variables.id))
+      const { id } = decodeVariables(IssueRelationsVariables, variables)
+      const issue = findIssue(String(id))
       return Effect.succeed({
         issue: {
           inverseRelations:

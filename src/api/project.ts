@@ -7,7 +7,9 @@ import type { ProjectId } from "@/domain/id"
 import type { Connection } from "@/linear/connection"
 import type { Project, ProjectCreateOptions, ProjectIdentity } from "@/linear/decode/project"
 import type { LinearApiError } from "@/linear/errors"
+import type { ProjectCreateInput } from "@/linear/input"
 import type { ProjectListOptions } from "@/linear/operations/project"
+import type { ProjectCreateVariables, ProjectIdVariables } from "@/linear/variables"
 
 import {
   alreadyDeletedError,
@@ -148,7 +150,7 @@ const layer = Layer.effect(
     ) {
       const deleted = yield* mutations.run({
         document: projectDeleteMutation,
-        variables: { id: project.id },
+        variables: { id: project.id } satisfies ProjectIdVariables,
         response: Schema.Struct({ projectDelete: ProjectArchivePayload }),
         select: (payload) =>
           mutationValue(payload.projectDelete.success, payload.projectDelete.entity),
@@ -162,7 +164,7 @@ const layer = Layer.effect(
     ) {
       const restored = yield* mutations.run({
         document: projectUnarchiveMutation,
-        variables: { id: project.id },
+        variables: { id: project.id } satisfies ProjectIdVariables,
         response: Schema.Struct({ projectUnarchive: ProjectArchivePayload }),
         select: (payload) =>
           mutationValue(payload.projectUnarchive.success, payload.projectUnarchive.entity),
@@ -187,13 +189,14 @@ const layer = Layer.effect(
               Effect.tap((resolved) => reportWarning(resolved.warning)),
               Effect.map((resolved) => [resolved.team.id]),
             )
-      const input: Record<string, unknown> = { name: options.name, teamIds }
-      if (options.description !== undefined) {
-        input.description = options.description
+      const input: ProjectCreateInput = {
+        name: options.name,
+        teamIds,
+        ...(options.description === undefined ? null : { description: options.description }),
       }
       return yield* mutations.run({
         document: projectCreateMutation,
-        variables: { input },
+        variables: { input } satisfies ProjectCreateVariables,
         response: Schema.Struct({ projectCreate: ProjectCreatePayload }),
         select: (payload) =>
           mutationValue(payload.projectCreate.success, payload.projectCreate.project),

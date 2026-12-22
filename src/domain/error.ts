@@ -1,5 +1,7 @@
 import { Schema } from "effect"
 
+import { JsonObject } from "@/domain/json"
+
 const errorCodes = [
   "usage",
   "validation",
@@ -31,7 +33,7 @@ class TrackerError extends Schema.TaggedError<TrackerError, { readonly brand: un
     message: Schema.String,
     hint: Schema.NullOr(Schema.String),
     retryAfterSeconds: Schema.optional(Schema.Finite),
-    details: Schema.optional(Schema.Record(Schema.String, Schema.Unknown)),
+    details: Schema.optionalKey(JsonObject),
     cause: Schema.optional(Schema.Defect()),
   },
 ) {}

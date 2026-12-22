@@ -1,23 +1,22 @@
 import type { TeamId } from "@/domain/id"
+import type { IssueFilter, IssueFilterPart } from "@/linear/input"
 
 import { isUuid } from "@/domain/id"
 
-const teamIdFilter = (teamId: TeamId): Record<string, unknown> => ({
+const teamIdFilter = (teamId: TeamId): IssueFilterPart => ({
   team: { id: { eq: teamId } },
 })
 
-const projectFilter = (value: string): Record<string, unknown> =>
+const projectFilter = (value: string): IssueFilterPart =>
   isUuid(value)
     ? { project: { id: { eq: value } } }
     : { project: { name: { eqIgnoreCase: value } } }
 
-const textFilter = (value: string): Record<string, unknown> => ({
+const textFilter = (value: string): IssueFilterPart => ({
   or: [{ title: { containsIgnoreCase: value } }, { description: { containsIgnoreCase: value } }],
 })
 
-const composeFilter = (
-  parts: readonly Record<string, unknown>[],
-): Record<string, unknown> | undefined => {
+const composeFilter = (parts: readonly IssueFilterPart[]): IssueFilter | undefined => {
   if (parts.length === 0) {
     return undefined
   }

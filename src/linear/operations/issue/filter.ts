@@ -3,6 +3,7 @@ import type { IssueRef } from "@/domain/issue-ref"
 import type { Priority } from "@/domain/priority"
 import type { StateType } from "@/domain/workflow-state"
 import type { PageOptions } from "@/linear/connection"
+import type { IssueFilter, IssueFilterPart } from "@/linear/input"
 
 import { priorityValue } from "@/domain/priority"
 import { closedStateTypes } from "@/domain/workflow-state"
@@ -27,8 +28,8 @@ type IssueListOptions = PageOptions & {
   readonly sort?: IssueSort | undefined
 }
 
-const issueFilter = (options: IssueListOptions): Record<string, unknown> | undefined => {
-  const parts: Record<string, unknown>[] = []
+const issueFilter = (options: IssueListOptions): IssueFilter | undefined => {
+  const parts: IssueFilterPart[] = []
   if (options.teamId !== undefined) {
     parts.push(teamIdFilter(options.teamId))
   }

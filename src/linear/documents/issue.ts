@@ -1,5 +1,7 @@
 import { Array as Arr } from "effect"
 
+import type { IssueSortInput } from "@/linear/input"
+
 import {
   attachmentFields,
   childFields,
@@ -11,7 +13,7 @@ import {
   workingSummaryFields,
 } from "@/linear/documents/issue/fields"
 
-const prioritySort = [
+const prioritySort: readonly IssueSortInput[] = [
   {
     priority: {
       order: "Ascending",

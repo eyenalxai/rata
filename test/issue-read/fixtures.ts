@@ -13,6 +13,7 @@ import {
   userId,
   workflowStateId,
 } from "@/domain/id"
+import { JsonObject } from "@/domain/json"
 import { Viewer } from "@/linear/decode/viewer"
 
 const viewer = Option.getOrThrow(Schema.decodeOption(Viewer)(defaultViewer))
@@ -158,9 +159,8 @@ const seed = (issues: readonly MemoryIssue[] = []): MemorySeed => ({
   ],
 })
 
-const documents = Schema.Record(Schema.String, Schema.Unknown)
-const documentOf = (lines: readonly string[]): Record<string, unknown> =>
-  Option.getOrThrow(Schema.decodeUnknownOption(documents)(lastJson(lines)))
+const documentOf = (lines: readonly string[]): JsonObject =>
+  Option.getOrThrow(Schema.decodeUnknownOption(JsonObject)(lastJson(lines)))
 
 export {
   blocked,

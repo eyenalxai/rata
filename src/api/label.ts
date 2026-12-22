@@ -8,7 +8,9 @@ import type { Label } from "@/domain/label"
 import type { Connection, PageOptions } from "@/linear/connection"
 import type { LinearApiError } from "@/linear/errors"
 import type { LinearGatewayShape } from "@/linear/gateway"
+import type { IssueLabelCreateInput, IssueLabelUpdateInput } from "@/linear/input"
 import type { MutationRunner } from "@/linear/mutation"
+import type { CreateLabelVariables, UpdateLabelVariables } from "@/linear/variables"
 
 import { createLabelMutation, updateLabelMutation } from "@/api/label/queries"
 import { reportWarning } from "@/context/linked-team"
@@ -175,13 +177,14 @@ const makeLabelOperations = (
         message: `The label \`${existing.name}\` already exists.`,
       })
     }
-    const input: Record<string, unknown> = { name: options.name, teamId }
-    if (options.color !== undefined) {
-      input.color = options.color
+    const input: IssueLabelCreateInput = {
+      name: options.name,
+      teamId,
+      ...(options.color === undefined ? null : { color: options.color }),
     }
     const created = mutations.run({
       document: createLabelMutation,
-      variables: { input },
+      variables: { input } satisfies CreateLabelVariables,
       response: Schema.Struct({ issueLabelCreate: LabelPayload }),
       select: (payload) =>
         mutationValue(payload.issueLabelCreate.success, payload.issueLabelCreate.issueLabel),
@@ -214,16 +217,13 @@ const makeLabelOperations = (
       const match = yield* byName(resolved.team.id, ref)
       id = match.id
     }
-    const input: Record<string, unknown> = {}
-    if (options.name !== undefined) {
-      input.name = options.name
-    }
-    if (options.color !== undefined) {
-      input.color = options.color
+    const input: IssueLabelUpdateInput = {
+      ...(options.name === undefined ? null : { name: options.name }),
+      ...(options.color === undefined ? null : { color: options.color }),
     }
     return yield* mutations.run({
       document: updateLabelMutation,
-      variables: { id, input },
+      variables: { id, input } satisfies UpdateLabelVariables,
       response: Schema.Struct({ issueLabelUpdate: LabelPayload }),
       select: (payload) =>
         mutationValue(payload.issueLabelUpdate.success, payload.issueLabelUpdate.issueLabel),

@@ -5,6 +5,8 @@ import { lastJson, profiles, runStatus, statusViewer, team } from "@test/fixture
 import { describe, expect, test } from "bun:test"
 import { Array as Arr, Option, Schema } from "effect"
 
+import { JsonObject } from "@/domain/json"
+
 const unusedHandler: Handler = () => {
   throw new Error("status must not call the Linear API without a key")
 }
@@ -26,9 +28,7 @@ const CacheDocument = Schema.Struct({
 })
 
 const readStatus = (lines: readonly string[]) => {
-  const value = Option.getOrThrow(
-    Schema.decodeUnknownOption(Schema.Record(Schema.String, Schema.Unknown))(lastJson(lines)),
-  )
+  const value = Option.getOrThrow(Schema.decodeUnknownOption(JsonObject)(lastJson(lines)))
   const { cache, ...rest } = value
   const decoded = Option.getOrThrow(Schema.decodeUnknownOption(Schema.NullOr(CacheDocument))(cache))
   return { cache: decoded, rest }

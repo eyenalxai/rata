@@ -9,6 +9,12 @@ import type { IssueLabel, IssueSummaryNode } from "@/linear/decode/issue"
 import type { LinearApiError } from "@/linear/errors"
 import type { IssueListOptions } from "@/linear/operations/issue/filter"
 import type { IssueReadConnection } from "@/linear/operations/issue/working-set/model"
+import type {
+  IssueLabelsVariables,
+  IssueListVariables,
+  IssueRefVariables,
+  IssueSearchVariables,
+} from "@/linear/variables"
 
 import { isUuid, issueId } from "@/domain/id"
 import { collectConnection, pageOrDrain, pageSize } from "@/linear/connection"
@@ -55,25 +61,39 @@ const makeIssueOperations = (execute: LinearClientShape["execute"]): IssueReadOp
     if (isUuid(ref)) {
       return issueId(ref)
     }
-    const data = yield* execute(issueIdQuery, { id: ref }, IssueIdResponse)
+    const data = yield* execute(
+      issueIdQuery,
+      { id: ref } satisfies IssueRefVariables,
+      IssueIdResponse,
+    )
     return data.issue.id
   })
 
   const summary = Effect.fn("LinearIssue.summary")(function* readSummary(ref: IssueRef) {
-    const data = yield* execute(issueSummaryQuery, { id: ref }, IssueSummaryResponse)
+    const data = yield* execute(
+      issueSummaryQuery,
+      { id: ref } satisfies IssueRefVariables,
+      IssueSummaryResponse,
+    )
     return data.issue
   })
 
   const teamId = Effect.fn("LinearIssue.teamId")(function* readTeamId(refId: IssueId) {
-    const data = yield* execute(issueTeamQuery, { id: refId }, IssueTeamResponse)
+    const data = yield* execute(
+      issueTeamQuery,
+      { id: refId } satisfies IssueRefVariables,
+      IssueTeamResponse,
+    )
     return data.issue.team.id
   })
 
   const labels = Effect.fn("LinearIssue.labels")(function* readLabels(ref: IssueRef | IssueId) {
     return yield* collectConnection((after) =>
-      execute(labelsQuery, { id: ref, first: pageSize, after }, LabelsResponse).pipe(
-        Effect.map((data) => data.issue.labels),
-      ),
+      execute(
+        labelsQuery,
+        { id: ref, first: pageSize, after } satisfies IssueLabelsVariables,
+        LabelsResponse,
+      ).pipe(Effect.map((data) => data.issue.labels)),
     )
   })
 
@@ -83,8 +103,9 @@ const makeIssueOperations = (execute: LinearClientShape["execute"]): IssueReadOp
       relations: options.include === "relations",
       sort: sort !== undefined,
     })
-    const variables = (first: number, after: string | null) => ({
-      filter: issueFilter(options),
+    const filter = issueFilter(options)
+    const variables = (first: number, after: string | null): IssueListVariables => ({
+      ...(filter === undefined ? null : { filter }),
       first,
       after,
       ...(sort === undefined ? null : { sort }),
@@ -103,7 +124,12 @@ const makeIssueOperations = (execute: LinearClientShape["execute"]): IssueReadOp
     const fetchPage = (after: string | null) =>
       execute(
         searchQuery,
-        { term, filter: teamIdFilter(options.teamId), first: options.limit, after },
+        {
+          term,
+          filter: teamIdFilter(options.teamId),
+          first: options.limit,
+          after,
+        } satisfies IssueSearchVariables,
         SearchResponse,
       ).pipe(Effect.map((data) => data.searchIssues))
     return yield* pageOrDrain(fetchPage, options)

@@ -5,6 +5,7 @@ import type { IssueId } from "@/domain/id"
 import type { WriteAction } from "@/domain/plan"
 import type { RelationKind } from "@/domain/relation"
 import type { MutationRunner } from "@/linear/mutation"
+import type { CreateRelationVariables, DeleteRelationVariables } from "@/linear/variables"
 import type { ApplyPlanOptions } from "@/tracker/apply/model"
 import type { IssueWorkingSetFull } from "@/tracker/model"
 import type { ApplyPlanError, ApplyStep } from "@/tracker/plan"
@@ -163,7 +164,7 @@ const additionSteps = Effect.fn("IssueApply.planRelationAdditions")(function* pl
               relatedIssueId: info.inverse ? snapshot.id : target.targetId,
               type: info.type,
             },
-          },
+          } satisfies CreateRelationVariables,
           response: CreateRelationResponse,
           success: (data) => data.issueRelationCreate.success,
           message: "Linear did not apply the relation change.",
@@ -226,7 +227,7 @@ const removalSteps = Effect.fn("IssueApply.planRelationRemovals")(function* plan
         ],
         execute: dependencies.mutations.runUnit({
           document: deleteRelationMutation,
-          variables: { id: relationId },
+          variables: { id: relationId } satisfies DeleteRelationVariables,
           response: DeleteRelationResponse,
           success: (data) => data.issueRelationDelete.success,
           message: "Linear did not remove the relation.",

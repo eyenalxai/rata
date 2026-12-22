@@ -1,9 +1,10 @@
 import { Effect, Schema } from "effect"
 
-import type { ProjectId } from "@/domain/id"
+import type { ProjectId, TeamId } from "@/domain/id"
 import type { LinearClientShape } from "@/linear/client"
 import type { Connection, PageOptions } from "@/linear/connection"
 import type { LinearApiError } from "@/linear/errors"
+import type { ProjectByIdVariables, ProjectListVariables } from "@/linear/variables"
 
 import { pageOrDrain } from "@/linear/connection"
 import { Project, ProjectConnection, projectFields } from "@/linear/decode/project"
@@ -35,7 +36,7 @@ const ProjectByIdResponse = Schema.Struct({
 
 type ProjectListOptions = PageOptions & {
   readonly includeArchived?: boolean
-  readonly teamId?: string | undefined
+  readonly teamId?: TeamId | undefined
 }
 
 type ProjectReadOperations = {
@@ -45,16 +46,18 @@ type ProjectReadOperations = {
 
 const makeProjectOperations = (execute: LinearClientShape["execute"]): ProjectReadOperations => {
   const list = Effect.fn("LinearProject.list")(function* listProjects(options: ProjectListOptions) {
-    const variables: Record<string, unknown> = {
+    const base: Omit<ProjectListVariables, "first" | "after"> = {
       includeArchived: options.includeArchived ?? false,
-    }
-    if (options.teamId !== undefined) {
-      variables.filter = { accessibleTeams: { some: { id: { eq: options.teamId } } } }
+      ...(options.teamId === undefined
+        ? null
+        : {
+            filter: { accessibleTeams: { some: { id: { eq: options.teamId } } } },
+          }),
     }
     const fetchPage = (after: string | null) =>
       execute(
         listProjectsQuery,
-        { ...variables, first: options.limit, after },
+        { ...base, first: options.limit, after } satisfies ProjectListVariables,
         ProjectListResponse,
       ).pipe(Effect.map((data) => data.projects))
     return yield* pageOrDrain(fetchPage, options)
@@ -63,7 +66,7 @@ const makeProjectOperations = (execute: LinearClientShape["execute"]): ProjectRe
   const byId = Effect.fn("LinearProject.byId")(function* projectById(id: ProjectId) {
     const data = yield* execute(
       projectByIdQuery,
-      { id, includeArchived: true },
+      { id, includeArchived: true } satisfies ProjectByIdVariables,
       ProjectByIdResponse,
     )
     return data.projects.nodes[0]

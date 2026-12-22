@@ -10,16 +10,18 @@ import { HttpClient, HttpClientResponse } from "effect/http"
 import type { LinearGatewayShape } from "@/linear/gateway"
 
 import { userId } from "@/domain/id"
+import { JsonObject } from "@/domain/json"
 import { makeClient } from "@/linear/client"
 
-const recordOf = (value: unknown): Record<string, unknown> =>
-  Option.getOrThrow(Schema.decodeUnknownOption(Schema.Record(Schema.String, Schema.Unknown))(value))
+const recordOf = (value: unknown): JsonObject =>
+  Option.getOrThrow(Schema.decodeUnknownOption(JsonObject)(value))
 
-const resultOf = (lines: readonly string[]): Record<string, unknown> =>
+const resultOf = (lines: readonly string[]): JsonObject =>
   recordOf(recordOf(lastJson(lines)).result)
 
-const errorOf = (lines: readonly string[]): Record<string, unknown> =>
-  recordOf(recordOf(lastJson(lines)).error)
+const errorOf = (lines: readonly string[]): JsonObject => recordOf(recordOf(lastJson(lines)).error)
+
+const textOf = (value: unknown): string => (typeof value === "string" ? value : "")
 
 const run = async (
   seedValue: MemorySeed,
@@ -93,7 +95,7 @@ describe("issue start", () => {
 
     expect(exit.code).toBe(4)
     expect(errorOf(blocked)).toMatchObject({ code: "conflict" })
-    expect(String(errorOf(blocked).message)).toContain("Ada")
+    expect(textOf(errorOf(blocked).message)).toContain("Ada")
     const unchanged = await readDoc(seedValue, gateway, "RAT-32")
     expect(recordOf(unchanged.assignee)).toMatchObject({ name: "Ada" })
 
@@ -150,9 +152,12 @@ describe("issue handoff", () => {
     const { lines } = await run(seedValue, gateway, ["handoff", "RAT-50", "--file", "-"], document)
 
     expect(resultOf(lines)).toMatchObject({ action: "handoff", status: "updated" })
-    expect(resultOf(lines).changed).toEqual(
-      expect.arrayContaining([`pr:${prUrl}`, "state", "section:Handoff", "comment"]),
+    const changed = Option.getOrThrow(
+      Schema.decodeUnknownOption(Schema.Array(Schema.String))(resultOf(lines).changed),
     )
+    for (const expected of [`pr:${prUrl}`, "state", "section:Handoff", "comment"]) {
+      expect(changed).toContainEqual(expected)
+    }
     const after = await readDoc(seedValue, gateway, "RAT-50")
     expect(after.prs).toHaveLength(1)
     expect(recordOf(Arr.isArray(after.prs) ? after.prs[0] : undefined)).toMatchObject({
@@ -229,7 +234,7 @@ describe("issue close", () => {
 
     expect(exit.code).toBe(4)
     expect(errorOf(blocked)).toMatchObject({ code: "conflict" })
-    expect(String(errorOf(blocked).message)).toContain("RAT-41")
+    expect(textOf(errorOf(blocked).message)).toContain("RAT-41")
     const unchanged = await readDoc(seedValue, gateway, "RAT-40")
     expect(recordOf(unchanged.state)).toMatchObject({ type: "unstarted" })
 

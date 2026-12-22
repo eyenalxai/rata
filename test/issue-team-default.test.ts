@@ -4,6 +4,8 @@ import { lastJson, runIssue } from "@test/cli-harness"
 import { jsonResponse, pageInfo, readBody, withTeamLookup } from "@test/issue-fixtures"
 import { describe, expect, test } from "bun:test"
 
+import type { JsonObject } from "@/domain/json"
+
 const emptyIssues = (): Response => jsonResponse({ data: { issues: { nodes: [], pageInfo } } })
 
 const emptySearch = (): Response =>
@@ -11,7 +13,7 @@ const emptySearch = (): Response =>
 
 describe("issue search team default", () => {
   test("lets --team override the linked team", async () => {
-    const captured: Record<string, unknown>[] = []
+    const captured: JsonObject[] = []
     const handler = (request: HttpClientRequest.HttpClientRequest): Response => {
       captured.push(readBody(request).variables)
       return emptySearch()
@@ -34,7 +36,7 @@ describe("issue search team default", () => {
 
 describe("issue list team default", () => {
   test("filters by the linked team when no team is passed", async () => {
-    const captured: Record<string, unknown>[] = []
+    const captured: JsonObject[] = []
     const handler = (request: HttpClientRequest.HttpClientRequest): Response => {
       captured.push(readBody(request).variables)
       return emptyIssues()
@@ -51,7 +53,7 @@ describe("issue list team default", () => {
   })
 
   test("lets --team override the linked team", async () => {
-    const captured: Record<string, unknown>[] = []
+    const captured: JsonObject[] = []
     const handler = (request: HttpClientRequest.HttpClientRequest): Response => {
       captured.push(readBody(request).variables)
       return emptyIssues()

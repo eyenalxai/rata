@@ -46,7 +46,7 @@ const IssueWorkingNode = Schema.Struct({
   children: IssueWorkingChildConnection,
   inverseRelations: IssueInverseRelationConnection,
   attachments: IssueAttachmentConnection,
-  comments: Schema.optional(IssueCommentConnection),
+  comments: Schema.optionalKey(IssueCommentConnection),
 })
 type IssueWorkingNode = typeof IssueWorkingNode.Type
 
@@ -58,7 +58,7 @@ const IssueFullWorkingNode = Schema.Struct({
   relations: IssueRelationConnection,
   inverseRelations: IssueInverseRelationConnection,
   attachments: IssueAttachmentConnection,
-  comments: Schema.optional(IssueCommentConnection),
+  comments: Schema.optionalKey(IssueCommentConnection),
 })
 type IssueFullWorkingNode = typeof IssueFullWorkingNode.Type
 

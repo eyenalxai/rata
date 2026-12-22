@@ -3,6 +3,7 @@ import { operationName, responseViolations } from "@test/linear/contracts/select
 import { Array as Arr, Cause, Effect, Exit, Record as Rec, Redacted } from "effect"
 import { HttpClient, HttpClientResponse } from "effect/http"
 
+import type { JsonObject } from "@/domain/json"
 import type { LinearClientShape } from "@/linear/client"
 import type { LinearApiError } from "@/linear/errors"
 
@@ -10,7 +11,7 @@ import { makeClient } from "@/linear/client"
 
 type RecordedExchange = {
   readonly operation: string
-  readonly variables: Record<string, unknown>
+  readonly variables: JsonObject
   readonly response: unknown
 }
 

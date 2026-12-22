@@ -4,7 +4,6 @@ import type { Terminal } from "effect"
 
 import { runTest, testApp } from "@test/app"
 import { makeFakeLinear } from "@test/fake-linear"
-import { inputOf } from "@test/fake-linear/model"
 import { ctrlC, fakeTerminal, key, typed } from "@test/terminal-harness"
 import { describe, expect, test } from "bun:test"
 import { Array as Arr, Effect, Exit, Option, String as Str } from "effect"
@@ -93,8 +92,7 @@ describe("TeamService.create", () => {
     const fake = makeFakeLinear({ teams: [team], labels: [] })
     await run(fake.handler, createTeam({ name: "Scratch" }))
     const create = mutationOf(fake.requests)
-    expect(inputOf(create?.variables ?? {})).toEqual({ name: "Scratch" })
-    expect(create?.variables.copySettingsFromTeamId).toBeUndefined()
+    expect(create?.variables).toStrictEqual({ input: { name: "Scratch" } })
   })
 
   test("resolves the copy-settings team key to its id", async () => {

@@ -17,11 +17,15 @@ import { Option, Schema, Stream } from "effect"
 
 import type { LinearGatewayShape } from "@/linear/gateway"
 
-const recordOf = (value: unknown): Record<string, unknown> =>
-  Option.getOrThrow(Schema.decodeUnknownOption(Schema.Record(Schema.String, Schema.Unknown))(value))
+import { JsonObject } from "@/domain/json"
 
-const resultOf = (lines: readonly string[]): Record<string, unknown> =>
+const recordOf = (value: unknown): JsonObject =>
+  Option.getOrThrow(Schema.decodeUnknownOption(JsonObject)(value))
+
+const resultOf = (lines: readonly string[]): JsonObject =>
   recordOf(recordOf(lastJson(lines)).result)
+
+const ActionRow = Schema.Struct({ action: Schema.String, status: Schema.String })
 
 const runApply = async (
   seedValue: MemorySeed,
@@ -93,17 +97,20 @@ describe("issue apply", () => {
       "comment",
       "relation:related:RAT-3",
     ])
-    expect(result.actions).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({ action: "update-fields", status: "updated" }),
-        expect.objectContaining({ action: "add-label", status: "updated" }),
-        expect.objectContaining({ action: "remove-label", status: "updated" }),
-        expect.objectContaining({ action: "section-replace", status: "updated" }),
-        expect.objectContaining({ action: "section-append", status: "updated" }),
-        expect.objectContaining({ action: "comment-create", status: "updated" }),
-        expect.objectContaining({ action: "relation-add", status: "updated" }),
-      ]),
+    const actions = Option.getOrThrow(
+      Schema.decodeUnknownOption(Schema.Array(ActionRow))(result.actions),
     )
+    for (const expected of [
+      { action: "update-fields", status: "updated" },
+      { action: "add-label", status: "updated" },
+      { action: "remove-label", status: "updated" },
+      { action: "section-replace", status: "updated" },
+      { action: "section-append", status: "updated" },
+      { action: "comment-create", status: "updated" },
+      { action: "relation-add", status: "updated" },
+    ]) {
+      expect(actions).toContainEqual(expected)
+    }
 
     const issue = await readIssue(seedValue, gateway)
     expect(issue).toMatchObject({

@@ -1,6 +1,8 @@
 import { Array as Arr, Effect, Result } from "effect"
 
+import type { IssueBatchCreateInput, IssueRelationCreateInput } from "@/linear/input"
 import type { MutationRunner } from "@/linear/mutation"
+import type { CreateRelationVariables, IssueBatchCreateVariables } from "@/linear/variables"
 import type { MutableNodeResults } from "@/tracker/publish/execute/results"
 import type { PublishExecutionResult, PublishPlan } from "@/tracker/publish/model"
 
@@ -34,10 +36,13 @@ const executePublish = Effect.fn("IssuePublish.execute")(function* runPublish(
   let nodes: MutableNodeResults = initialNodeResults(plan)
   const edges = initialEdgeResults(plan)
   for (const batch of plan.batches) {
+    const input: IssueBatchCreateInput = {
+      issues: Arr.map(batch, (node) => node.input),
+    }
     const outcome = yield* Effect.result(
       mutations.run({
         document: issueBatchCreateMutation,
-        variables: { input: { issues: Arr.map(batch, (node) => node.input) } },
+        variables: { input } satisfies IssueBatchCreateVariables,
         response: IssueBatchCreateResponse,
         select: (data) =>
           mutationValue(data.issueBatchCreate.success, data.issueBatchCreate.issues),
@@ -93,10 +98,15 @@ const executePublish = Effect.fn("IssuePublish.execute")(function* runPublish(
       edges[index] = { ...current, action: "skipped" }
       continue
     }
+    const input: IssueRelationCreateInput = {
+      issueId: edge.fromId,
+      relatedIssueId: edge.toId,
+      type: "blocks",
+    }
     const outcome = yield* Effect.result(
       mutations.runUnit({
         document: createRelationMutation,
-        variables: { input: { issueId: edge.fromId, relatedIssueId: edge.toId, type: "blocks" } },
+        variables: { input } satisfies CreateRelationVariables,
         response: CreateRelationResponse,
         success: (data) => data.issueRelationCreate.success,
         message: "Linear did not create the blocking edge.",
