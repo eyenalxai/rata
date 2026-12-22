@@ -1,4 +1,6 @@
-import { and, eq, gte } from "drizzle-orm"
+import type { SQLiteColumn } from "drizzle-orm/sqlite-core"
+
+import { and, eq, gte, lte } from "drizzle-orm"
 import { Console, Context, Effect, Layer, Option, Redacted, Schema } from "effect"
 import { createHash } from "node:crypto"
 
@@ -59,6 +61,9 @@ const decodeTeam = (detail: string): Option.Option<TeamDetail> =>
 const decodeViewer = (viewer: string): Option.Option<Viewer> =>
   Schema.decodeOption(ViewerJson)(viewer)
 
+const freshnessWindow = (fetchedAt: SQLiteColumn, now: number) =>
+  and(gte(fetchedAt, now - contextCacheTtlMillis), lte(fetchedAt, now))
+
 const cacheKeyParts = (
   credential: AuthCredential,
 ): { readonly profile: string; readonly keyHash: string } => ({
@@ -117,7 +122,7 @@ const layer = Layer.effect(
             eq(contextCache.profile, profile),
             eq(contextCache.teamId, teamId),
             eq(contextCache.keyHash, keyHash),
-            gte(contextCache.fetchedAt, now - contextCacheTtlMillis),
+            freshnessWindow(contextCache.fetchedAt, now),
           ),
         )
         .all()
@@ -194,7 +199,7 @@ const layer = Layer.effect(
           and(
             eq(viewerCache.profile, profile),
             eq(viewerCache.keyHash, keyHash),
-            gte(viewerCache.fetchedAt, now - contextCacheTtlMillis),
+            freshnessWindow(viewerCache.fetchedAt, now),
           ),
         )
         .all()
