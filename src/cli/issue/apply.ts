@@ -3,12 +3,11 @@ import { Argument, Flag } from "effect/cli"
 
 import { resolveIssueContext } from "@/cli/issue/context"
 import { decodeApplyDocument, emptyApplyDocument } from "@/cli/issue/document"
-import { issueWriteShape, postWriteRead, writeOutput } from "@/cli/issue/write-output"
+import { issueWriteShape, runWritePlan } from "@/cli/issue/write-output"
 import { dryRunFlag } from "@/cli/output"
 import { defineCommand, selectOutput } from "@/cli/spec"
 import { parseRefOrFail } from "@/domain/issue-ref"
 import { IssueApply } from "@/tracker/apply"
-import { applyPlan, checkSnapshot, dryRunPlan } from "@/tracker/plan"
 
 const applySpec = defineCommand("apply", {
   summary: "Apply one document to fields, labels, sections, a comment and relations",
@@ -59,12 +58,7 @@ const applySpec = defineCommand("apply", {
       const document = yield* decodeApplyDocument(body.value)
       const engine = yield* IssueApply
       const plan = yield* engine.plan(context, input.ref, document)
-      const ifUnchanged = Option.getOrUndefined(control.ifUnchanged)
-      const result = control.dryRun
-        ? yield* checkSnapshot(plan, ifUnchanged).pipe(Effect.as(dryRunPlan(plan)))
-        : yield* applyPlan(plan, { ifUnchanged })
-      const outcome = yield* postWriteRead(input.ref, result)
-      return writeOutput(outcome)
+      return yield* runWritePlan(input.ref, plan, control)
     }),
 })
 

@@ -2,10 +2,9 @@ import { Effect, Option } from "effect"
 import { Argument, Flag } from "effect/cli"
 
 import { resolveIssueContext } from "@/cli/issue/context"
-import { issueWriteShape, postWriteRead, writeOutput } from "@/cli/issue/write-output"
+import { issueWriteShape, runWritePlan } from "@/cli/issue/write-output"
 import { dryRunFlag } from "@/cli/output"
 import { defineCommand, selectOutput } from "@/cli/spec"
-import { applyPlan, dryRunPlan } from "@/tracker/plan"
 import { IssueWorkflow } from "@/tracker/workflow"
 
 const closeSpec = defineCommand("close", {
@@ -49,9 +48,7 @@ const closeSpec = defineCommand("close", {
         comment: Option.getOrUndefined(body),
         force: input.force,
       })
-      const result = control.dryRun ? dryRunPlan(plan) : yield* applyPlan(plan)
-      const outcome = yield* postWriteRead(input.ref, result)
-      return writeOutput(outcome)
+      return yield* runWritePlan(input.ref, plan, control)
     }),
 })
 

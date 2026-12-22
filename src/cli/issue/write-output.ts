@@ -3,7 +3,7 @@ import { Effect, Option } from "effect"
 import type { PublicError } from "@/cli/error-report"
 import type { CommandOutput } from "@/cli/spec"
 import type { IssueReadDocument } from "@/tracker/model"
-import type { ApplyResult } from "@/tracker/plan"
+import type { ApplyPlan, ApplyResult } from "@/tracker/plan"
 import type { IssueWorkingSetError } from "@/tracker/read"
 
 import { writeActionShape } from "@/cli/action-shape"
@@ -18,6 +18,7 @@ import { arrayField, objectField, scalarField } from "@/cli/field/shape"
 import { formatReadDocument } from "@/cli/issue/format"
 import { issueWorkingSetShape } from "@/cli/issue/shape"
 import { TrackerError } from "@/domain/error"
+import { applyPlan, checkSnapshot, dryRunPlan } from "@/tracker/plan"
 import { IssueReader } from "@/tracker/read"
 
 const failedActionShape = writeActionShape
@@ -53,6 +54,11 @@ type WriteOutcome = {
   readonly result: ApplyResult
   readonly issue: Option.Option<IssueReadDocument>
   readonly warning: Option.Option<string>
+}
+
+type WritePlanInput = {
+  readonly dryRun: boolean
+  readonly ifUnchanged: Option.Option<string>
 }
 
 const publicResult = (result: ApplyResult, report: TrackerError | undefined): PublicWriteResult => {
@@ -131,4 +137,17 @@ const postWriteRead = Effect.fn("IssueWrite.postWriteRead")(function* postWriteR
   )
 })
 
-export { applyResultShape, issueWriteShape, postWriteRead, writeOutput }
+const runWritePlan = Effect.fn("IssueWrite.runWritePlan")(function* runWritePlan(
+  ref: string,
+  plan: ApplyPlan,
+  control: WritePlanInput,
+) {
+  const ifUnchanged = Option.getOrUndefined(control.ifUnchanged)
+  const result = control.dryRun
+    ? yield* checkSnapshot(plan, ifUnchanged).pipe(Effect.as(dryRunPlan(plan)))
+    : yield* applyPlan(plan, { ifUnchanged })
+  const outcome = yield* postWriteRead(ref, result)
+  return writeOutput(outcome)
+})
+
+export { applyResultShape, issueWriteShape, runWritePlan }

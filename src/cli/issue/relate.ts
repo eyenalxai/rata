@@ -4,12 +4,11 @@ import { Argument, Flag } from "effect/cli"
 import type { ApplyDocument, ApplyRelations } from "@/domain/apply"
 
 import { resolveIssueContext } from "@/cli/issue/context"
-import { issueWriteShape, postWriteRead, writeOutput } from "@/cli/issue/write-output"
+import { issueWriteShape, runWritePlan } from "@/cli/issue/write-output"
 import { dryRunFlag } from "@/cli/output"
 import { defineCommand, selectOutput } from "@/cli/spec"
 import { TrackerError } from "@/domain/error"
 import { IssueApply } from "@/tracker/apply"
-import { applyPlan, dryRunPlan } from "@/tracker/plan"
 
 type RelationFlag = keyof ApplyRelations
 
@@ -97,9 +96,7 @@ const relateSpec = defineCommand("relate", {
         command: "relate",
         removeRelations: input.remove,
       })
-      const result = control.dryRun ? dryRunPlan(plan) : yield* applyPlan(plan)
-      const outcome = yield* postWriteRead(input.ref, result)
-      return writeOutput(outcome)
+      return yield* runWritePlan(input.ref, plan, control)
     }),
 })
 
