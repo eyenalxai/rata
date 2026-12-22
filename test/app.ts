@@ -1,8 +1,10 @@
 import type { Handler } from "@test/fake-linear/model"
-import type { CacheSeed, ProfileSeed, RepositorySeed } from "@test/fixtures/database"
+import type { CacheSeed } from "@test/fixtures/cache"
+import type { ProfileSeed, RepositorySeed } from "@test/fixtures/database"
 import type { MemoryTree } from "@test/memory-file-system"
 
 import { defaultEnv } from "@test/fake-linear/model"
+import { seedCacheLayer } from "@test/fixtures/cache"
 import { seededDatabaseLayer } from "@test/fixtures/database"
 import { memoryFileSystem } from "@test/memory-file-system"
 import { terminalDimensions, terminalSize } from "@test/terminal-harness"
@@ -95,13 +97,11 @@ const testApp = (options: TestAppOptions = {}) => {
   const handler = options.http
   const gateway = options.gateway
   const http = handler === undefined ? unusedHttp : handlerHttp(handler)
-  return LayerModule.mergeAll(
+  const base = LayerModule.mergeAll(
     appLayer({
       platform: platformOf(options),
       http,
-      database:
-        options.database ??
-        seededDatabaseLayer(options.repositories, options.profiles, options.cache),
+      database: options.database ?? seededDatabaseLayer(options.repositories, options.profiles),
       config: ConfigProvider.layer(ConfigProvider.fromEnvRecord(options.env ?? defaultEnv)),
       ...(gateway === undefined ? null : { gateway: LayerModule.succeed(LinearGateway, gateway) }),
       ...(gateway === undefined || handler === undefined ? null : { client: httpClient }),
@@ -109,6 +109,7 @@ const testApp = (options: TestAppOptions = {}) => {
     TestConsole.layer,
     helpLayer,
   )
+  return LayerModule.provideMerge(seedCacheLayer(options.cache), base)
 }
 
 type TestAppLayer = ReturnType<typeof testApp>

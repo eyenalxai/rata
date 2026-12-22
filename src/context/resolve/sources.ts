@@ -1,5 +1,6 @@
 import { Effect, Option } from "effect"
 
+import type { AuthCredential } from "@/config/auth"
 import type { RepoConfigService } from "@/config/repo"
 import type { RepositoryIdentity } from "@/config/repo-identity"
 import type { RepoConfig } from "@/config/repo/model"
@@ -12,8 +13,7 @@ type ContextSourcesDependencies = {
   readonly identity: RepositoryIdentity["Service"]
   readonly repoConfig: RepoConfigService["Service"]
   readonly loadViewer: (
-    profile: string,
-    keyHash: string,
+    credential: AuthCredential,
     refresh: boolean,
     now: number,
   ) => Effect.Effect<Viewer, ContextResolveError>
@@ -39,10 +39,10 @@ const makeContextSources = ({ identity, loadViewer, repoConfig }: ContextSources
       return yield* repoConfig.read(directory)
     })
 
-  const loadViewerFor = (options: ResolveOptions, profile: string, keyHash: string, now: number) =>
+  const loadViewerFor = (options: ResolveOptions, credential: AuthCredential, now: number) =>
     options.viewer === false
       ? Effect.succeed(null)
-      : loadViewer(profile, keyHash, options.refresh === true, now)
+      : loadViewer(credential, options.refresh === true, now)
 
   return { loadConfig, loadViewerFor, locateRoot }
 }

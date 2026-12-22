@@ -1,5 +1,8 @@
 import { and, eq, gte } from "drizzle-orm"
-import { Console, Context, Effect, Layer, Option, Schema } from "effect"
+import { Console, Context, Effect, Layer, Option, Redacted, Schema } from "effect"
+import { createHash } from "node:crypto"
+
+import type { AuthCredential } from "@/config/auth"
 
 import { Database } from "@/db/database"
 import { contextCache, viewerCache } from "@/db/schema"
@@ -56,29 +59,32 @@ const decodeTeam = (detail: string): Option.Option<TeamDetail> =>
 const decodeViewer = (viewer: string): Option.Option<Viewer> =>
   Schema.decodeOption(ViewerJson)(viewer)
 
+const cacheKeyParts = (
+  credential: AuthCredential,
+): { readonly profile: string; readonly keyHash: string } => ({
+  profile: Option.getOrElse(credential.profile, () => "env"),
+  keyHash: createHash("sha256").update(Redacted.value(credential.key)).digest("hex"),
+})
+
 type ContextCacheShape = {
   readonly readTeam: (
-    profile: string,
     teamId: string,
-    keyHash: string,
+    credential: AuthCredential,
     now: number,
   ) => Effect.Effect<Option.Option<CachedTeamDetail>, ContextCacheError>
   readonly writeTeam: (
-    profile: string,
     teamId: string,
-    keyHash: string,
+    credential: AuthCredential,
     detail: TeamDetail,
     fetchedAt: number,
   ) => Effect.Effect<void>
-  readonly invalidateTeam: (profile: string, teamId: string, keyHash: string) => Effect.Effect<void>
+  readonly invalidateTeam: (teamId: string, credential: AuthCredential) => Effect.Effect<void>
   readonly readViewer: (
-    profile: string,
-    keyHash: string,
+    credential: AuthCredential,
     now: number,
   ) => Effect.Effect<Option.Option<CachedViewer>, ContextCacheError>
   readonly writeViewer: (
-    profile: string,
-    keyHash: string,
+    credential: AuthCredential,
     viewer: Viewer,
     fetchedAt: number,
   ) => Effect.Effect<void>
@@ -97,11 +103,11 @@ const layer = Layer.effect(
     )
 
     const readTeam = Effect.fn("ContextCache.readTeam")(function* readStoredTeam(
-      profile: string,
       teamId: string,
-      keyHash: string,
+      credential: AuthCredential,
       now: number,
     ) {
+      const { profile, keyHash } = cacheKeyParts(credential)
       const opened = yield* openedDatabase
       const rows = yield* opened.drizzle
         .select()
@@ -132,12 +138,12 @@ const layer = Layer.effect(
 
     const writeTeam = Effect.fn("ContextCache.writeTeam")(
       function* writeStoredTeam(
-        profile: string,
         teamId: string,
-        keyHash: string,
+        credential: AuthCredential,
         detail: TeamDetail,
         fetchedAt: number,
       ) {
+        const { profile, keyHash } = cacheKeyParts(credential)
         const encoded = yield* Schema.encodeEffect(TeamDetailJson)(detail).pipe(
           Effect.mapError(describeEncodeFailure("team")),
         )
@@ -157,7 +163,8 @@ const layer = Layer.effect(
     )
 
     const invalidateTeam = Effect.fn("ContextCache.invalidateTeam")(
-      function* invalidateStoredTeam(profile: string, teamId: string, keyHash: string) {
+      function* invalidateStoredTeam(teamId: string, credential: AuthCredential) {
+        const { profile, keyHash } = cacheKeyParts(credential)
         const opened = yield* openedDatabase
         yield* opened.drizzle
           .delete(contextCache)
@@ -175,10 +182,10 @@ const layer = Layer.effect(
     )
 
     const readViewer = Effect.fn("ContextCache.readViewer")(function* readStoredViewer(
-      profile: string,
-      keyHash: string,
+      credential: AuthCredential,
       now: number,
     ) {
+      const { profile, keyHash } = cacheKeyParts(credential)
       const opened = yield* openedDatabase
       const rows = yield* opened.drizzle
         .select()
@@ -204,12 +211,8 @@ const layer = Layer.effect(
     })
 
     const writeViewer = Effect.fn("ContextCache.writeViewer")(
-      function* writeStoredViewer(
-        profile: string,
-        keyHash: string,
-        viewer: Viewer,
-        fetchedAt: number,
-      ) {
+      function* writeStoredViewer(credential: AuthCredential, viewer: Viewer, fetchedAt: number) {
+        const { profile, keyHash } = cacheKeyParts(credential)
         const encoded = yield* Schema.encodeEffect(ViewerJson)(viewer).pipe(
           Effect.mapError(describeEncodeFailure("viewer")),
         )

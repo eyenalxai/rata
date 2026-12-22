@@ -1,17 +1,18 @@
 import type { TestAppServices } from "@test/app"
 import type { MemorySeed, MemoryTeam } from "@test/fake-linear/gateway/model"
-import type { CacheSeed, RepositorySeed } from "@test/fixtures/database"
+import type { CacheSeed } from "@test/fixtures/cache"
+import type { RepositorySeed } from "@test/fixtures/database"
 
 import { runTest } from "@test/app"
 import { makeMemoryGateway } from "@test/fake-linear/gateway/memory"
 import { defaultPriorities, defaultViewer } from "@test/fake-linear/model"
+import { cacheCredential } from "@test/fixtures/cache"
 import { describe, expect, test } from "bun:test"
 import { Array as Arr, Clock, Effect, Option, Schema } from "effect"
 
 import type { TeamLabel, TeamState } from "@/linear/decode/team"
 import type { LinearGatewayShape } from "@/linear/gateway"
 
-import { hashApiKey } from "@/context/key-hash"
 import { ContextResolver } from "@/context/resolve"
 import { labelId, teamId, workflowStateId } from "@/domain/id"
 import { TeamDetail } from "@/linear/decode/team"
@@ -134,10 +135,10 @@ const cachedTeam = (options: {
   )
 
 const warmCache = (detail: TeamDetail, fetchedAt: number): CacheSeed => {
-  const keyHash = hashApiKey("test-key")
+  const credential = cacheCredential("test-key")
   return {
-    teams: [{ profile: "env", teamId: team.id, keyHash, detail, fetchedAt }],
-    viewers: [{ profile: "env", keyHash, viewer, fetchedAt }],
+    teams: [{ credential, teamId: team.id, detail, fetchedAt }],
+    viewers: [{ credential, viewer, fetchedAt }],
   }
 }
 
@@ -221,7 +222,7 @@ describe("ResolvedContext", () => {
 
   test("serves the cached team and viewer", async () => {
     const gateway = makeMemoryGateway(seed)
-    const keyHash = hashApiKey("test-key")
+    const credential = cacheCredential("test-key")
     const fetchedAt = await Effect.runPromise(Clock.currentTimeMillis)
     const detail = cachedTeam({
       states: [
@@ -237,17 +238,15 @@ describe("ResolvedContext", () => {
     const cache: CacheSeed = {
       teams: [
         {
-          profile: "env",
-          teamId: "00000000-0000-0000-0000-000000000001",
-          keyHash,
+          credential,
+          teamId: teamId("00000000-0000-0000-0000-000000000001"),
           detail,
           fetchedAt,
         },
       ],
       viewers: [
         {
-          profile: "env",
-          keyHash,
+          credential,
           viewer,
           fetchedAt,
         },

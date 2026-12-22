@@ -10,11 +10,14 @@ import { profiles } from "@/db/schema"
 
 type KeySource = "env" | "repo" | "default"
 
-type ResolvedAuth = {
+type AuthCredential = {
   readonly key: Redacted.Redacted
+  readonly profile: Option.Option<string>
+}
+
+type ResolvedAuth = AuthCredential & {
   readonly source: "env" | "profile"
   readonly keySource: KeySource
-  readonly profile: Option.Option<string>
 }
 
 type StoredProfile = {
@@ -207,4 +210,4 @@ const layer = Layer.effect(
   }),
 )
 
-export { Auth, type KeySource, layer, type ResolvedAuth, type StoredProfile }
+export { Auth, type AuthCredential, type KeySource, layer, type ResolvedAuth, type StoredProfile }

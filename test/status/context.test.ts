@@ -2,12 +2,13 @@ import { runTest } from "@test/app"
 import { rootProgram } from "@test/cli-harness"
 import { makeFakeLinear } from "@test/fake-linear"
 import { defaultViewer } from "@test/fake-linear/model"
+import { cacheCredential } from "@test/fixtures/cache"
 import { lastJson, now, profiles, runStatus, team } from "@test/fixtures/status"
 import { describe, expect, test } from "bun:test"
 import { Effect, Option, Schema } from "effect"
 
 import { statusCommand } from "@/cli/registry"
-import { hashApiKey } from "@/context/key-hash"
+import { teamId } from "@/domain/id"
 import { TeamDetail } from "@/linear/decode/team"
 import { Viewer } from "@/linear/decode/viewer"
 
@@ -107,21 +108,20 @@ describe("status context", () => {
   test("reads Linear and updates the cache when --refresh is passed", async () => {
     const fake = makeFakeLinear({ teams: [team], labels: [] })
     const lines: string[] = []
-    const keyHash = hashApiKey("test-key")
+    const credential = cacheCredential("test-key")
     const fetchedAt = await now()
     await runStatus(fake.handler, ["--format", "json", "--refresh"], lines, {
       repositories: [{ key: process.cwd(), teamId: "00000000-0000-0000-0000-000000000001" }],
       cache: {
         teams: [
           {
-            profile: "env",
-            teamId: "00000000-0000-0000-0000-000000000001",
-            keyHash,
+            credential,
+            teamId: teamId("00000000-0000-0000-0000-000000000001"),
             detail: cachedDetail,
             fetchedAt,
           },
         ],
-        viewers: [{ profile: "env", keyHash, viewer: cachedViewer, fetchedAt }],
+        viewers: [{ credential, viewer: cachedViewer, fetchedAt }],
       },
     })
 

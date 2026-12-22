@@ -1,9 +1,10 @@
-import type { FileSystem, Path, Terminal } from "effect"
+import type { FileSystem, Path, Redacted, Terminal } from "effect"
 
-import { Array as Arr, Context, Effect, Layer, Option, Redacted, Stdio } from "effect"
+import { Array as Arr, Context, Effect, Layer, Option, Stdio } from "effect"
 
 import type { LabelOperations } from "@/api/label"
 import type { TeamNotFoundError } from "@/api/team"
+import type { AuthCredential } from "@/config/auth"
 import type { AuthStoreError } from "@/config/auth/error"
 import type { LinkTargetOptions, TimezoneChange } from "@/config/link/team"
 import type { RepoConfigError } from "@/config/repo"
@@ -18,8 +19,6 @@ import { Auth } from "@/config/auth"
 import { invalidLinkOptions, LinkError, updateTeamTimezone } from "@/config/link/team"
 import { resolveLinkTarget } from "@/config/link/workspace"
 import { currentDirectory, RepoConfigService } from "@/config/repo"
-import { hashApiKey } from "@/context/key-hash"
-import { profileKey } from "@/context/memo-key"
 import { findLabelByName } from "@/domain/label"
 import { collectConnection, pageSize } from "@/linear/connection"
 import { LinearGateway } from "@/linear/gateway"
@@ -131,19 +130,15 @@ const layer = Layer.effect(
         workspace: Option.Option<string>,
         apiKey: Redacted.Redacted,
       ) {
-        const targets = new Map<string, string>()
-        const add = (name: Option.Option<string>, key: Redacted.Redacted) => {
-          targets.set(profileKey(Option.getOrNull(name)), hashApiKey(Redacted.value(key)))
-        }
-        add(workspace, apiKey)
         const resolvedAuth = yield* auth.resolve
         const resolved = Option.getOrUndefined(resolvedAuth)
-        if (resolved !== undefined) {
-          add(resolved.profile, resolved.key)
-        }
+        const targets: readonly AuthCredential[] = [
+          { profile: workspace, key: apiKey },
+          ...(resolved === undefined ? [] : [{ profile: resolved.profile, key: resolved.key }]),
+        ]
         yield* Effect.forEach(
-          targets,
-          ([profile, keyHash]) => cache.invalidateTeam(profile, teamId, keyHash),
+          Arr.dedupe(targets),
+          (credential) => cache.invalidateTeam(teamId, credential),
           { concurrency: 1, discard: true },
         )
       },
