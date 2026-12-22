@@ -11,7 +11,7 @@ import { commandGroups, createRoot } from "@/cli/registry"
 import { runCli } from "@/cli/runner"
 import { layer as databaseServiceLayer } from "@/db/database"
 
-const version = "0.14.0"
+const version = "0.14.1"
 
 const program = createRoot(commandGroups).pipe(
   Effect.flatMap((root) => runCli(version, root)),

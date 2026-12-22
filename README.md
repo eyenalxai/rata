@@ -12,8 +12,8 @@ the output is deterministic.
 The project is in early development. This repository is the first user: its own
 work is tracked in Linear and driven with `rata`. The CLI has five roots:
 `status`, `issue`, `triage`, `map` and `admin`. `admin` holds the setup commands
-and a read-only GraphQL escape hatch. See **Changes in 0.14.0** for the current
-contract changes and **Changes in 0.13.0** for the previous release.
+and a read-only GraphQL escape hatch. See **Changes in 0.14.1** for the current
+contract changes and **Changes in 0.14.0** for the previous release.
 
 ## For agents
 
@@ -1162,6 +1162,10 @@ The lifecycle commands use the same plan/apply engine. The removed write forms (
 `issue section`, `issue assign`, `issue unassign`, `issue reopen`, `issue link`,
 `issue unlink`, the old `issue comment` subcommands and the old `issue close
 --comment` flag) exit 2 with a `usage` error.
+
+## Changes in 0.14.1
+
+- `skills/rata/reference.md` documents that `admin label create --if-not-exists` re-reads the label after a concurrent create conflict and fails `not_found` when the label is still absent.
 
 ## Changes in 0.14.0
 
