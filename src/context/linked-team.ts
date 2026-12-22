@@ -8,6 +8,7 @@ import type { Team } from "@/linear/decode/team"
 import type { LinearApiError } from "@/linear/errors"
 
 import { currentDirectory } from "@/config/repo"
+import { linkExpectationOf } from "@/config/repo/model"
 import { isUuid } from "@/domain/id"
 
 type CanonicalTeamLink = {
@@ -99,7 +100,11 @@ const repairCanonicalLink = Effect.fn("LinkedTeam.repair")(function* repairTeamL
   team: Team,
 ) {
   const directory = yield* currentDirectory
-  yield* repoConfig.write(directory, { ...config, team: team.key, teamId: team.id })
+  yield* repoConfig.patchLink(
+    directory,
+    { team: team.key, teamId: team.id },
+    linkExpectationOf(config),
+  )
 })
 
 const warningFor = (

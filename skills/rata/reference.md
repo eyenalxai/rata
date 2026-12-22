@@ -946,12 +946,20 @@ cached in SQLite for seven days. A warm `status`
 makes no Linear request; `--refresh` reads Linear and replaces the cache. `admin
 link [--team] [--project] [--workspace] [--create --name]` links the repo and
 stores the team UUID; without `--team` it prompts and sets the team timezone.
+`admin link` and stale-link repairs patch only the fields they own and fail
+with `conflict` if the stored link changes while writing.
 `admin config show`, `admin config set` and `admin config unset` manage the issue
 defaults; `--label` replaces the list, and `admin config set` checks the default
 assignee before storing it (malformed syntax is `validation`, an unknown user
-UUID is `not_found`, and the stored defaults stay unchanged). `admin config set
---dry-run` and `admin config unset --dry-run` print `{ dryRun, actions }`, and
-each action carries `action`, `target`, `status` and `changes`.
+UUID is `not_found`, and the stored defaults stay unchanged). Each defaults write
+patches only the fields named by flags in a transaction. Updates without labels
+and `admin config unset` do not check the link, so concurrent updates of
+different fields and a concurrent relink keep both. When `admin config set
+--label` resolves labels, a link changed in the meantime fails with `conflict`
+and writes nothing. A missing stored config row during a defaults update is also
+`conflict`. `admin config set --dry-run` and `admin config unset --dry-run` print
+`{ dryRun, actions }`, and each action carries `action`, `target`, `status` and
+`changes`.
 `admin api --query` or a query on stdin runs one read-only GraphQL request and
 returns its `data`.
 

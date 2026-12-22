@@ -2,7 +2,7 @@ import { Array as Arr, Context, Effect, Layer, Option, Schema } from "effect"
 
 import type { LabelNotFoundError } from "@/api/label"
 import type { TeamNotFoundError } from "@/api/team"
-import type { RepoConfigError } from "@/config/repo"
+import type { DefaultsPatch, RepoConfigError } from "@/config/repo"
 import type { RepoConfig } from "@/config/repo/model"
 import type { ContextResolveError } from "@/context/resolve/model"
 import type { TeamId } from "@/domain/id"
@@ -15,6 +15,7 @@ import type { AssigneeInputError } from "@/tracker/error"
 import { LabelService } from "@/api/label"
 import { TeamResolutionError } from "@/api/team"
 import { currentDirectory, RepoConfigService } from "@/config/repo"
+import { linkExpectationOf } from "@/config/repo/model"
 import { reportWarning } from "@/context/linked-team"
 import { ContextResolver } from "@/context/resolve"
 import { issueDefaults } from "@/domain/issue-defaults"
@@ -81,27 +82,11 @@ type IssueDefaultsServiceShape = {
   ) => Effect.Effect<IssueDefaults, IssueDefaultsError>
 }
 
-type DraftRepoConfig = { -readonly [Key in keyof RepoConfig]: RepoConfig[Key] }
-
-const configWithDefaults = (config: RepoConfig, defaults: IssueDefaults): RepoConfig => {
-  const next: DraftRepoConfig = { ...config }
-  if (defaults.assignee === null) {
-    delete next.defaultAssignee
-  } else {
-    next.defaultAssignee = defaults.assignee
-  }
-  if (defaults.labels.length === 0) {
-    delete next.defaultLabels
-  } else {
-    next.defaultLabels = defaults.labels
-  }
-  if (defaults.priority === null) {
-    delete next.defaultPriority
-  } else {
-    next.defaultPriority = defaults.priority
-  }
-  return next
-}
+const applyDefaultsPatch = (current: IssueDefaults, patch: DefaultsPatch): IssueDefaults => ({
+  assignee: patch.defaultAssignee === undefined ? current.assignee : patch.defaultAssignee,
+  labels: patch.defaultLabels === undefined ? current.labels : (patch.defaultLabels ?? []),
+  priority: patch.defaultPriority === undefined ? current.priority : patch.defaultPriority,
+})
 
 class IssueDefaultsService extends Context.Service<
   IssueDefaultsService,
@@ -168,14 +153,6 @@ const layer = Layer.effect(
       return resolved
     })
 
-    const write = Effect.fn("IssueDefaults.write")(function* writeDefaults(
-      config: RepoConfig,
-      defaults: IssueDefaults,
-    ) {
-      const directory = yield* currentDirectory
-      yield* repoConfig.write(directory, configWithDefaults(config, defaults))
-    })
-
     const set = Effect.fn("IssueDefaults.set")(function* setDefaults(options: SetDefaultsOptions) {
       const resolvedAssignee =
         options.assignee === undefined
@@ -187,23 +164,31 @@ const layer = Layer.effect(
         yield* validateStoredAssignee(stored.assignee)
       }
       const { config, teamId } = yield* requireLinkedConfig()
-      const current = issueDefaults(config)
-      const resolvedLabels =
-        options.labels === undefined ? current.labels : yield* resolveLabels(teamId, options.labels)
-      const next: IssueDefaults = {
-        assignee: resolvedAssignee === undefined ? current.assignee : resolvedAssignee,
-        labels: resolvedLabels,
-        priority:
-          options.priority === undefined
-            ? current.priority
-            : options.priority === "none"
-              ? null
-              : options.priority,
+      const priority =
+        options.priority === undefined
+          ? undefined
+          : options.priority === "none"
+            ? null
+            : options.priority
+      const basePatch: DefaultsPatch = {
+        ...(resolvedAssignee === undefined ? null : { defaultAssignee: resolvedAssignee }),
+        ...(priority === undefined ? null : { defaultPriority: priority }),
       }
-      if (options.dryRun !== true) {
-        yield* write(config, next)
+      let patch = basePatch
+      if (options.labels !== undefined) {
+        const resolvedLabels = yield* resolveLabels(teamId, options.labels)
+        patch = { ...basePatch, defaultLabels: resolvedLabels }
       }
-      return next
+      if (options.dryRun === true) {
+        return applyDefaultsPatch(issueDefaults(config), patch)
+      }
+      const directory = yield* currentDirectory
+      const storedEffect =
+        options.labels === undefined
+          ? repoConfig.patchDefaults(directory, patch)
+          : repoConfig.patchLinkedDefaults(directory, patch, linkExpectationOf(config))
+      const stored = yield* storedEffect
+      return issueDefaults(stored)
     })
 
     const unset = Effect.fn("IssueDefaults.unset")(function* unsetDefaults(
@@ -214,15 +199,18 @@ const layer = Layer.effect(
       if (!options.assignee) {
         yield* validateStoredAssignee(current.assignee)
       }
-      const next: IssueDefaults = {
-        assignee: options.assignee ? null : current.assignee,
-        labels: options.labels ? [] : current.labels,
-        priority: options.priority ? null : current.priority,
+      const patch: DefaultsPatch = {
+        ...(options.assignee ? { defaultAssignee: null } : null),
+        ...(options.labels ? { defaultLabels: null } : null),
+        ...(options.priority ? { defaultPriority: null } : null),
       }
-      if (options.dryRun !== true && config !== undefined) {
-        yield* write(config, next)
+      const next = applyDefaultsPatch(current, patch)
+      if (options.dryRun === true || config === undefined) {
+        return next
       }
-      return next
+      const directory = yield* currentDirectory
+      const stored = yield* repoConfig.patchDefaults(directory, patch)
+      return issueDefaults(stored)
     })
 
     return IssueDefaultsService.of({ set, show, unset })

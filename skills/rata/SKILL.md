@@ -41,7 +41,12 @@ The setup commands live under `admin`:
   key or UUID repairs with a warning, and a warm cache keeps the linked key until
   `--refresh`. Legacy key-only, UUID-in-key and team-name links fail with a
   relink hint. Follow the repair hint when `status` reports a missing or outdated
-  team.
+  team. A link or stale-link repair fails with `conflict` if the stored link
+  changes while writing.
+- `rata admin config set` patches only the fields named by flags in a
+  transaction; a link changed while `--label` resolves fails with `conflict`,
+  while updates without labels and `admin config unset` keep a concurrent
+  relink. A missing stored config row during a defaults update is `conflict`.
 - `rata admin api --query "<graphql>"` is the read-only escape hatch. It rejects
   mutations and subscriptions and never prints the key.
 

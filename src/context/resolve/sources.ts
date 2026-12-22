@@ -25,7 +25,10 @@ const makeContextSources = ({ identity, loadViewer, repoConfig }: ContextSources
     const location = yield* identity
       .locate(directory)
       .pipe(
-        Effect.mapError((error) => new RepoConfigError({ message: error.message, cause: error })),
+        Effect.mapError(
+          (error) =>
+            new RepoConfigError({ code: "internal", message: error.message, cause: error }),
+        ),
       )
     return location.root
   })
