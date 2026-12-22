@@ -1,4 +1,4 @@
-import { Array as Arr, Effect, Option, String as Str } from "effect"
+import { Array as Arr, Effect } from "effect"
 
 import type { ResolvedContext } from "@/context/model"
 import type { IssueId, LabelId, ProjectId } from "@/domain/id"
@@ -9,10 +9,7 @@ import type {
   ResolvedLabel,
 } from "@/tracker/write/model"
 
-import { ProjectNotFoundError } from "@/api/project/errors"
-import { isUuid, projectId as asProjectId } from "@/domain/id"
 import { parseRefOrFail } from "@/domain/issue-ref"
-import { collectConnection, pageSize } from "@/linear/connection"
 import { AddLabelResponse, RemoveLabelResponse } from "@/linear/decode/issue"
 import { mutationValue } from "@/linear/mutation"
 import { resolveAssignee as resolveAssigneeValue } from "@/tracker/assignee"
@@ -26,6 +23,7 @@ const makeIssueWriteResolvers = ({
   mutations,
   contexts,
   gateway,
+  projects,
 }: IssueWriteDependencies) => {
   const resolveIssueId = Effect.fn("IssueWriter.resolveIssueId")(function* resolveIssueId(
     input: string,
@@ -84,22 +82,7 @@ const makeIssueWriteResolvers = ({
   const resolveProjectId = Effect.fn("IssueWriter.resolveProjectId")(function* resolveProjectId(
     value: string,
   ): Effect.fn.Return<ProjectId, IssueWriteFailure> {
-    if (isUuid(value)) {
-      return asProjectId(value)
-    }
-    const all = yield* collectConnection((after) =>
-      gateway.project.list({ after, limit: pageSize }),
-    )
-    const match = Option.getOrUndefined(
-      Arr.findFirst(all, (project) => Str.toLowerCase(project.name) === Str.toLowerCase(value)),
-    )
-    if (match === undefined) {
-      return yield* new ProjectNotFoundError({
-        ref: value,
-        message: `No project named ${value}. Run \`rata admin project list\` to see the projects.`,
-      })
-    }
-    return match.id
+    return yield* projects.resolveId(value)
   })
 
   const issueStateIdByName = Effect.fn("IssueWriter.issueStateIdByName")(

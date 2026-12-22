@@ -128,7 +128,7 @@ describe("create drains", () => {
     expect(projectPages[1]?.variables).toEqual({
       first: 50,
       after: "p-other",
-      includeArchived: false,
+      includeArchived: true,
     })
   })
 })

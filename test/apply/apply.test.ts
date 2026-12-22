@@ -4,6 +4,7 @@ import {
   issueWithDuplicateHeading,
   issueWithNestedSections,
   makeIssue,
+  project,
   seed,
   seedWithMember,
   viewer,
@@ -248,6 +249,18 @@ describe("issue apply", () => {
     expect(exit.code).toBe(0)
     expect(resultOf(lines)).toMatchObject({ status: "updated", changed: ["assignee"] })
     expect((await readIssue(seedValue, gateway, "RAT-40")).assignee).toBeNull()
+  })
+
+  test("rejects a trashed project before writing any field", async () => {
+    const seedValue = { ...seed(), projects: [{ ...project, trashed: true }] }
+    const gateway = makeMemoryGateway(seedValue)
+    const { lines } = await runApply(seedValue, gateway, {
+      title: "Changed title",
+      project: "Tracker",
+    })
+
+    expect(lastJson(lines)).toMatchObject({ error: { code: "conflict" } })
+    expect((await readIssue(seedValue, gateway)).title).toBe("The map")
   })
 
   test("a partial failure returns the applied actions and the failed action", async () => {

@@ -27,14 +27,16 @@ import { ProjectArchivePayload, ProjectCreatePayload } from "@/linear/decode/pro
 import { LinearGateway } from "@/linear/gateway"
 import { makeGatewayMutationRunner, mutationValue } from "@/linear/mutation"
 
+type ProjectResolveError =
+  | LinearApiError
+  | ProjectNotFoundError
+  | ProjectAlreadyDeletedError
+  | ProjectNameAmbiguousError
+
 type ProjectServiceShape = {
   readonly list: (options: ProjectListOptions) => Effect.Effect<Connection<Project>, LinearApiError>
-  readonly resolve: (
-    ref: string,
-  ) => Effect.Effect<
-    Project,
-    LinearApiError | ProjectNotFoundError | ProjectAlreadyDeletedError | ProjectNameAmbiguousError
-  >
+  readonly resolve: (ref: string) => Effect.Effect<Project, ProjectResolveError>
+  readonly resolveId: (ref: string) => Effect.Effect<ProjectId, ProjectResolveError>
   readonly resolveTrashed: (
     ref: string,
   ) => Effect.Effect<
@@ -129,6 +131,11 @@ const layer = Layer.effect(
       return yield* resolveProject(ref, "live", alreadyDeletedError)
     })
 
+    const resolveId = Effect.fn("ProjectService.resolveId")(function* resolveLiveId(ref: string) {
+      const project = yield* resolve(ref)
+      return project.id
+    })
+
     const resolveTrashed = Effect.fn("ProjectService.resolveTrashed")(
       function* resolveTrashedProject(ref: string) {
         return yield* resolveProject(ref, "trashed", notDeletedError)
@@ -190,6 +197,7 @@ const layer = Layer.effect(
       delete: deleteProject,
       list,
       resolve,
+      resolveId,
       resolveTrashed,
       restore: restoreProject,
     })

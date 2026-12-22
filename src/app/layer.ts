@@ -66,7 +66,7 @@ const appLayer = (adapters: AppAdapters) => {
   const projects = projectServiceLayer.pipe(Layer.provide(Layer.mergeAll(gateway, repoTeam)))
   const reader = issueReaderLayer.pipe(Layer.provide(Layer.mergeAll(gateway, contextResolver)))
   const writeStack = issueWriteStackLayer.pipe(
-    Layer.provide(Layer.mergeAll(gateway, contextResolver)),
+    Layer.provide(Layer.mergeAll(gateway, contextResolver, projects)),
   )
   const apply = issueApplyLayer.pipe(Layer.provide(Layer.mergeAll(writeStack, reader)))
   const workflow = issueWorkflowLayer.pipe(Layer.provide(Layer.mergeAll(reader, apply)))

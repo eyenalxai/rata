@@ -1,5 +1,10 @@
 import type { LabelNotFoundError } from "@/api/label"
-import type { ProjectNotFoundError } from "@/api/project/errors"
+import type { ProjectService } from "@/api/project"
+import type {
+  ProjectAlreadyDeletedError,
+  ProjectNameAmbiguousError,
+  ProjectNotFoundError,
+} from "@/api/project/errors"
 import type { TeamNotFoundError, TeamResolutionError } from "@/api/team"
 import type { ContextLabelNotFoundError, ContextStateNotFoundError } from "@/context/model"
 import type { ContextResolver } from "@/context/resolve"
@@ -25,6 +30,7 @@ type IssueWriteDependencies = {
   readonly mutations: MutationRunner
   readonly contexts: ContextResolver["Service"]
   readonly gateway: LinearGatewayShape
+  readonly projects: ProjectService["Service"]
 }
 
 type WriteStatus = PlanStatus
@@ -73,6 +79,8 @@ type IssueWriteFailure =
   | ContextStateNotFoundError
   | LabelNotFoundError
   | LinearApiError
+  | ProjectAlreadyDeletedError
+  | ProjectNameAmbiguousError
   | ProjectNotFoundError
   | SectionBatchError
   | SectionLookupError

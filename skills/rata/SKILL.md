@@ -91,6 +91,11 @@ accepts `null` or `none` to clear it. A malformed assignee is `validation` and a
 unknown user UUID is `not_found`; both fail before any write. The same rule
 applies to create, publish, list and the repository default assignee.
 
+`--project` on `issue create` and the `project` field on `issue apply` accept a
+project name or UUID that resolves to one live project. An ambiguous name is
+`ambiguous`, a trashed project is `conflict`, and an unknown UUID is `not_found`;
+all fail before any write.
+
 `issue publish` takes one document with `team`, `parent`, `defaults` and `nodes`.
 Each node requires `key`, `kind` and `title`; `body`, `priority`, `labels`,
 `assignee`, `state`, `parent` and `blockedBy` are optional. Use a unique `key`
