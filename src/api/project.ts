@@ -9,7 +9,6 @@ import type { Project, ProjectCreateOptions, ProjectIdentity } from "@/linear/de
 import type { LinearApiError } from "@/linear/errors"
 import type { ProjectListOptions } from "@/linear/operations/project"
 
-import { LinearClient } from "@/api/client"
 import {
   alreadyDeletedError,
   notDeletedError,
@@ -60,9 +59,8 @@ const layer = Layer.effect(
   ProjectService,
   Effect.gen(function* projectServiceLayer() {
     const gateway = yield* LinearGateway
-    const client = yield* LinearClient
     const repoTeam = yield* RepoTeam
-    const mutations = makeMutationRunner(client)
+    const mutations = makeMutationRunner(gateway.client)
 
     const list = Effect.fn("ProjectService.list")(function* listProjects(
       options: ProjectListOptions,

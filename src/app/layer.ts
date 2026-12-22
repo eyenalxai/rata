@@ -4,12 +4,10 @@ import type { ChildProcessSpawner } from "effect/process"
 
 import { Layer } from "effect"
 
-import type { LinearClient } from "@/api/client"
 import type { Auth } from "@/config/auth"
 import type { Database } from "@/db/database"
 import type { LinearGateway } from "@/linear/gateway"
 
-import { layer as linearClientLayer } from "@/api/client"
 import { layer as labelServiceLayer } from "@/api/label"
 import { layer as projectServiceLayer } from "@/api/project"
 import { layer as repoTeamLayer } from "@/api/repo-team"
@@ -42,8 +40,7 @@ type AppAdapters = {
   readonly http: Layer.Layer<HttpClient.HttpClient>
   readonly database: Layer.Layer<Database, never, DatabaseServices>
   readonly config: Layer.Layer<never>
-  readonly gateway?: Layer.Layer<LinearGateway> | undefined
-  readonly client?: Layer.Layer<LinearClient, never, Auth | HttpClient.HttpClient> | undefined
+  readonly gateway?: Layer.Layer<LinearGateway, never, Auth | HttpClient.HttpClient> | undefined
 }
 
 const appLayer = (adapters: AppAdapters) => {
@@ -55,22 +52,17 @@ const appLayer = (adapters: AppAdapters) => {
     Layer.provide(Layer.mergeAll(database, identity, adapters.platform)),
   )
   const auth = authLayer.pipe(Layer.provide(Layer.mergeAll(repoConfig, database)))
-  const gateway =
-    adapters.gateway ?? linearGatewayLayer.pipe(Layer.provide(Layer.mergeAll(auth, adapters.http)))
-  const client =
-    adapters.client === undefined
-      ? linearClientLayer.pipe(Layer.provide(gateway))
-      : adapters.client.pipe(Layer.provide(Layer.mergeAll(auth, adapters.http)))
-  const teams = teamServiceLayer.pipe(Layer.provide(Layer.mergeAll(gateway, client)))
+  const gateway = (adapters.gateway ?? linearGatewayLayer).pipe(
+    Layer.provide(Layer.mergeAll(auth, adapters.http)),
+  )
+  const teams = teamServiceLayer.pipe(Layer.provide(gateway))
   const contextCache = contextCacheLayer.pipe(Layer.provide(database))
   const contextResolver = contextResolverLayer.pipe(
     Layer.provide(Layer.mergeAll(auth, gateway, teams, repoConfig, identity, contextCache)),
   )
   const repoTeam = repoTeamLayer.pipe(Layer.provide(Layer.mergeAll(teams, repoConfig)))
-  const labels = labelServiceLayer.pipe(Layer.provide(Layer.mergeAll(gateway, client, repoTeam)))
-  const projects = projectServiceLayer.pipe(
-    Layer.provide(Layer.mergeAll(gateway, client, repoTeam)),
-  )
+  const labels = labelServiceLayer.pipe(Layer.provide(Layer.mergeAll(gateway, repoTeam)))
+  const projects = projectServiceLayer.pipe(Layer.provide(Layer.mergeAll(gateway, repoTeam)))
   const reader = issueReaderLayer.pipe(Layer.provide(Layer.mergeAll(gateway, contextResolver)))
   const apply = issueApplyLayer.pipe(
     Layer.provide(Layer.mergeAll(gateway, contextResolver, reader)),
@@ -92,7 +84,6 @@ const appLayer = (adapters: AppAdapters) => {
     database,
     auth,
     gateway,
-    client,
     teams,
     repoTeam,
     contextCache,

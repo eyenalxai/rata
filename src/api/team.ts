@@ -8,7 +8,6 @@ import type { LinearApiError } from "@/linear/errors"
 import type { LinearGatewayShape } from "@/linear/gateway"
 import type { MutationRunner } from "@/linear/mutation"
 
-import { LinearClient } from "@/api/client"
 import { teamCreateMutation, teamDeleteMutation, teamUpdateMutation } from "@/api/team/queries"
 import { isUuid, teamId } from "@/domain/id"
 import { DeletePayload, TeamWritePayload } from "@/linear/decode/team"
@@ -179,12 +178,11 @@ const layer = Layer.effect(
   TeamService,
   Effect.gen(function* teamServiceLayer() {
     const gateway = yield* LinearGateway
-    const client = yield* LinearClient
     return TeamService.of({
-      ...makeTeamOperations(gateway, makeMutationRunner(client)),
+      ...makeTeamOperations(gateway, makeMutationRunner(gateway.client)),
       withKey: (apiKey) => {
-        const scoped = client.withKey(apiKey)
-        return makeTeamOperations(gateway.withKey(apiKey), makeMutationRunner(scoped))
+        const scoped = gateway.withKey(apiKey)
+        return makeTeamOperations(scoped, makeMutationRunner(scoped.client))
       },
     })
   }),
