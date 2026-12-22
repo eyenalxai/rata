@@ -111,7 +111,7 @@ type PublishResultBase = {
   readonly actions: readonly WriteAction[]
   readonly warning: string | null
   readonly failed?: FailedPublishAction | undefined
-  readonly cause?: TrackerError | undefined
+  readonly cause?: PublishPlanError | undefined
 }
 
 type PublishExecutionResult = PublishResultBase & {
@@ -136,18 +136,13 @@ type PublishDependencies = {
 
 type PublishPlanError = IssueWriteFailure | TrackerError
 
-type PublishErrorClassifier = (error: PublishPlanError) => TrackerError
-
 type IssuePublishShape = {
   readonly plan: (
     context: ResolvedContext,
     document: PublishDocument,
   ) => Effect.Effect<PublishPlan, PublishPlanError>
   readonly dryRun: (plan: PublishPlan) => PublishDryRunResult
-  readonly execute: (
-    plan: PublishPlan,
-    classifyError: PublishErrorClassifier,
-  ) => Effect.Effect<PublishExecutionResult>
+  readonly execute: (plan: PublishPlan) => Effect.Effect<PublishExecutionResult>
 }
 
 const nodeStep = (node: PublishNodePlan, status: PlanStatus): WriteAction => ({
@@ -192,7 +187,6 @@ export {
   type PublishEdgePlanAction,
   type PublishEdgeResult,
   type PublishEdgeResultAction,
-  type PublishErrorClassifier,
   type PublishExecutionResult,
   type PublishNodePlan,
   type PublishNodePlanAction,

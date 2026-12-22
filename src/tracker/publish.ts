@@ -29,7 +29,7 @@ const layer = Layer.effect(
     return IssuePublish.of({
       plan: (context, document) => makePublishPlan(dependencies, context, document),
       dryRun: dryRunPublish,
-      execute: (plan, classifyError) => executePublish(mutations, plan, classifyError),
+      execute: (plan) => executePublish(mutations, plan),
     })
   }),
 )

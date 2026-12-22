@@ -1,8 +1,6 @@
 import { Array as Arr, Predicate, Record as Rec, Schema } from "effect"
 
 import type { CodedError, ErrorCode } from "@/domain/error"
-import type { ApplyPlanError } from "@/tracker/plan"
-import type { PublishPlanError } from "@/tracker/publish/model"
 
 import { CodedError as CodedErrorSchema, TrackerError } from "@/domain/error"
 
@@ -179,15 +177,46 @@ const toTrackerError = (error: unknown): TrackerError => {
   return untrustedReport(error)
 }
 
-const classifyApplyError = (error: ApplyPlanError): TrackerError => {
-  const coded: CodedError = error
-  return toTrackerError(coded)
+type PublicError = {
+  readonly code: string
+  readonly message: string
+  readonly hint: string | null
 }
 
-const classifyPublishError = (error: PublishPlanError): TrackerError => {
-  const coded: CodedError = error
-  return toTrackerError(coded)
+type ResultLineSource = {
+  readonly status: string
+  readonly dryRun: boolean
+  readonly changed: readonly string[]
+  readonly failed?:
+    | {
+        readonly action: string
+        readonly target: string
+      }
+    | undefined
 }
+
+const errorReportOf = (cause: unknown): TrackerError | undefined =>
+  cause === undefined ? undefined : toTrackerError(cause)
+
+const publicError = (trackerError: TrackerError | undefined): PublicError | undefined =>
+  trackerError === undefined
+    ? undefined
+    : { code: trackerError.code, message: trackerError.message, hint: trackerError.hint }
+
+const resultLines = (
+  result: ResultLineSource,
+  trackerError: TrackerError | undefined,
+  warning: string | null = null,
+): readonly string[] => [
+  `result: ${result.status}${result.dryRun ? " (dry run)" : ""}`,
+  `changed: ${result.changed.length === 0 ? "none" : Arr.join(result.changed, ", ")}`,
+  ...(warning === null ? [] : [`warning: ${warning}`]),
+  ...(result.failed === undefined || trackerError === undefined
+    ? []
+    : [
+        `failed: ${result.failed.action} ${result.failed.target}: ${trackerError.code}: ${trackerError.message}`,
+      ]),
+]
 
 const exitCodes: Record<ErrorCode, number> = {
   usage: 2,
@@ -205,4 +234,4 @@ const exitCodes: Record<ErrorCode, number> = {
 
 const exitCodeOf = (code: ErrorCode): number => exitCodes[code]
 
-export { classifyApplyError, classifyPublishError, exitCodeOf, toTrackerError }
+export { errorReportOf, exitCodeOf, publicError, type PublicError, resultLines, toTrackerError }

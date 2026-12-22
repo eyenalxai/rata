@@ -9,7 +9,6 @@ import type {
   PublishDryRunNode,
   PublishDryRunResult,
   PublishEdgeResult,
-  PublishErrorClassifier,
   PublishExecutionResult,
   PublishNodePlan,
   PublishNodePlanAction,
@@ -211,7 +210,6 @@ const failureResult = Effect.fnUntraced(function* publishFailure(
   edges: readonly PublishEdgeResult[],
   failed: FailedPublishAction,
   cause: PublishPlanError,
-  classifyError: PublishErrorClassifier,
 ): Effect.fn.Return<PublishExecutionResult> {
   const changed = yield* changedFrom(plan, nodes, edges)
   const actions = yield* actionsFrom(plan, nodes, edges)
@@ -229,7 +227,7 @@ const failureResult = Effect.fnUntraced(function* publishFailure(
     edges,
     warning: changedReuseWarning(plan),
     failed,
-    cause: classifyError(cause),
+    cause,
   }
 })
 

@@ -2,11 +2,7 @@ import { Array as Arr, Effect, Result } from "effect"
 
 import type { MutationRunner } from "@/linear/mutation"
 import type { MutableNodeResults } from "@/tracker/publish/execute/results"
-import type {
-  PublishErrorClassifier,
-  PublishExecutionResult,
-  PublishPlan,
-} from "@/tracker/publish/model"
+import type { PublishExecutionResult, PublishPlan } from "@/tracker/publish/model"
 
 import { TrackerError } from "@/domain/error"
 import { CreateRelationResponse, IssueBatchCreateResponse } from "@/linear/decode/issue"
@@ -34,7 +30,6 @@ const batchTarget = (batch: PublishPlan["batches"][number]): string =>
 const executePublish = Effect.fn("IssuePublish.execute")(function* runPublish(
   mutations: MutationRunner,
   plan: PublishPlan,
-  classifyError: PublishErrorClassifier,
 ): Effect.fn.Return<PublishExecutionResult> {
   let nodes: MutableNodeResults = initialNodeResults(plan)
   const edges = initialEdgeResults(plan)
@@ -62,7 +57,6 @@ const executePublish = Effect.fn("IssuePublish.execute")(function* runPublish(
           changes: { keys: Arr.map(batch, (node) => node.key) },
         },
         outcome.failure,
-        classifyError,
       )
     }
     const transition = applyBatchResponse(nodes, batch, outcome.success)
@@ -86,7 +80,6 @@ const executePublish = Effect.fn("IssuePublish.execute")(function* runPublish(
           )}.`,
           hint: null,
         }),
-        classifyError,
       )
     }
   }
@@ -122,7 +115,6 @@ const executePublish = Effect.fn("IssuePublish.execute")(function* runPublish(
           changes: { from: edge.from, to: edge.to, type: "blocks" },
         },
         outcome.failure,
-        classifyError,
       )
     }
     edges[index] = { ...current, action: "created" }
