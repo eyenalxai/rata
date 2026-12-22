@@ -12,8 +12,8 @@ the output is deterministic.
 The project is in early development. This repository is the first user: its own
 work is tracked in Linear and driven with `rata`. The CLI has five roots:
 `status`, `issue`, `triage`, `map` and `admin`. `admin` holds the setup commands
-and a read-only GraphQL escape hatch. See **Changes in 0.13.0** for the current
-contract changes and **Changes in 0.12.0** for the previous release.
+and a read-only GraphQL escape hatch. See **Changes in 0.14.0** for the current
+contract changes and **Changes in 0.13.0** for the previous release.
 
 ## For agents
 
@@ -1163,6 +1163,21 @@ The lifecycle commands use the same plan/apply engine. The removed write forms (
 `issue unlink`, the old `issue comment` subcommands and the old `issue close
 --comment` flag) exit 2 with a `usage` error.
 
+## Changes in 0.14.0
+
+- `--assignee` accepts `me`, `none`, or a user UUID across issue writes, lists, publish documents and repository defaults. A malformed value is `validation`, an unknown user UUID is `not_found`, and both fail before any write; stored default assignees are checked before use.
+- `issue create --project` and the `project` field on `issue apply` must resolve to one live project. An ambiguous name is `ambiguous`, a trashed project is `conflict`, and an unknown UUID is `not_found`.
+- Issue UUID references are canonicalized to lowercase before matching, so dedupe ids, self-parent checks and relation checks use one spelling.
+- Repository links store the canonical team key and UUID pair. Legacy key-only, UUID-in-key and team-name links fail with a relink hint, and a stale canonical link repairs once with a warning.
+- `admin link` and `admin config` patch only the fields named by flags in a transaction. Concurrent updates of other fields are kept, and a link changed during a link-aware write fails with `conflict`.
+- `admin label create --if-not-exists` converges on the existing label when a concurrent create wins; if the label is still absent it fails `not_found`.
+- `issue publish` keeps matched nodes as `created` on a partial batch response and marks only the missing nodes `failed`. Unexecuted nodes and edges report `pending` and stay out of `result.actions`.
+- Future-dated context-cache rows are treated as cache misses.
+- Legacy `auth.json` import is removed; auth profiles live only in SQLite and existing legacy files are not imported or read.
+- `issue apply` comments require a non-empty `dedupeKey`; a retry returns `skipped`.
+- Team-scoped admin commands resolve the linked team and team flags through the same rules; a missing team UUID passed as a team flag fails `not_found`.
+- Dependencies are upgraded to Effect 4.2.1, Drizzle 1.0.0-rc.6 and Bun 1.5.0.
+
 ## Changes in 0.13.0
 
 - `rata` no longer reads, parses, checks or writes repository Markdown documents.
@@ -1170,7 +1185,6 @@ The lifecycle commands use the same plan/apply engine. The removed write forms (
 - `rata admin doctor` is removed and exits 2 as an unknown subcommand.
 - `bun run docs:generate`, `bun run docs:check`, `src/docs/` and the generated command blocks are removed. The docs are hand-maintained.
 - Repository config reads only SQLite. Legacy `.rata.json` files are not imported or deleted.
-- Auth profiles live only in SQLite. Legacy `auth.json` files are not imported or read.
 
 ## Changes in 0.12.0
 
