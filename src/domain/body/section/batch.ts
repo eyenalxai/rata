@@ -57,7 +57,7 @@ const batchError = (
           : "validation",
     reason,
     heading,
-    ...(lines === undefined ? {} : { lines }),
+    ...(lines === undefined ? null : { lines }),
     available: availableHeadings(sections),
     message: message ?? fallback,
   })

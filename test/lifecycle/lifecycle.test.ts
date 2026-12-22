@@ -1,4 +1,3 @@
-/* oxlint-disable max-lines -- the lifecycle tests share one memory gateway and one read helper. */
 import type { MemorySeed } from "@test/fake-linear/gateway/model"
 
 import { issueChild, makeIssue, seed, viewer } from "@test/apply/fixtures"
@@ -22,8 +21,6 @@ const resultOf = (lines: readonly string[]): Record<string, unknown> =>
 const errorOf = (lines: readonly string[]): Record<string, unknown> =>
   recordOf(recordOf(lastJson(lines)).error)
 
-const firstOf = (value: unknown): unknown => (Arr.isArray(value) ? value[0] : undefined)
-
 const run = async (
   seedValue: MemorySeed,
   gateway: LinearGatewayShape,
@@ -34,7 +31,7 @@ const run = async (
   const exit = await runIssueMemory(seedValue, [...args, "--format", "json"], lines, undefined, {
     gateway,
     ...(stdin === undefined
-      ? {}
+      ? null
       : { stdio: { stdin: Stream.make(new TextEncoder().encode(stdin)) } }),
   })
   return { exit, lines }
@@ -158,7 +155,9 @@ describe("issue handoff", () => {
     )
     const after = await readDoc(seedValue, gateway, "RAT-50")
     expect(after.prs).toHaveLength(1)
-    expect(recordOf(firstOf(after.prs))).toMatchObject({ url: prUrl })
+    expect(recordOf(Arr.isArray(after.prs) ? after.prs[0] : undefined)).toMatchObject({
+      url: prUrl,
+    })
     expect(recordOf(after.state)).toMatchObject({ name: "Done", type: "completed" })
     expect(after.sections).toEqual([
       expect.objectContaining({ heading: "Handoff", content: "PR #58." }),

@@ -133,7 +133,7 @@ const toSummary = (node: IssueSummaryNode): IssueSummary => {
   const relations = summaryRelations(node)
   return {
     ...summaryFieldsOf(node),
-    ...(relations === undefined ? {} : { relations }),
+    ...(relations === undefined ? null : { relations }),
   }
 }
 

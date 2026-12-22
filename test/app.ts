@@ -113,7 +113,7 @@ const testApp = (options: TestAppOptions = {}) => {
       database: options.database ?? seededDatabaseLayer(options.repositories, options.profiles),
       config: ConfigProvider.layer(ConfigProvider.fromEnvRecord(options.env ?? defaultEnv)),
       ...(gateway === undefined
-        ? {}
+        ? null
         : {
             gateway:
               handler === undefined
