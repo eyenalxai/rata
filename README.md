@@ -429,30 +429,6 @@ The profiles live in the local database at `$XDG_DATA_HOME/rata/rata.sqlite`,
 or `~/.local/share/rata/rata.sqlite` when `XDG_DATA_HOME` is unset. The database
 holds the API keys, so rata keeps it private: mode 0600 inside a 0700 directory.
 
-On the first command that reads the profiles, rata imports a legacy `auth.json`
-file from `$XDG_CONFIG_HOME/rata/auth.json`, or `~/.config/rata/auth.json` when
-`XDG_CONFIG_HOME` is unset. Rata imports the file, deletes it and prints one
-notice on stderr. Both legacy shapes are accepted:
-
-```json
-{ "apiKey": "lin_api_..." }
-```
-
-```json
-{
-  "default": "work",
-  "workspaces": {
-    "default": { "apiKey": "lin_api_..." },
-    "work": { "apiKey": "lin_api_..." }
-  }
-}
-```
-
-The single-key file becomes the `default` profile. Rata never overwrites
-existing profiles: when the database already holds a profile, it leaves the
-legacy file in place. A corrupt legacy file fails the command and stays on
-disk.
-
 Every command selects the profile in this order:
 
 1. `LINEAR_API_KEY` from the environment.
@@ -1176,6 +1152,7 @@ The lifecycle commands use the same plan/apply engine. The removed write forms (
 - `rata admin doctor` is removed and exits 2 as an unknown subcommand.
 - `bun run docs:generate`, `bun run docs:check`, `src/docs/` and the generated command blocks are removed. The docs are hand-maintained.
 - Repository config reads only SQLite. Legacy `.rata.json` files are not imported or deleted.
+- Auth profiles live only in SQLite. Legacy `auth.json` files are not imported or read.
 
 ## Changes in 0.12.0
 

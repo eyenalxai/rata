@@ -1,30 +1,12 @@
-import type { PlatformError } from "effect/PlatformError"
-
-import {
-  Array as Arr,
-  Config,
-  Console,
-  Context,
-  Effect,
-  FileSystem,
-  Layer,
-  Option,
-  Path,
-  Record as Rec,
-  Redacted,
-  Result,
-  Schema,
-} from "effect"
+import { Array as Arr, Config, Context, Effect, Layer, Option, Redacted, Schema } from "effect"
 
 import type { LogoutResult } from "@/config/auth/profiles"
 
 import { AuthStoreError } from "@/config/auth/error"
-import { makeConfigHome } from "@/config/auth/home"
 import { removeProfile, selectDefaultProfile, storeProfile } from "@/config/auth/profiles"
 import { currentDirectory, RepoConfigService } from "@/config/repo"
 import { Database, DatabaseError } from "@/db/database"
 import { profiles } from "@/db/schema"
-import { normalize, StoredAuthJson } from "@/domain/auth"
 
 type KeySource = "env" | "repo" | "default"
 
@@ -57,12 +39,6 @@ type AuthShape = {
   readonly storePath: Effect.Effect<string, AuthStoreError | DatabaseError>
 }
 
-const describeStoreFailure =
-  (action: string) =>
-  (target: string) =>
-  (cause: PlatformError): AuthStoreError =>
-    new AuthStoreError({ message: `Could not ${action} ${target}.`, cause })
-
 const describeQueryFailure =
   (action: string) =>
   (cause: unknown): AuthStoreError =>
@@ -84,8 +60,6 @@ const layer = Layer.effect(
   Auth,
   Effect.gen(function* authLayer() {
     const database = yield* Database
-    const fs = yield* FileSystem.FileSystem
-    const path = yield* Path.Path
     const repoConfig = yield* RepoConfigService
 
     const openedDatabase = database.open
@@ -103,47 +77,6 @@ const layer = Layer.effect(
         .orderBy(profiles.name)
         .all()
         .pipe(Effect.mapError(describeQueryFailure("read")))
-    })
-
-    const loadRows = Effect.fn("Auth.loadRows")(function* loadStoredRows() {
-      const stored = yield* readRows()
-      if (stored.length > 0) {
-        return stored
-      }
-      const base = yield* makeConfigHome(path, (message) => new AuthStoreError({ message }))
-      const file = path.join(base, "rata", "auth.json")
-      const exists = yield* fs
-        .exists(file)
-        .pipe(Effect.mapError(describeStoreFailure("read")(file)))
-      if (!exists) {
-        return stored
-      }
-      const content = yield* fs
-        .readFileString(file)
-        .pipe(Effect.mapError(describeStoreFailure("read")(file)))
-      const decoded = Schema.decodeResult(StoredAuthJson)(content)
-      if (Result.isFailure(decoded)) {
-        return yield* new AuthStoreError({
-          message: `The auth file at ${file} is not a valid auth file.`,
-        })
-      }
-      const legacy = normalize(decoded.success)
-      const rows = Arr.map(Rec.toEntries(legacy.workspaces), ([name, profile]) => ({
-        name,
-        apiKey: profile.apiKey,
-        isDefault: legacy.default === name ? 1 : 0,
-      }))
-      if (rows.length > 0) {
-        const opened = yield* openedDatabase
-        yield* opened.drizzle
-          .insert(profiles)
-          .values(rows)
-          .run()
-          .pipe(Effect.mapError(describeQueryFailure("import")))
-      }
-      yield* fs.remove(file).pipe(Effect.mapError(describeStoreFailure("remove")(file)))
-      yield* Console.error(`Migrated auth profiles from ${file}.`)
-      return yield* readRows()
     })
 
     const envKey = readEnvKey.pipe(Effect.withSpan("Auth.envKey"))
@@ -173,7 +106,7 @@ const layer = Layer.effect(
       const requested = Option.flatMap(configResult, (config) =>
         Option.fromUndefinedOr(config.workspace),
       )
-      const stored = yield* loadRows()
+      const stored = yield* readRows()
       if (Option.isSome(requested)) {
         const name = requested.value
         const profile = Option.getOrUndefined(Arr.findFirst(stored, (row) => row.name === name))
@@ -225,7 +158,6 @@ const layer = Layer.effect(
       apiKey: string,
       workspace: string,
     ) {
-      yield* loadRows()
       const opened = yield* openedDatabase
       yield* storeProfile(opened, apiKey, workspace).pipe(
         Effect.mapError(describeQueryFailure("write")),
@@ -235,7 +167,6 @@ const layer = Layer.effect(
     const logout = Effect.fn("Auth.logout")(function* logoutStoredKey(
       workspace: Option.Option<string>,
     ) {
-      yield* loadRows()
       const opened = yield* openedDatabase
       return yield* removeProfile(opened, workspace).pipe(
         Effect.mapError(describeQueryFailure("remove")),
@@ -243,7 +174,6 @@ const layer = Layer.effect(
     })
 
     const use = Effect.fn("Auth.use")(function* useWorkspace(workspace: string) {
-      yield* loadRows()
       const opened = yield* openedDatabase
       const selected = yield* selectDefaultProfile(opened, workspace).pipe(
         Effect.mapError(describeQueryFailure("write")),
@@ -256,7 +186,7 @@ const layer = Layer.effect(
 
     const profilesList: Effect.Effect<readonly StoredProfile[], AuthStoreError | DatabaseError> =
       Effect.gen(function* listStoredProfiles() {
-        const stored = yield* loadRows()
+        const stored = yield* readRows()
         return Arr.map(stored, (row) => ({
           name: row.name,
           apiKey: Redacted.make(row.apiKey),

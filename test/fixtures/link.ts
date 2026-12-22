@@ -33,7 +33,6 @@ const scratch = {
   timezone: "America/Los_Angeles",
 }
 
-const authPath = "/home/test/.config/rata/auth.json"
 const viewer = Option.getOrThrow(Schema.decodeOption(Viewer)(defaultViewer))
 
 const makeLinkSeed = (overrides: Partial<MemorySeed> = {}): MemorySeed => ({
@@ -51,10 +50,8 @@ const interactive = (input: readonly Terminal.UserInput[]): Pick<Harness, "input
 type Harness = {
   readonly config?: RepoConfig
   readonly seed: MemorySeed
-  readonly files: Map<string, string>
   readonly profiles: readonly ProfileSeed[]
   readonly stdio: Partial<Stdio.Stdio>
-  readonly lines: string[]
   readonly env: Readonly<Record<string, string>>
   readonly input: readonly Terminal.UserInput[]
   readonly output: string[]
@@ -62,10 +59,8 @@ type Harness = {
 
 const makeHarness = (overrides: Partial<Harness> = {}): Harness => ({
   seed: makeLinkSeed(),
-  files: new Map(),
   profiles: [],
   stdio: {},
-  lines: [],
   env: defaultEnv,
   input: [],
   output: [],
@@ -94,7 +89,6 @@ const provide = <A, E>(
   runTest(
     {
       env: harness.env,
-      files: { directories: [], files: harness.files },
       http: handler,
       gateway: makeMemoryGateway(harness.seed),
       profiles: harness.profiles,
@@ -115,7 +109,6 @@ const provide = <A, E>(
       terminal: fakeTerminal(harness.input, harness.output),
     },
     effect,
-    { lines: harness.lines },
   )
 
 const linkTeam = (handler: Handler, harness: Harness, linkOptions: LinkOptions) =>
@@ -147,7 +140,6 @@ const linkError = (handler: Handler, harness: Harness, linkOptions: LinkOptions)
   )
 
 export {
-  authPath,
   interactive,
   linkError,
   linkTeam,

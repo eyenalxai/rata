@@ -1,7 +1,6 @@
 import type { ProfileSeed } from "@test/fixtures/database"
 
 import {
-  authPath,
   makeAuthHarness,
   runRequire,
   runResolve,
@@ -144,27 +143,6 @@ describe("Auth.login", () => {
 
     expect(rows).toHaveLength(2)
     expect(Arr.filter(rows, (row) => row.isDefault)).toHaveLength(1)
-  })
-
-  test("imports the legacy single-key file before adding a profile", async () => {
-    const harness = makeAuthHarness({
-      files: new Map([[authPath, JSON.stringify({ apiKey: "legacy-key" })]]),
-    })
-    const rows = await runWithAuth(
-      harness,
-      Effect.gen(function* login() {
-        const auth = yield* Auth
-        yield* auth.login("work-key", "work")
-        return yield* readProfiles
-      }),
-    )
-
-    expect(rows).toEqual([
-      { name: "default", apiKey: "legacy-key", isDefault: true },
-      { name: "work", apiKey: "work-key", isDefault: false },
-    ])
-    expect(harness.files.has(authPath)).toBe(false)
-    expect(harness.lines).toEqual([`Migrated auth profiles from ${authPath}.`])
   })
 })
 
