@@ -2,7 +2,7 @@ import { Effect, Option } from "effect"
 import { Argument, Flag } from "effect/cli"
 
 import { resolveIssueContext } from "@/cli/issue/context"
-import { decodeApplyDocument, emptyApplyDocument, requireDedupeKey } from "@/cli/issue/document"
+import { decodeApplyDocument, emptyApplyDocument } from "@/cli/issue/document"
 import { issueWriteShape, postWriteRead, writeOutput } from "@/cli/issue/write-output"
 import { dryRunFlag } from "@/cli/output"
 import { defineCommand, selectOutput } from "@/cli/spec"
@@ -57,7 +57,6 @@ const applySpec = defineCommand("apply", {
         return yield* emptyApplyDocument()
       }
       const document = yield* decodeApplyDocument(body.value)
-      yield* requireDedupeKey(document)
       const engine = yield* IssueApply
       const plan = yield* engine.plan(context, input.ref, document)
       const ifUnchanged = Option.getOrUndefined(control.ifUnchanged)

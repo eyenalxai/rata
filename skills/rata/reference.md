@@ -1127,7 +1127,7 @@ at the end. A heading that appears more than once is `ambiguous`. An edit to a
 parent section and an edit to its nested child in one document are also
 `ambiguous`, and nothing is written.
 
-Comment: `issue apply` requires `comment.dedupeKey`. The key is scoped to the
+Comment: `issue apply` requires a non-empty `comment.dedupeKey`. The key is scoped to the
 issue; a retry returns `skipped`. `issue comment <ref> --body-file -` posts one
 comment and requires `--dedupe-key`.
 

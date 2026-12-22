@@ -1095,7 +1095,7 @@ Sections take `mode: "replace"` or `"append"`; replace needs the heading, and
 append creates a missing heading at the end. A duplicate heading is `ambiguous`.
 An edit to a parent section and an edit to its nested child in one document are
 also `ambiguous`, and nothing is written.
-A comment in `issue apply` needs a `dedupeKey`; a retry returns `skipped`.
+A comment in `issue apply` needs a non-empty `dedupeKey`; a retry returns `skipped`.
 The handoff document is an apply document plus `pr`, the pull request URL. It
 attaches the PR, applies the fields and sections, posts one deduped comment, and
 a retry is skipped. `issue close` refuses open children unless `--force`, moves

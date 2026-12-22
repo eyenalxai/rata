@@ -1,8 +1,8 @@
 import type { Result } from "effect"
 
-import { Effect, Schema, SchemaIssue, String as Str } from "effect"
+import { Effect, Schema, SchemaIssue } from "effect"
 
-import type { ApplyComment, ApplyDocument, HandoffDocument } from "@/domain/apply"
+import type { ApplyDocument, HandoffDocument } from "@/domain/apply"
 import type { PublishDocument } from "@/domain/publish"
 
 import { ApplyDocumentJson, HandoffDocumentJson } from "@/domain/apply"
@@ -66,25 +66,6 @@ const decodePublishDocument = (text: string): Effect.Effect<PublishDocument, Tra
     publishHint,
   )
 
-const requireDedupeKey = (document: {
-  readonly comment?: ApplyComment | undefined
-}): Effect.Effect<void, TrackerError> => {
-  const comment = document.comment
-  if (comment === undefined) {
-    return Effect.void
-  }
-  if (comment.dedupeKey === undefined || Str.trim(comment.dedupeKey).length === 0) {
-    return Effect.fail(
-      new TrackerError({
-        code: "validation",
-        message: "The comment needs a dedupeKey.",
-        hint: "Set comment.dedupeKey to a stable string so a retry is safe.",
-      }),
-    )
-  }
-  return Effect.void
-}
-
 export {
   decodeApplyDocument,
   decodeHandoffDocument,
@@ -92,5 +73,4 @@ export {
   emptyApplyDocument,
   emptyHandoffDocument,
   emptyPublishDocument,
-  requireDedupeKey,
 }

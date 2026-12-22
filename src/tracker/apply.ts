@@ -6,7 +6,7 @@ import type { ApplyDependencies, ApplyPlanOptions } from "@/tracker/apply/model"
 import type { IssueReadDocument, IssueWorkingSetFull } from "@/tracker/model"
 import type { ApplyCommand, ApplyPlan, ApplyPlanError } from "@/tracker/plan"
 
-import { planCommentStep } from "@/tracker/apply/comment"
+import { planCommentStep, validateComment } from "@/tracker/apply/comment"
 import { planFieldStep } from "@/tracker/apply/fields"
 import { planLabelSteps } from "@/tracker/apply/labels"
 import { planPrStep } from "@/tracker/apply/pr"
@@ -47,6 +47,7 @@ const makePlan = Effect.fn("IssueApply.makePlan")(function* planIssueDocument(
   document: ApplyDocument,
   options: ApplyPlanOptions,
 ): Effect.fn.Return<ApplyPlan, ApplyPlanError> {
+  yield* validateComment(document.comment)
   const snapshot = options.snapshot ?? (yield* readApplySnapshot(dependencies.reader, ref))
   const pr =
     options.pr === undefined ? [] : [yield* planPrStep(dependencies, ref, snapshot, options.pr)]
