@@ -65,6 +65,12 @@ const labelNotFoundError = (teamId: TeamId, name: string): LabelNotFoundError =>
     message: `No label named ${name} in team ${teamId} or the workspace. Run \`rata admin label list --team <team key>\` to see the labels.`,
   })
 
+const existingResult = (label: Label): LabelCreateResult => ({ label, created: false })
+
+const isCreateConflict = (error: LabelCreateError | LinearApiError): boolean =>
+  error._tag === "LabelCreateError" ||
+  (error._tag === "LinearGraphQLError" && error.code === "conflict")
+
 type LabelCreateOptions = {
   readonly name: string
   readonly color?: string | undefined
@@ -134,11 +140,18 @@ const makeLabelOperations = (
     return yield* gateway.label.listAvailable(teamId, options)
   })
 
-  const byName = Effect.fn("LabelService.byName")(function* byName(teamId: TeamId, name: string) {
+  const lookupLabel = Effect.fn("LabelService.lookupLabel")(function* lookupLabel(
+    teamId: TeamId,
+    name: string,
+  ) {
     const available = yield* collectConnection((after) =>
       listAvailable(teamId, { after, limit: pageSize }),
     )
-    const match = findLabelByName(available, name)
+    return findLabelByName(available, name)
+  })
+
+  const byName = Effect.fn("LabelService.byName")(function* byName(teamId: TeamId, name: string) {
+    const match = yield* lookupLabel(teamId, name)
     if (match === undefined) {
       return yield* labelNotFoundError(teamId, name)
     }
@@ -151,13 +164,10 @@ const makeLabelOperations = (
     const resolved = yield* contexts.resolveTeam({ team: options.team })
     yield* reportWarning(resolved.warning)
     const teamId = resolved.team.id
-    const available = yield* collectConnection((after) =>
-      listAvailable(teamId, { after, limit: pageSize }),
-    )
-    const existing = findLabelByName(available, options.name)
+    const existing = yield* lookupLabel(teamId, options.name)
     if (existing !== undefined) {
       if (options.ifNotExists === true) {
-        return { label: existing, created: false }
+        return existingResult(existing)
       }
       return yield* new LabelExistsError({
         labelName: options.name,
@@ -169,7 +179,7 @@ const makeLabelOperations = (
     if (options.color !== undefined) {
       input.color = options.color
     }
-    const label = yield* mutations.run({
+    const created = mutations.run({
       document: createLabelMutation,
       variables: { input },
       response: Schema.Struct({ issueLabelCreate: LabelPayload }),
@@ -178,7 +188,14 @@ const makeLabelOperations = (
       message: `Linear did not create the label ${options.name}.`,
       failure: (message) => new LabelCreateError({ labelName: options.name, message }),
     })
-    return { label, created: true }
+    if (options.ifNotExists !== true) {
+      return { label: yield* created, created: true }
+    }
+    const existingAfterConflict = byName(teamId, options.name).pipe(Effect.map(existingResult))
+    return yield* created.pipe(
+      Effect.map((label) => ({ label, created: true })),
+      Effect.catchIf(isCreateConflict, () => existingAfterConflict),
+    )
   })
 
   const update = Effect.fn("LabelService.update")(function* updateLabel(

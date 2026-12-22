@@ -1,4 +1,5 @@
 import type { Handler } from "@test/fake-linear/model"
+import type { Recorder } from "@test/issue-write/fixtures"
 
 import { rootProgram, lastJson, runCommand } from "@test/cli-harness"
 import { inputOf } from "@test/fake-linear/model"
@@ -21,15 +22,43 @@ const runLabel = (
 const isTeamLookup = (query: string): boolean =>
   Str.includes("query TeamByKey")(query) || Str.includes("query TeamById")(query)
 
-const createHandler = (existing: readonly { id: string; name: string; color: string }[] = []) =>
-  makeRecorder((request) => {
+type LabelFixture = { readonly id: string; readonly name: string; readonly color: string }
+
+type CreateHandlerOptions = {
+  readonly existing?:
+    | readonly LabelFixture[]
+    | ((read: number) => readonly LabelFixture[])
+    | undefined
+  readonly create?: (() => Response) | undefined
+}
+
+const existingLabel = { id: "label-2", name: "Bug", color: "#EB5757" }
+
+const failedCreate = () =>
+  jsonResponse({ data: { issueLabelCreate: { success: false, issueLabel: null } } })
+
+const duplicateConflict = () => jsonResponse({ errors: [{ message: "Duplicate label name: bug" }] })
+
+const existingAfterPreRead =
+  (existing: readonly LabelFixture[]) =>
+  (read: number): readonly LabelFixture[] =>
+    read === 1 ? [] : existing
+
+const createHandler = ({ existing = [], create }: CreateHandlerOptions = {}) => {
+  let reads = 0
+  return makeRecorder((request) => {
     if (isTeamLookup(request.query)) {
       return jsonResponse({ data: { teams: { nodes: [team], pageInfo } } })
     }
     if (Str.includes("query AvailableLabels")(request.query)) {
-      return jsonResponse({ data: { issueLabels: { nodes: existing, pageInfo } } })
+      reads += 1
+      const nodes = typeof existing === "function" ? existing(reads) : existing
+      return jsonResponse({ data: { issueLabels: { nodes, pageInfo } } })
     }
     if (Str.includes("mutation CreateLabel")(request.query)) {
+      if (create !== undefined) {
+        return create()
+      }
       const input = inputOf(request.variables)
       return jsonResponse({
         data: {
@@ -46,20 +75,17 @@ const createHandler = (existing: readonly { id: string; name: string; color: str
     }
     return jsonResponse({ errors: [{ message: `Unexpected query: ${request.query}` }] }, 400)
   })
+}
 
-const createFailureHandler = () =>
-  makeRecorder((request) => {
-    if (isTeamLookup(request.query)) {
-      return jsonResponse({ data: { teams: { nodes: [team], pageInfo } } })
-    }
-    if (Str.includes("query AvailableLabels")(request.query)) {
-      return jsonResponse({ data: { issueLabels: { nodes: [], pageInfo } } })
-    }
-    if (Str.includes("mutation CreateLabel")(request.query)) {
-      return jsonResponse({ data: { issueLabelCreate: { success: false, issueLabel: null } } })
-    }
-    return jsonResponse({ errors: [{ message: `Unexpected query: ${request.query}` }] }, 400)
-  })
+const runIfNotExists = async (recorder: Recorder) => {
+  const lines: string[] = []
+  const exit = await runLabel(
+    recorder.handler,
+    ["create", "--team", "RAT", "--name", "bug", "--if-not-exists", "--format", "json"],
+    lines,
+  )
+  return { exit, lines, output: lastJson(lines) }
+}
 
 describe("rata admin label create", () => {
   test("creates a team label with a normalized color", async () => {
@@ -80,7 +106,7 @@ describe("rata admin label create", () => {
   })
 
   test("fails on a duplicate with the existing casing and the flag hint", async () => {
-    const recorder = createHandler([{ id: "label-2", name: "Bug", color: "#EB5757" }])
+    const recorder = createHandler({ existing: [existingLabel] })
     const lines: string[] = []
     const exit = await runLabel(
       recorder.handler,
@@ -96,7 +122,7 @@ describe("rata admin label create", () => {
   })
 
   test("maps a failed payload to conflict and the label hint", async () => {
-    const recorder = createFailureHandler()
+    const recorder = createHandler({ create: failedCreate })
     const lines: string[] = []
     const exit = await runLabel(
       recorder.handler,
@@ -113,18 +139,42 @@ describe("rata admin label create", () => {
     expect(exit.code).toBe(4)
   })
 
-  test("returns the existing label with --if-not-exists", async () => {
-    const recorder = createHandler([{ id: "label-2", name: "Bug", color: "#EB5757" }])
-    const lines: string[] = []
-    await runLabel(
-      recorder.handler,
-      ["create", "--team", "RAT", "--name", "bug", "--if-not-exists", "--format", "json"],
-      lines,
-    )
-    expect(lastJson(lines)).toEqual({
-      label: { id: "label-2", name: "Bug", color: "#EB5757" },
-      created: false,
+  test("recovers from a failed create payload when --if-not-exists finds the winner", async () => {
+    const recorder = createHandler({
+      existing: existingAfterPreRead([existingLabel]),
+      create: failedCreate,
     })
+    const { output } = await runIfNotExists(recorder)
+    expect(output).toEqual({ label: existingLabel, created: false })
+    expect(requestOf(recorder, "mutation CreateLabel")).toBeDefined()
+    expect(
+      Arr.filter(recorder.requests, (request) =>
+        Str.includes("query AvailableLabels")(request.query),
+      ),
+    ).toHaveLength(2)
+  })
+
+  test("recovers from a GraphQL conflict when --if-not-exists finds the winner", async () => {
+    const recorder = createHandler({
+      existing: existingAfterPreRead([existingLabel]),
+      create: duplicateConflict,
+    })
+    const { output } = await runIfNotExists(recorder)
+    expect(output).toEqual({ label: existingLabel, created: false })
+  })
+
+  test("returns not_found when --if-not-exists recovery finds no label", async () => {
+    const recorder = createHandler({ create: duplicateConflict })
+    const { exit, lines, output } = await runIfNotExists(recorder)
+    expect(output).toMatchObject({ error: { code: "not_found" } })
+    expect(Arr.join(lines, "\n")).toContain("No label named bug")
+    expect(exit.code).toBe(3)
+  })
+
+  test("returns the existing label with --if-not-exists", async () => {
+    const recorder = createHandler({ existing: [existingLabel] })
+    const { output } = await runIfNotExists(recorder)
+    expect(output).toEqual({ label: existingLabel, created: false })
     expect(requestOf(recorder, "mutation CreateLabel")).toBeUndefined()
   })
 
