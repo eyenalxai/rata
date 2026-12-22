@@ -2,11 +2,8 @@ import { Context, Effect, Layer } from "effect"
 
 import type { IssueWriterShape } from "@/tracker/write/api-shape"
 
-import { ContextResolver } from "@/context/resolve"
-import { LinearGateway } from "@/linear/gateway"
-import { makeMutationRunner } from "@/linear/mutation"
 import { makeCreateWrites } from "@/tracker/write/create"
-import { makeIssueWriteResolvers } from "@/tracker/write/resolvers"
+import { IssueWriteStack } from "@/tracker/write/stack"
 
 class IssueWriter extends Context.Service<IssueWriter, IssueWriterShape>()(
   "rata-cli/tracker/write/IssueWriter",
@@ -15,14 +12,14 @@ class IssueWriter extends Context.Service<IssueWriter, IssueWriterShape>()(
 const layer = Layer.effect(
   IssueWriter,
   Effect.gen(function* issueWriterLayer() {
-    const gateway = yield* LinearGateway
-    // Writes use the raw transport on purpose: the read gateway exposes its client, and the write documents stay in tracker/write/documents.ts until a write gateway lands.
-    const client = gateway.client
-    const mutations = makeMutationRunner(client)
-    const contexts = yield* ContextResolver
-    const resolvers = makeIssueWriteResolvers({ client, mutations, contexts, gateway })
-
-    return IssueWriter.of(makeCreateWrites({ mutations, contexts, resolvers }))
+    const stack = yield* IssueWriteStack
+    return IssueWriter.of(
+      makeCreateWrites({
+        contexts: stack.contexts,
+        mutations: stack.mutations,
+        resolvers: stack.resolvers,
+      }),
+    )
   }),
 )
 

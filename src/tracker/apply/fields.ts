@@ -1,7 +1,6 @@
 import { Array as Arr, Effect, Record as Rec, String as Str } from "effect"
 
 import type { ResolvedContext } from "@/context/model"
-import type { ContextResolver } from "@/context/resolve"
 import type { ApplyDocument } from "@/domain/apply"
 import type { WriteAction } from "@/domain/plan"
 import type { MutationRunner } from "@/linear/mutation"
@@ -26,7 +25,6 @@ type FieldPlan = {
 
 type FieldDependencies = {
   readonly mutations: MutationRunner
-  readonly contexts: ContextResolver["Service"]
   readonly resolvers: ReturnType<typeof makeIssueWriteResolvers>
 }
 

@@ -25,7 +25,7 @@ import { isUuid, projectId } from "@/domain/id"
 import { collectConnection, pageSize } from "@/linear/connection"
 import { ProjectArchivePayload, ProjectCreatePayload } from "@/linear/decode/project"
 import { LinearGateway } from "@/linear/gateway"
-import { makeMutationRunner, mutationValue } from "@/linear/mutation"
+import { makeGatewayMutationRunner, mutationValue } from "@/linear/mutation"
 
 type ProjectServiceShape = {
   readonly list: (options: ProjectListOptions) => Effect.Effect<Connection<Project>, LinearApiError>
@@ -60,7 +60,7 @@ const layer = Layer.effect(
   Effect.gen(function* projectServiceLayer() {
     const gateway = yield* LinearGateway
     const repoTeam = yield* RepoTeam
-    const mutations = makeMutationRunner(gateway.client)
+    const mutations = makeGatewayMutationRunner(gateway)
 
     const list = Effect.fn("ProjectService.list")(function* listProjects(
       options: ProjectListOptions,

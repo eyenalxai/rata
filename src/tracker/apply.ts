@@ -6,9 +6,6 @@ import type { ApplyDependencies, ApplyPlanOptions } from "@/tracker/apply/model"
 import type { IssueReadDocument, IssueWorkingSetFull } from "@/tracker/model"
 import type { ApplyCommand, ApplyPlan, ApplyPlanError } from "@/tracker/plan"
 
-import { ContextResolver } from "@/context/resolve"
-import { LinearGateway } from "@/linear/gateway"
-import { makeMutationRunner } from "@/linear/mutation"
 import { planCommentStep } from "@/tracker/apply/comment"
 import { planFieldStep } from "@/tracker/apply/fields"
 import { planLabelSteps } from "@/tracker/apply/labels"
@@ -16,8 +13,7 @@ import { planPrStep } from "@/tracker/apply/pr"
 import { planRelationSteps } from "@/tracker/apply/relations"
 import { planSectionStep } from "@/tracker/apply/sections"
 import { IssueReader } from "@/tracker/read"
-import { makeCommentWrites } from "@/tracker/write/comments"
-import { makeIssueWriteResolvers } from "@/tracker/write/resolvers"
+import { IssueWriteStack } from "@/tracker/write/stack"
 
 type IssueApplyShape = {
   readonly plan: (
@@ -82,20 +78,13 @@ class IssueApply extends Context.Service<IssueApply, IssueApplyShape>()(
 const layer = Layer.effect(
   IssueApply,
   Effect.gen(function* issueApplyLayer() {
-    const gateway = yield* LinearGateway
-    const contexts = yield* ContextResolver
+    const stack = yield* IssueWriteStack
     const reader = yield* IssueReader
-    const client = gateway.client
-    const mutations = makeMutationRunner(client)
-    const resolvers = makeIssueWriteResolvers({ client, mutations, contexts, gateway })
-    const comments = makeCommentWrites({ client, mutations, resolvers })
     const dependencies: ApplyDependencies = {
-      mutations,
-      gateway,
-      contexts,
+      comments: stack.comments,
+      mutations: stack.mutations,
       reader,
-      resolvers,
-      comments,
+      resolvers: stack.resolvers,
     }
     return IssueApply.of({
       plan: (context, ref, document, options = {}) =>

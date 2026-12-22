@@ -1,12 +1,10 @@
 import { Array as Arr, Effect } from "effect"
 
 import type { ResolvedContext } from "@/context/model"
-import type { ContextResolver } from "@/context/resolve"
 import type { IssueDefaults } from "@/domain/issue-defaults"
 import type { Priority } from "@/domain/priority"
-import type { MutationRunner } from "@/linear/mutation"
 import type { ResolvedLabel } from "@/tracker/write/model"
-import type { makeIssueWriteResolvers } from "@/tracker/write/resolvers"
+import type { IssueCreateStack } from "@/tracker/write/stack"
 import type { IssueCreateOptions } from "@/tracker/write/write-types"
 
 import { priorityValue } from "@/domain/priority"
@@ -16,11 +14,7 @@ import { toSummary } from "@/tracker/model"
 import { requireTeamId, resolveStateName } from "@/tracker/resolve"
 import { createIssueMutation } from "@/tracker/write/documents"
 
-type CreateDependencies = {
-  readonly mutations: MutationRunner
-  readonly contexts: ContextResolver["Service"]
-  readonly resolvers: ReturnType<typeof makeIssueWriteResolvers>
-}
+type CreateDependencies = IssueCreateStack
 
 const labelsFor = (options: IssueCreateOptions, defaults: IssueDefaults): readonly string[] => [
   ...defaults.labels,

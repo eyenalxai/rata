@@ -25,6 +25,7 @@ import { layer as issuePublishLayer } from "@/tracker/publish"
 import { layer as issueReaderLayer } from "@/tracker/read"
 import { layer as issueWorkflowLayer } from "@/tracker/workflow"
 import { layer as issueWriterLayer } from "@/tracker/write"
+import { layer as issueWriteStackLayer } from "@/tracker/write/stack"
 
 type PlatformServices =
   | FileSystem.FileSystem
@@ -64,12 +65,13 @@ const appLayer = (adapters: AppAdapters) => {
   const labels = labelServiceLayer.pipe(Layer.provide(Layer.mergeAll(gateway, repoTeam)))
   const projects = projectServiceLayer.pipe(Layer.provide(Layer.mergeAll(gateway, repoTeam)))
   const reader = issueReaderLayer.pipe(Layer.provide(Layer.mergeAll(gateway, contextResolver)))
-  const apply = issueApplyLayer.pipe(
-    Layer.provide(Layer.mergeAll(gateway, contextResolver, reader)),
+  const writeStack = issueWriteStackLayer.pipe(
+    Layer.provide(Layer.mergeAll(gateway, contextResolver)),
   )
+  const apply = issueApplyLayer.pipe(Layer.provide(Layer.mergeAll(writeStack, reader)))
   const workflow = issueWorkflowLayer.pipe(Layer.provide(Layer.mergeAll(reader, apply)))
-  const publish = issuePublishLayer.pipe(Layer.provide(Layer.mergeAll(gateway, contextResolver)))
-  const writer = issueWriterLayer.pipe(Layer.provide(Layer.mergeAll(gateway, contextResolver)))
+  const publish = issuePublishLayer.pipe(Layer.provide(Layer.mergeAll(writeStack, gateway)))
+  const writer = issueWriterLayer.pipe(Layer.provide(writeStack))
   const defaults = issueDefaultsLayer.pipe(
     Layer.provide(Layer.mergeAll(labels, repoConfig, repoTeam, contextResolver, gateway)),
   )
@@ -89,6 +91,7 @@ const appLayer = (adapters: AppAdapters) => {
     contextCache,
     contextResolver,
     reader,
+    writeStack,
     apply,
     workflow,
     publish,

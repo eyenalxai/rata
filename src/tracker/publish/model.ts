@@ -1,7 +1,6 @@
 import type { Effect } from "effect"
 
 import type { ResolvedContext } from "@/context/model"
-import type { ContextResolver } from "@/context/resolve"
 import type { TrackerError } from "@/domain/error"
 import type { TeamId } from "@/domain/id"
 import type { PlanStatus, WriteAction } from "@/domain/plan"
@@ -10,7 +9,7 @@ import type { PublishDocument, PublishKind } from "@/domain/publish"
 import type { LinearGatewayShape } from "@/linear/gateway"
 import type { IssueSummary } from "@/tracker/model"
 import type { IssueWriteFailure } from "@/tracker/write/model"
-import type { makeIssueWriteResolvers } from "@/tracker/write/resolvers"
+import type { IssuePublishStack } from "@/tracker/write/stack"
 
 const publishBatchSize = 50
 
@@ -128,10 +127,8 @@ type PublishDryRunResult = PublishResultBase & {
 
 type PublishResult = PublishExecutionResult | PublishDryRunResult
 
-type PublishDependencies = {
+type PublishDependencies = IssuePublishStack & {
   readonly gateway: LinearGatewayShape
-  readonly contexts: ContextResolver["Service"]
-  readonly resolvers: ReturnType<typeof makeIssueWriteResolvers>
 }
 
 type PublishPlanError = IssueWriteFailure | TrackerError
