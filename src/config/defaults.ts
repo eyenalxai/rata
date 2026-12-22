@@ -171,8 +171,8 @@ const layer = Layer.effect(
             ? null
             : options.priority
       const basePatch: DefaultsPatch = {
-        ...(resolvedAssignee === undefined ? {} : { defaultAssignee: resolvedAssignee }),
-        ...(priority === undefined ? {} : { defaultPriority: priority }),
+        ...(resolvedAssignee === undefined ? null : { defaultAssignee: resolvedAssignee }),
+        ...(priority === undefined ? null : { defaultPriority: priority }),
       }
       let patch = basePatch
       if (options.labels !== undefined) {
@@ -200,9 +200,9 @@ const layer = Layer.effect(
         yield* validateStoredAssignee(current.assignee)
       }
       const patch: DefaultsPatch = {
-        ...(options.assignee ? { defaultAssignee: null } : {}),
-        ...(options.labels ? { defaultLabels: null } : {}),
-        ...(options.priority ? { defaultPriority: null } : {}),
+        ...(options.assignee ? { defaultAssignee: null } : null),
+        ...(options.labels ? { defaultLabels: null } : null),
+        ...(options.priority ? { defaultPriority: null } : null),
       }
       const next = applyDefaultsPatch(current, patch)
       if (options.dryRun === true || config === undefined) {

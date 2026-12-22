@@ -169,8 +169,8 @@ const makePatches = ({ locate, transaction }: PatchContext) => {
         const columns: RepositoryUpdate = {
           team: patch.team,
           teamId: patch.teamId,
-          ...(patch.project === undefined ? {} : { project: patch.project }),
-          ...(patch.workspace === undefined ? {} : { workspace: patch.workspace }),
+          ...(patch.project === undefined ? null : { project: patch.project }),
+          ...(patch.workspace === undefined ? null : { workspace: patch.workspace }),
         }
         if (Option.isNone(row)) {
           const inserted = {

@@ -26,26 +26,42 @@ const specFor = (spec: OutputSpecs, kind: OutputSpec["kind"]): OutputSpec | unde
 const writeLines = (lines: readonly string[]): Effect.Effect<void> =>
   Effect.forEach(lines, writeLine, { discard: true, concurrency: 1 })
 
-const valueAt = (value: unknown, path: readonly string[]): unknown => {
+const valueAt = (value: unknown, path: readonly string[]) => {
   let current = value
   for (const key of path) {
     if (!Predicate.isObject(current)) {
-      return undefined
+      current = undefined
+      break
     }
-    current = Reflect.get(current, key)
+    current = current[key]
   }
   return current
 }
 
-const valueWith = (value: unknown, path: readonly string[], next: unknown): unknown => {
-  if (path.length === 0) {
-    return next
+const valueWith = (value: unknown, path: readonly string[], next: unknown) => {
+  const frames: {
+    readonly object: Readonly<Record<PropertyKey, unknown>>
+    readonly key: string
+  }[] = []
+  let current = value
+  let index = 0
+  while (index < path.length) {
+    const key = path[index]
+    if (key === undefined || !Predicate.isObject(current)) {
+      break
+    }
+    frames.push({ object: current, key })
+    current = current[key]
+    index += 1
   }
-  const [key, ...rest] = path
-  if (key === undefined || !Predicate.isObject(value)) {
-    return value
+  let result: unknown = index === path.length ? next : current
+  for (let frameIndex = frames.length - 1; frameIndex >= 0; frameIndex -= 1) {
+    const frame = frames[frameIndex]
+    if (frame !== undefined) {
+      result = { ...frame.object, [frame.key]: result }
+    }
   }
-  return { ...value, [key]: valueWith(Reflect.get(value, key), rest, next) }
+  return result
 }
 
 const selectResource = (

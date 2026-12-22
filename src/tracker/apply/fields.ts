@@ -1,4 +1,3 @@
-/* oxlint-disable complexity -- the planner is a flat list of optional fields, not nested control flow. */
 import { Array as Arr, Effect, Record as Rec, String as Str } from "effect"
 
 import type { ResolvedContext } from "@/context/model"

@@ -7,26 +7,23 @@ import { CodedError as CodedErrorSchema, TrackerError } from "@/domain/error"
 const debugHint = "Run with RATA_DEBUG=1 for details."
 const authHint = "Run `rata admin auth login --with-token`."
 
-const fieldOf = (error: unknown, key: string): unknown =>
-  Predicate.isObject(error) ? Reflect.get(error, key) : undefined
-
 const messageOf = (error: unknown): string => {
-  const message = fieldOf(error, "message")
+  const message = Predicate.isObject(error) ? error.message : undefined
   return Predicate.isString(message) ? message : "Unexpected error."
 }
 
 const stringField = (error: unknown, key: string): string | null => {
-  const value = fieldOf(error, key)
+  const value = Predicate.isObject(error) ? error[key] : undefined
   return Predicate.isString(value) ? value : null
 }
 
 const stringArrayField = (error: unknown, key: string): readonly string[] | null => {
-  const value = fieldOf(error, key)
+  const value = Predicate.isObject(error) ? error[key] : undefined
   return Arr.isArray(value) && Arr.every(value, Predicate.isString) ? value : null
 }
 
 const numberArrayField = (error: unknown, key: string): readonly number[] | null => {
-  const value = fieldOf(error, key)
+  const value = Predicate.isObject(error) ? error[key] : undefined
   return Arr.isArray(value) && Arr.every(value, Predicate.isNumber) ? value : null
 }
 
@@ -53,7 +50,7 @@ const isFilterName = (value: unknown): value is FilterName =>
 
 const filterNameHint = (error: unknown): string => {
   const valid = stringArrayField(error, "valid") ?? []
-  const filter = fieldOf(error, "filter")
+  const filter = Predicate.isObject(error) ? error.filter : undefined
   const subject = isFilterName(filter) ? filterSubjects[filter] : undefined
   const label = subject?.subject ?? "values"
   const command = subject?.command ?? "rata admin team show --format json"
@@ -70,7 +67,7 @@ const conflictHint = (error: unknown): string | null => {
 }
 
 const sectionBatchHint = (error: unknown): string =>
-  fieldOf(error, "reason") === "overlap"
+  (Predicate.isObject(error) ? error.reason : undefined) === "overlap"
     ? "Edit only one of the overlapping sections."
     : availableHeadingsHint(error)
 
@@ -150,13 +147,14 @@ const report = (
   hint: string | null,
   details?: Readonly<Record<string, unknown>>,
 ): TrackerError => {
-  const retryAfter = fieldOf(error, "retryAfterSeconds")
+  const source: unknown = error
+  const retryAfter = Predicate.isObject(source) ? source.retryAfterSeconds : undefined
   return new TrackerError({
     code: error.code,
     message: messageOf(error),
     hint,
-    ...(typeof retryAfter === "number" ? { retryAfterSeconds: retryAfter } : {}),
-    ...(details === undefined ? {} : { details }),
+    ...(typeof retryAfter === "number" ? { retryAfterSeconds: retryAfter } : null),
+    ...(details === undefined ? null : { details }),
     cause: error,
   })
 }

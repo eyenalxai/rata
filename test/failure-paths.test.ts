@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test"
-import { Array as Arr, String as Str } from "effect"
+import { Array as Arr, Predicate, String as Str } from "effect"
 import { mkdtemp, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import path from "node:path"
@@ -36,13 +36,16 @@ const run = async (
   return { exitCode, output: Str.trim(`${stdout}${stderr}`) }
 }
 
-const errorCode = (output: string): unknown => {
+const errorCode = (output: string): string | undefined => {
   const parsed: unknown = JSON.parse(output)
-  if (typeof parsed !== "object" || parsed === null) {
+  if (!Predicate.isObject(parsed)) {
     return undefined
   }
-  const error: unknown = Reflect.get(parsed, "error")
-  return typeof error === "object" && error !== null ? Reflect.get(error, "code") : undefined
+  const error = parsed.error
+  if (!Predicate.isObject(error)) {
+    return undefined
+  }
+  return Predicate.isString(error.code) ? error.code : undefined
 }
 
 afterEach(async () => {

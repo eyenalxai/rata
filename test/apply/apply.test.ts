@@ -1,4 +1,3 @@
-/* oxlint-disable unicorn/no-await-expression-member, max-lines -- behaviour tests read many fields from one result; grouping them by command keeps the file reviewable. */
 import type { MemoryIssue, MemorySeed } from "@test/fake-linear/gateway/model"
 
 import {

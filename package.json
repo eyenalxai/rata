@@ -10,6 +10,7 @@
   "type": "module",
   "scripts": {
     "rata": "bun run src/main.ts",
+    "build:aot": "bun compile --asset drizzle --outfile dist/aot/rata src/main.ts",
     "db:generate": "drizzle-kit generate",
     "format": "oxfmt --check",
     "format:fix": "oxfmt",
@@ -27,6 +28,7 @@
     "effect": "4.2.1"
   },
   "devDependencies": {
+    "@cloudflare/oxlint-config": "0.3.0",
     "@effect/tsgo": "0.79.0",
     "@types/bun": "1.5.0",
     "drizzle-kit": "1.0.0-rc.6",

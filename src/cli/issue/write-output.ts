@@ -70,8 +70,8 @@ const publicResult = (result: ApplyResult, report: TrackerError | undefined): Pu
     dryRun: result.dryRun,
     snapshot: result.snapshot,
     actions: result.actions,
-    ...(result.failed === undefined ? {} : { failed: result.failed }),
-    ...(error === undefined ? {} : { error }),
+    ...(result.failed === undefined ? null : { failed: result.failed }),
+    ...(error === undefined ? null : { error }),
   }
 }
 
@@ -88,7 +88,7 @@ const writeOutput = (outcome: WriteOutcome): CommandOutput => {
       ...resultLines(result, report),
       ...(warning === null ? [] : [`warning: ${warning}`]),
     ],
-    ...(report === undefined ? {} : { exitCode: exitCodeOf(report.code) }),
+    ...(report === undefined ? null : { exitCode: exitCodeOf(report.code) }),
   }
 }
 

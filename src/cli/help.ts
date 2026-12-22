@@ -59,7 +59,7 @@ const filterGlobalFlags = (doc: HelpDoc.HelpDoc): HelpDoc.HelpDoc => {
           }
           return true
         })
-  return { ...doc, ...(globalFlags === undefined ? {} : { globalFlags }) }
+  return { ...doc, ...(globalFlags === undefined ? null : { globalFlags }) }
 }
 
 let suppressHelp = false

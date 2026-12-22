@@ -78,8 +78,8 @@ const layer = Layer.effect(
         {
           team: team.key,
           teamId: team.id,
-          ...(Option.isSome(project) ? { project: project.value } : {}),
-          ...(Option.isSome(workspace) ? { workspace: workspace.value } : {}),
+          ...(Option.isSome(project) ? { project: project.value } : null),
+          ...(Option.isSome(workspace) ? { workspace: workspace.value } : null),
         },
         expect,
       )
