@@ -20,7 +20,7 @@ const success = (result: Result.Result<string, unknown>): string => {
   return result.success
 }
 
-const failure = (result: Result.Result<unknown, unknown>): unknown => {
+const failure = <E>(result: Result.Result<unknown, E>): E => {
   if (Result.isSuccess(result)) {
     throw new Error("Expected a failure.")
   }

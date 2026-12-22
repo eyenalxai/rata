@@ -12,7 +12,7 @@ const unknownPath = (path: FieldPath, fields: FieldShapeFields): FieldSelectionE
   const validPaths = Arr.sort(Rec.keys(fields), Order.String)
   return new FieldSelectionError({
     message: `Unknown field path: ${Arr.join(path, ".")}.`,
-    ...(validPaths.length === 0 ? {} : { hint: `Valid paths: ${Arr.join(validPaths, ", ")}.` }),
+    ...(validPaths.length === 0 ? null : { hint: `Valid paths: ${Arr.join(validPaths, ", ")}.` }),
     path: Arr.join(path, "."),
     validPaths,
   })
@@ -112,17 +112,6 @@ const crossesArray = (shape: FieldShape, path: FieldPath): boolean => {
   return crossesArray(shape.fields[segment] ?? scalarField, rest)
 }
 
-const extractLeaf = (value: unknown, path: FieldPath): unknown => {
-  let current = value
-  for (const key of path) {
-    if (!isRecord(current) || !Rec.has(current, key)) {
-      return null
-    }
-    current = current[key]
-  }
-  return current
-}
-
 type Selector = (
   shape: FieldShape,
   value: unknown,
@@ -147,9 +136,17 @@ const selectArrayValue = (
     if (Result.isFailure(projected)) {
       return Result.fail(projected.failure)
     }
-    selected.push(
-      flatten && path !== undefined ? extractLeaf(projected.success, path) : projected.success,
-    )
+    let leaf = projected.success
+    if (flatten && path !== undefined) {
+      for (const key of path) {
+        if (!isRecord(leaf) || !Rec.has(leaf, key)) {
+          leaf = null
+          break
+        }
+        leaf = leaf[key]
+      }
+    }
+    selected.push(leaf)
   }
   return Result.succeed(selected)
 }

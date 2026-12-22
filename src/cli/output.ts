@@ -34,7 +34,7 @@ const dryRunFlag = Flag.Boolean("dry-run").pipe(
   Flag.withDefault(false),
 )
 
-const encodeCause = (cause: unknown): unknown => {
+const encodeCause = (cause: unknown) => {
   const encoded = Schema.encodeResult(defectJson)(cause)
   return Result.isSuccess(encoded) ? encoded.success : cause
 }
@@ -42,7 +42,7 @@ const encodeCause = (cause: unknown): unknown => {
 const errorLike = (
   error: unknown,
 ): error is { readonly message: string; readonly cause?: unknown } =>
-  Predicate.isObject(error) && Predicate.isString(Reflect.get(error, "message"))
+  Predicate.isObject(error) && Predicate.isString(error.message)
 
 const debugValue = (error: unknown): object => {
   if (!errorLike(error)) {
@@ -101,7 +101,7 @@ const writeTrackerError = (
       if (json) {
         const details: Readonly<Record<string, unknown>> = {
           ...report.details,
-          ...(options.debug === true ? { cause: encodeCause(options.cause ?? report) } : {}),
+          ...(options.debug === true ? { cause: encodeCause(options.cause ?? report) } : null),
         }
         return [
           errorJsonText({
@@ -111,9 +111,9 @@ const writeTrackerError = (
               message: report.message,
               hint: report.hint,
               ...(report.retryAfterSeconds === undefined
-                ? {}
+                ? null
                 : { retryAfterSeconds: report.retryAfterSeconds }),
-              ...(Rec.keys(details).length === 0 ? {} : { details }),
+              ...(Rec.keys(details).length === 0 ? null : { details }),
             },
           }),
         ]
@@ -141,7 +141,7 @@ const reportTrackerError = (
     return yield* writeTrackerError(report, json, {
       debug,
       cause: report.cause,
-      ...(extra === undefined ? {} : { extra }),
+      ...(extra === undefined ? null : { extra }),
     })
   })
 

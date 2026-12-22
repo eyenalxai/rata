@@ -35,7 +35,7 @@ const run = async (
   const lines: string[] = []
   const exit = await runIssueMemory(seedValue, args, lines, undefined, {
     gateway,
-    ...(input === undefined ? {} : { stdio: { stdin: stdin(input) } }),
+    ...(input === undefined ? null : { stdio: { stdin: stdin(input) } }),
   })
   return { exit, lines }
 }

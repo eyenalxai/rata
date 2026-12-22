@@ -1,4 +1,3 @@
-/* oxlint-disable max-lines, typescript/no-unsafe-return, typescript/no-unsafe-call, typescript/no-unsafe-type-assertion -- the in-memory GraphQL adapter narrows unknown variables at the test seam and keeps its handlers together. */
 import type {
   MemoryIssue,
   MemoryLabel,
@@ -165,7 +164,7 @@ const makeMemoryGateway = (seed: MemorySeed): LinearGatewayShape => {
     teams,
     labels,
     projects,
-    ...(seed.omitBatchTitles === undefined ? {} : { omitBatchTitles: seed.omitBatchTitles }),
+    ...(seed.omitBatchTitles === undefined ? null : { omitBatchTitles: seed.omitBatchTitles }),
   }
 
   const pageInfo = { hasNextPage: false, endCursor: null }
@@ -183,9 +182,9 @@ const makeMemoryGateway = (seed: MemorySeed): LinearGatewayShape => {
   }
 
   const queryCommentById = (variables: Record<string, unknown>) => {
-    const filter = Reflect.get(variables, "filter")
-    const filterId = Predicate.isObject(filter) ? Reflect.get(filter, "id") : undefined
-    const id = Predicate.isObject(filterId) ? Reflect.get(filterId, "eq") : undefined
+    const filter = variables.filter
+    const filterId = Predicate.isObject(filter) ? filter.id : undefined
+    const id = Predicate.isObject(filterId) ? filterId.eq : undefined
     const comment = Option.getOrUndefined(
       Arr.findFirst(
         Arr.flatMap(issues, (issue) => issue.comments ?? []),
@@ -492,12 +491,12 @@ const makeMemoryGateway = (seed: MemorySeed): LinearGatewayShape => {
         teams: workspace.teams ?? seed.teams,
         labels: workspace.labels ?? seed.labels,
         ...((workspace.projects ?? seed.projects) === undefined
-          ? {}
+          ? null
           : { projects: workspace.projects ?? seed.projects ?? [] }),
         ...((workspace.issues ?? seed.issues) === undefined
-          ? {}
+          ? null
           : { issues: workspace.issues ?? seed.issues ?? [] }),
-        ...(seed.rejectedKeys === undefined ? {} : { rejectedKeys: seed.rejectedKeys }),
+        ...(seed.rejectedKeys === undefined ? null : { rejectedKeys: seed.rejectedKeys }),
       })
     },
   }

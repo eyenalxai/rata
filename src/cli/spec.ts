@@ -137,12 +137,12 @@ const defineCommand = <
   return {
     name,
     summary: spec.summary,
-    ...(spec.examples === undefined ? {} : { examples: spec.examples }),
+    ...(spec.examples === undefined ? null : { examples: spec.examples }),
     input: spec.input,
-    ...(spec.output === undefined ? {} : { output: spec.output }),
-    ...(spec.outputFor === undefined ? {} : { outputFor: spec.outputFor }),
-    ...(spec.selectable === undefined ? {} : { selectable: spec.selectable }),
-    ...(spec.control === undefined ? {} : { control: spec.control }),
+    ...(spec.output === undefined ? null : { output: spec.output }),
+    ...(spec.outputFor === undefined ? null : { outputFor: spec.outputFor }),
+    ...(spec.selectable === undefined ? null : { selectable: spec.selectable }),
+    ...(spec.control === undefined ? null : { control: spec.control }),
     run: (input, control) => spec.run(input, control).pipe(Effect.mapError(toTrackerError)),
   }
 }
