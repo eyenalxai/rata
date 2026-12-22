@@ -156,7 +156,7 @@ const seed = (
   labels: [readyLabel, bugLabel],
   projects: [project],
   issues: [mapWithRelations, ready, related, blocker, blockedIssue, ...(options.issues ?? [])],
-  ...(options.failOn === undefined ? {} : { failOn: options.failOn }),
+  ...(options.failOn === undefined ? null : { failOn: options.failOn }),
 })
 
 const seedWithMember = (memberId: string): MemorySeed => ({

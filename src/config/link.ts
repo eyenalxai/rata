@@ -84,8 +84,8 @@ const layer = Layer.effect(
         ...Option.getOrUndefined(existing),
         team: team.key,
         teamId: team.id,
-        ...(Option.isSome(resolvedProject) ? { project: resolvedProject.value } : {}),
-        ...(Option.isSome(resolvedWorkspace) ? { workspace: resolvedWorkspace.value } : {}),
+        ...(Option.isSome(resolvedProject) ? { project: resolvedProject.value } : null),
+        ...(Option.isSome(resolvedWorkspace) ? { workspace: resolvedWorkspace.value } : null),
       }
       yield* repoConfig.write(directory, config)
       return { project: resolvedProject, workspace: resolvedWorkspace }

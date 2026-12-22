@@ -63,9 +63,9 @@ const publicResult = (result: ApplyResult): PublicWriteResult => {
     dryRun: result.dryRun,
     snapshot: result.snapshot,
     actions: result.actions,
-    ...(result.failed === undefined ? {} : { failed: result.failed }),
+    ...(result.failed === undefined ? null : { failed: result.failed }),
     ...(report === undefined
-      ? {}
+      ? null
       : { error: { code: report.code, message: report.message, hint: report.hint } }),
   }
 }
@@ -96,7 +96,7 @@ const writeOutput = (outcome: WriteOutcome): CommandOutput => {
       ...resultLines(result),
       ...(warning === null ? [] : [`warning: ${warning}`]),
     ],
-    ...(report === undefined ? {} : { exitCode: exitCodeOf(report.code) }),
+    ...(report === undefined ? null : { exitCode: exitCodeOf(report.code) }),
   }
 }
 

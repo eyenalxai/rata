@@ -58,8 +58,8 @@ const publicResult = (result: PublishResult) => {
     snapshot: result.snapshot,
     actions: result.actions,
     warning: result.warning,
-    ...(result.failed === undefined ? {} : { failed: result.failed }),
-    ...(error === undefined ? {} : { error }),
+    ...(result.failed === undefined ? null : { failed: result.failed }),
+    ...(error === undefined ? null : { error }),
   }
 }
 
@@ -111,7 +111,7 @@ const publishOutput = (result: PublishResult): CommandOutput => {
       "",
       ...resultLines(result),
     ],
-    ...(report === undefined ? {} : { exitCode: exitCodeOf(report.code) }),
+    ...(report === undefined ? null : { exitCode: exitCodeOf(report.code) }),
   }
 }
 

@@ -1,4 +1,3 @@
-/* oxlint-disable max-lines, typescript/no-unsafe-return, typescript/no-unsafe-call, typescript/no-unsafe-type-assertion -- the in-memory write adapter decodes unknown GraphQL input at the test seam. */
 import type {
   MemoryIssue,
   MemoryLabel,

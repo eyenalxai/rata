@@ -1,4 +1,4 @@
-import { rootProgram, runCommand } from "@test/cli-harness"
+import { lastJson, rootProgram, runCommand } from "@test/cli-harness"
 import { describe, expect, test } from "bun:test"
 import { Array as Arr, Effect, Option } from "effect"
 import { Command, Flag } from "effect/cli"
@@ -120,8 +120,6 @@ const run = (
   })
 
 const runRoot = run
-
-const lastJson = (lines: readonly string[]): unknown => JSON.parse(lines.at(-1) ?? "")
 
 describe("the command runner", () => {
   test("rejects selectable without outputFor", () => {
