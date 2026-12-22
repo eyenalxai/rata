@@ -135,7 +135,7 @@ const statusDocument = (input: StatusInput): StatusDocument => {
     labels: context.labels,
     cache: statusCache(team),
     warning: context.warning,
-    ...(input.full ? { teamDetail: teamDetail ?? null } : {}),
+    ...(input.full ? { teamDetail: teamDetail ?? null } : null),
   }
 }
 

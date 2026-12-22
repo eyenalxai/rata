@@ -45,7 +45,7 @@ const planStart = Effect.fn("IssueWorkflow.start")(function* planStartWork(
   return yield* dependencies.apply.plan(
     context,
     ref,
-    { ...(claim ? { assignee: "me" } : {}), state },
+    { ...(claim ? { assignee: "me" } : null), state },
     { command: "start", snapshot },
   )
 })

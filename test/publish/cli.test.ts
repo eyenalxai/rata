@@ -104,7 +104,7 @@ const retryDocument = (specBlocker: boolean) => ({
       key: "spec",
       kind: "spec",
       title: "The spec",
-      ...(specBlocker ? { blockedBy: ["client"] } : {}),
+      ...(specBlocker ? { blockedBy: ["client"] } : null),
     },
     { key: "client", kind: "ticket", title: "The client" },
     { key: "cache", kind: "ticket", title: "The cache", blockedBy: ["client"] },

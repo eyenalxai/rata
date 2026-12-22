@@ -116,13 +116,13 @@ const decodeStoredRepository = (
     })
   }
   return Result.succeed({
-    ...(team.success === null ? {} : { team: team.success }),
-    ...(teamId.success === null ? {} : { teamId: teamId.success }),
-    ...(project.success === null ? {} : { project: project.success }),
-    ...(workspace.success === null ? {} : { workspace: workspace.success }),
-    ...(defaultAssignee.success === null ? {} : { defaultAssignee: defaultAssignee.success }),
-    ...(Option.isNone(labels.success) ? {} : { defaultLabels: labels.success.value }),
-    ...(priority.success === null ? {} : { defaultPriority: priority.success }),
+    ...(team.success === null ? null : { team: team.success }),
+    ...(teamId.success === null ? null : { teamId: teamId.success }),
+    ...(project.success === null ? null : { project: project.success }),
+    ...(workspace.success === null ? null : { workspace: workspace.success }),
+    ...(defaultAssignee.success === null ? null : { defaultAssignee: defaultAssignee.success }),
+    ...(Option.isNone(labels.success) ? null : { defaultLabels: labels.success.value }),
+    ...(priority.success === null ? null : { defaultPriority: priority.success }),
   })
 }
 

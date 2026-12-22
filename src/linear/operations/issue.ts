@@ -87,7 +87,7 @@ const makeIssueOperations = (execute: LinearClientShape["execute"]): IssueReadOp
       filter: issueFilter(options),
       first,
       after,
-      ...(sort === undefined ? {} : { sort }),
+      ...(sort === undefined ? null : { sort }),
     })
     const fetchPage = (after: string | null) =>
       execute(query, variables(options.limit, after), ListResponse).pipe(
