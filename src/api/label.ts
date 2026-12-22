@@ -11,7 +11,8 @@ import type { LinearGatewayShape } from "@/linear/gateway"
 import type { MutationRunner } from "@/linear/mutation"
 
 import { createLabelMutation, updateLabelMutation } from "@/api/label/queries"
-import { RepoTeam } from "@/api/repo-team"
+import { reportWarning } from "@/context/linked-team"
+import { ContextResolver } from "@/context/resolve"
 import { isUuid, TeamId } from "@/domain/id"
 import { findLabelByName } from "@/domain/label"
 import { collectConnection, pageSize } from "@/linear/connection"
@@ -117,7 +118,7 @@ type LabelOperations = {
 const makeLabelOperations = (
   gateway: LinearGatewayShape,
   mutations: MutationRunner,
-  repoTeam: RepoTeam["Service"],
+  contexts: ContextResolver["Service"],
 ): LabelOperations => {
   const list = Effect.fn("LabelService.list")(function* listLabels(
     teamId: TeamId,
@@ -147,7 +148,9 @@ const makeLabelOperations = (
   const create = Effect.fn("LabelService.create")(function* createLabel(
     options: LabelCreateOptions,
   ) {
-    const teamId = yield* repoTeam.resolve(options.team)
+    const resolved = yield* contexts.resolveTeam({ team: options.team })
+    yield* reportWarning(resolved.warning)
+    const teamId = resolved.team.id
     const available = yield* collectConnection((after) =>
       listAvailable(teamId, { after, limit: pageSize }),
     )
@@ -185,11 +188,13 @@ const makeLabelOperations = (
     let id = ref
     if (isUuid(ref)) {
       if (options.team !== undefined) {
-        yield* repoTeam.resolve(options.team)
+        const resolved = yield* contexts.resolveTeam({ team: options.team })
+        yield* reportWarning(resolved.warning)
       }
     } else {
-      const teamId = yield* repoTeam.resolve(options.team)
-      const match = yield* byName(teamId, ref)
+      const resolved = yield* contexts.resolveTeam({ team: options.team })
+      yield* reportWarning(resolved.warning)
+      const match = yield* byName(resolved.team.id, ref)
       id = match.id
     }
     const input: Record<string, unknown> = {}
@@ -222,12 +227,12 @@ const layer = Layer.effect(
   LabelService,
   Effect.gen(function* labelServiceLayer() {
     const gateway = yield* LinearGateway
-    const repoTeam = yield* RepoTeam
+    const contexts = yield* ContextResolver
     return LabelService.of({
-      ...makeLabelOperations(gateway, makeGatewayMutationRunner(gateway), repoTeam),
+      ...makeLabelOperations(gateway, makeGatewayMutationRunner(gateway), contexts),
       withKey: (apiKey) => {
         const scoped = gateway.withKey(apiKey)
-        return makeLabelOperations(scoped, makeGatewayMutationRunner(scoped), repoTeam)
+        return makeLabelOperations(scoped, makeGatewayMutationRunner(scoped), contexts)
       },
     })
   }),

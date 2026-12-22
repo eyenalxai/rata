@@ -11,7 +11,7 @@ import type {
 } from "@/context/model"
 import type { DatabaseError } from "@/db/database"
 import type { TeamId } from "@/domain/id"
-import type { TeamLabel, TeamState } from "@/linear/decode/team"
+import type { Team, TeamLabel, TeamState } from "@/linear/decode/team"
 import type { Viewer } from "@/linear/decode/viewer"
 import type { LinearApiError } from "@/linear/errors"
 import type { ContextCacheError } from "@/local/context-cache"
@@ -24,6 +24,18 @@ type ContextResolveError =
   | RepoConfigError
   | TeamNotFoundError
   | TeamResolutionError
+
+type ResolveTeamError = LinearApiError | RepoConfigError | TeamNotFoundError | TeamResolutionError
+
+type ResolveTeamOptions = {
+  readonly team?: string | undefined
+  readonly unlinkedMessage?: string | undefined
+}
+
+type ResolvedTeamLink = {
+  readonly team: Team
+  readonly warning: string | null
+}
 
 type ResolveOptions = {
   readonly refresh?: boolean | undefined
@@ -55,6 +67,9 @@ type ContextResolverShape = {
     ResolvedNames,
     ContextResolveError | ContextLabelNotFoundError | ContextStateNotFoundError
   >
+  readonly resolveTeam: (
+    options?: ResolveTeamOptions,
+  ) => Effect.Effect<ResolvedTeamLink, ResolveTeamError>
   readonly viewer: (context: ResolvedContext) => Effect.Effect<Viewer, ContextResolveError>
 }
 
@@ -71,4 +86,7 @@ export {
   type NameRequest,
   type ResolveOptions,
   type ResolvedNames,
+  type ResolvedTeamLink,
+  type ResolveTeamError,
+  type ResolveTeamOptions,
 }

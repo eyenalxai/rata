@@ -37,9 +37,11 @@ The setup commands live under `admin`:
   `rata admin auth logout` removes the default profile, promotes the next
   profile by name and reports it as `defaultProfile`.
 - `rata admin link --team <key>` links the repository and sets the team
-  timezone. A warm read keeps the linked key and repairs only a stale team UUID;
-  use `--refresh` to fetch a renamed key. Follow the repair hint when `status`
-  reports a missing team.
+  timezone. The link stores the team key and team UUID pair. A stale canonical
+  key or UUID repairs with a warning, and a warm cache keeps the linked key until
+  `--refresh`. Legacy key-only, UUID-in-key and team-name links fail with a
+  relink hint. Follow the repair hint when `status` reports a missing or outdated
+  team.
 - `rata admin api --query "<graphql>"` is the read-only escape hatch. It rejects
   mutations and subscriptions and never prints the key.
 

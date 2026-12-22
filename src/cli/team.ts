@@ -4,7 +4,7 @@ import { EOL } from "node:os"
 
 import type { TeamDetail } from "@/linear/decode/team"
 
-import { TeamResolutionError, TeamService } from "@/api/team"
+import { TeamService } from "@/api/team"
 import { confirm } from "@/cli/confirm"
 import { arrayField, objectField, scalarField } from "@/cli/field/shape"
 import { requirePageSize } from "@/cli/input"
@@ -17,7 +17,9 @@ import {
   selectOutput,
   textOutput,
 } from "@/cli/spec"
-import { currentDirectory, RepoConfigService } from "@/config/repo"
+import { reportWarning } from "@/context/linked-team"
+import { ContextResolver } from "@/context/resolve"
+import { requireTeam } from "@/context/team-error"
 import { machineTimezone } from "@/domain/timezone"
 
 const optionalText = (name: string, description: string) =>
@@ -226,18 +228,16 @@ const teamShowSpec = defineCommand("show", {
   output: selectOutput(teamDetailShape),
   run: (input) =>
     Effect.gen(function* showTeam() {
-      const repoConfig = yield* RepoConfigService
-      const directory = yield* currentDirectory
-      const readConfig = yield* repoConfig.read(directory)
-      const linked = Option.getOrUndefined(readConfig)
-      const ref = Option.isSome(input.ref) ? input.ref.value : linked?.team
-      if (ref === undefined) {
-        return yield* new TeamResolutionError({
-          message: "No team. Pass a team key or id, or run `rata admin link`.",
-        })
-      }
-      const teams = yield* TeamService
-      const detail = yield* teams.details(ref)
+      const contexts = yield* ContextResolver
+      const context = yield* contexts.resolve(
+        Option.isSome(input.ref) ? { team: input.ref.value, viewer: false } : { viewer: false },
+      )
+      yield* reportWarning(context.warning)
+      const team = yield* requireTeam(
+        context,
+        "No team is linked. Pass a team key or id, or run `rata admin link`.",
+      )
+      const detail = team.detail
       return {
         kind: "resource",
         value: detail,

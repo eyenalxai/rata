@@ -3,13 +3,11 @@ import { Array as Arr, Context, Effect, Layer, Option, Result, Schema } from "ef
 
 import type { RepositoryLocation } from "@/config/repo-identity"
 import type { RepoConfig } from "@/config/repo/model"
-import type { TeamId } from "@/domain/id"
 
 import { firstStoredKey, RepositoryIdentity } from "@/config/repo-identity"
 import { DefaultLabelsJson, decodeStoredRepository } from "@/config/repo/decode"
 import { Database } from "@/db/database"
 import { repositories } from "@/db/schema"
-import { isUuid } from "@/domain/id"
 import { storedPriority } from "@/domain/priority"
 
 class RepoConfigError extends Schema.TaggedError<
@@ -32,10 +30,6 @@ type RepoConfigShape = {
   readonly read: (directory: string) => Effect.Effect<Option.Option<RepoConfig>, RepoConfigError>
   readonly write: (directory: string, config: RepoConfig) => Effect.Effect<void, RepoConfigError>
   readonly remove: (directory: string) => Effect.Effect<boolean, RepoConfigError>
-  readonly repairTeamId: (
-    directory: string,
-    teamId: TeamId,
-  ) => Effect.Effect<boolean, RepoConfigError>
 }
 
 class RepoConfigService extends Context.Service<RepoConfigService, RepoConfigShape>()(
@@ -147,31 +141,7 @@ const layer = Layer.effect(
       return true
     })
 
-    const repairTeamId = Effect.fn("RepoConfig.repairTeamId")(function* repairStoredTeamId(
-      directory: string,
-      value: TeamId,
-    ) {
-      if (!isUuid(value)) {
-        return yield* new RepoConfigError({
-          message: `The stored team id ${value} is not a UUID.`,
-        })
-      }
-      const location = yield* locate(directory)
-      const row = yield* findRow(location)
-      if (Option.isNone(row) || row.value.teamId === value) {
-        return false
-      }
-      const opened = yield* openedDatabase
-      yield* opened.drizzle
-        .update(repositories)
-        .set({ teamId: value })
-        .where(eq(repositories.key, row.value.key))
-        .run()
-        .pipe(Effect.mapError(describeQueryFailure("repair")))
-      return true
-    })
-
-    return RepoConfigService.of({ read, remove, repairTeamId, write })
+    return RepoConfigService.of({ read, remove, write })
   }),
 )
 

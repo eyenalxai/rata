@@ -43,7 +43,7 @@ describe("issue create team", () => {
       recorder.handler,
       ["create", "--title", "Fix login", "--team", "OPS", "--format", "json"],
       lines,
-      [{ key: process.cwd(), team: "RAT" }],
+      [{ key: process.cwd(), team: "RAT", teamId: rat.id }],
     )
 
     expect(requestOf(recorder, "query TeamByKey")?.variables.key).toBe("OPS")

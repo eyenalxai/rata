@@ -40,7 +40,14 @@ describe("status", () => {
     const lines: string[] = []
     await runStatus(fake.handler, ["--format", "json"], lines, {
       profiles,
-      repositories: [{ key: process.cwd(), team: "RAT", workspace: "work" }],
+      repositories: [
+        {
+          key: process.cwd(),
+          team: "RAT",
+          teamId: "00000000-0000-0000-0000-000000000001",
+          workspace: "work",
+        },
+      ],
     })
 
     const { cache, rest } = readStatus(lines)
@@ -64,7 +71,14 @@ describe("status", () => {
     await runStatus(fake.handler, ["--full", "--format", "json"], lines, {
       env: { HOME: "/home/test" },
       profiles,
-      repositories: [{ key: process.cwd(), team: "RAT", workspace: "work" }],
+      repositories: [
+        {
+          key: process.cwd(),
+          team: "RAT",
+          teamId: "00000000-0000-0000-0000-000000000001",
+          workspace: "work",
+        },
+      ],
     })
 
     expect(lastJson(lines)).toMatchObject({
@@ -99,7 +113,15 @@ describe("status", () => {
     await runStatus(fake.handler, ["--format", "json"], lines, {
       env: { HOME: "/home/test" },
       profiles,
-      repositories: [{ key: process.cwd(), team: "RAT", project: "rata", workspace: "work" }],
+      repositories: [
+        {
+          key: process.cwd(),
+          team: "RAT",
+          teamId: "00000000-0000-0000-0000-000000000001",
+          project: "rata",
+          workspace: "work",
+        },
+      ],
     })
 
     const { cache, rest } = readStatus(lines)
@@ -123,7 +145,15 @@ describe("status", () => {
     const exit = await runStatus(fake.handler, ["--format", "json"], lines, {
       env: { HOME: "/home/test" },
       profiles,
-      repositories: [{ key: process.cwd(), team: "GONE", project: "rata", workspace: "work" }],
+      repositories: [
+        {
+          key: process.cwd(),
+          team: "GONE",
+          teamId: "11111111-1111-1111-1111-111111111111",
+          project: "rata",
+          workspace: "work",
+        },
+      ],
     })
 
     expect(lastJson(lines)).toEqual({
@@ -153,7 +183,14 @@ describe("status", () => {
       {
         env: { HOME: "/home/test" },
         profiles,
-        repositories: [{ key: process.cwd(), team: "GONE", project: "rata" }],
+        repositories: [
+          {
+            key: process.cwd(),
+            team: "GONE",
+            teamId: "11111111-1111-1111-1111-111111111111",
+            project: "rata",
+          },
+        ],
       },
       stderr,
     )
@@ -169,13 +206,33 @@ describe("status", () => {
     expect(output).not.toContain("warning:")
   })
 
+  test("keeps the context and relink warning for a legacy key-only link", async () => {
+    const fake = makeFakeLinear({ teams: [team], labels: [] })
+    const lines: string[] = []
+    const exit = await runStatus(fake.handler, ["--format", "json"], lines, {
+      env: { HOME: "/home/test" },
+      profiles,
+      repositories: [{ key: process.cwd(), team: "RAT", project: "rata" }],
+    })
+
+    expect(exit.code).toBe(0)
+    expect(lastJson(lines)).toMatchObject({
+      team: null,
+      defaults: null,
+      warning:
+        "The stored team link is outdated. Run `rata admin team list` to see the team keys, then run `rata admin link --team <key>` to relink this repository.",
+    })
+  })
+
   test("falls back to the default profile", async () => {
     const fake = makeFakeLinear({ teams: [team], labels: [] })
     const lines: string[] = []
     await runStatus(fake.handler, ["--format", "json"], lines, {
       env: { HOME: "/home/test" },
       profiles,
-      repositories: [{ key: process.cwd(), team: "RAT" }],
+      repositories: [
+        { key: process.cwd(), team: "RAT", teamId: "00000000-0000-0000-0000-000000000001" },
+      ],
     })
 
     const document = Option.getOrThrow(Schema.decodeUnknownOption(WorkspaceOnly)(lastJson(lines)))
@@ -213,7 +270,9 @@ describe("status", () => {
       lines,
       {
         profiles,
-        repositories: [{ key: process.cwd(), team: "RAT" }],
+        repositories: [
+          { key: process.cwd(), team: "RAT", teamId: "00000000-0000-0000-0000-000000000001" },
+        ],
       },
     )
 

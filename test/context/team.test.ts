@@ -83,7 +83,7 @@ const viewer = Option.getOrThrow(Schema.decodeOption(Viewer)(defaultViewer))
 
 const seed = { teams: [team], labels }
 
-const repository = [{ key: process.cwd(), teamId: team.id }]
+const repository = [{ key: process.cwd(), team: "RAT", teamId: team.id }]
 
 const defaultCredential = cacheCredential("test-key")
 

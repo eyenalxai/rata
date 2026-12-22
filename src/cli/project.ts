@@ -3,13 +3,14 @@ import { Argument, Flag } from "effect/cli"
 import { EOL } from "node:os"
 
 import { ProjectService } from "@/api/project"
-import { RepoTeam } from "@/api/repo-team"
 import { confirm } from "@/cli/confirm"
 import { objectField, scalarField } from "@/cli/field/shape"
 import { requirePageSize } from "@/cli/input"
 import { afterFlag, allFlag, limitFlag } from "@/cli/list-flags"
 import { nextPageHint } from "@/cli/output"
 import { collectionOutput, defineCommand, resourceOutput, textOutput } from "@/cli/spec"
+import { reportWarning } from "@/context/linked-team"
+import { ContextResolver } from "@/context/resolve"
 
 const optionalText = (name: string, description: string) =>
   Flag.String(name).pipe(Flag.withDescription(description), Flag.optional)
@@ -46,14 +47,15 @@ const projectListSpec = defineCommand("list", {
     Effect.gen(function* listProjects() {
       yield* requirePageSize(input.limit)
       const projects = yield* ProjectService
-      const repoTeam = yield* RepoTeam
-      const teamId = yield* repoTeam.resolve(Option.getOrUndefined(input.team))
+      const contexts = yield* ContextResolver
+      const resolved = yield* contexts.resolveTeam({ team: Option.getOrUndefined(input.team) })
+      yield* reportWarning(resolved.warning)
       const page = yield* projects.list({
         after: Option.getOrNull(input.after),
         limit: input.limit,
         all: input.all,
         includeArchived: input.includeArchived,
-        teamId,
+        teamId: resolved.team.id,
       })
       const hint =
         page.pageInfo.hasNextPage && page.pageInfo.endCursor !== null

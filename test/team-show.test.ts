@@ -76,7 +76,11 @@ const TeamDocument = Schema.Struct({
 })
 
 const ErrorEnvelope = Schema.Struct({
-  error: Schema.Struct({ code: Schema.String }),
+  error: Schema.Struct({
+    code: Schema.String,
+    message: Schema.String,
+    hint: Schema.NullOr(Schema.String),
+  }),
 })
 
 const showTeam = () =>
@@ -118,7 +122,7 @@ describe("team show", () => {
   test("uses the linked team and prints the complete read model", async () => {
     const lines: string[] = []
     await runRootMemory(seed, ["admin", "team", "show", "--format", "json"], lines, [
-      { key: process.cwd(), team: "RAT" },
+      { key: process.cwd(), team: "RAT", teamId: team.id },
     ])
 
     const document = Option.getOrThrow(Schema.decodeUnknownOption(TeamDocument)(lastJson(lines)))
@@ -129,12 +133,47 @@ describe("team show", () => {
     expect(document.priorities).toHaveLength(2)
   })
 
+  test("repairs a canonical stale link and warns", async () => {
+    const lines: string[] = []
+    const errors: string[] = []
+    await runRootMemory(
+      seed,
+      ["admin", "team", "show", "--format", "json"],
+      lines,
+      [{ key: process.cwd(), team: "OLD", teamId: team.id }],
+      { errors },
+    )
+
+    const document = Option.getOrThrow(Schema.decodeUnknownOption(TeamDocument)(lastJson(lines)))
+    expect(document.key).toBe("RAT")
+    expect(errors).toEqual(["warning: The stored team key OLD is stale. Repaired the link to RAT."])
+  })
+
+  test("fails not_found for a missing UUID reference", async () => {
+    const missingId = "11111111-1111-1111-1111-111111111111"
+    const lines: string[] = []
+    const exit = await runRootMemory(
+      seed,
+      ["admin", "team", "show", missingId, "--format", "json"],
+      lines,
+      [],
+    )
+
+    const error = Option.getOrThrow(Schema.decodeUnknownOption(ErrorEnvelope)(lastJson(lines)))
+    expect(exit.code).toBe(3)
+    expect(error.error.code).toBe("not_found")
+    expect(error.error.message).toBe(`No team with id ${missingId}.`)
+  })
+
   test("fails with not_linked without a reference or a link", async () => {
     const lines: string[] = []
     const exit = await runRootMemory(seed, ["admin", "team", "show", "--format", "json"], lines, [])
 
     const error = Option.getOrThrow(Schema.decodeUnknownOption(ErrorEnvelope)(lastJson(lines)))
     expect(error.error.code).toBe("not_linked")
+    expect(error.error.message).toBe(
+      "No team is linked. Pass a team key or id, or run `rata admin link`.",
+    )
     expect(exit.code).toBe(2)
   })
 })

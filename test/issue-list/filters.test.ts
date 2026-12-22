@@ -68,7 +68,11 @@ describe("issue list filter existence", () => {
   test("fails a read with not_found and the team repair hint when the key is gone", async () => {
     const lines: string[] = []
     const exit = await runIssueMemory(emptySeed(), ["list", "--format", "json"], lines, [
-      { key: process.cwd(), team: "GONE" },
+      {
+        key: process.cwd(),
+        team: "GONE",
+        teamId: "11111111-1111-1111-1111-111111111111",
+      },
     ])
 
     const error = errorOf(lines)

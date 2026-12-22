@@ -7,23 +7,25 @@ import type {
   ContextResolveError,
   ContextResolverShape,
   LinkedTeam,
+  ResolvedTeamLink,
   ResolveOptions,
+  ResolveTeamError,
+  ResolveTeamOptions,
 } from "@/context/resolve/model"
 import type { TeamId } from "@/domain/id"
 import type { Team } from "@/linear/decode/team"
 
-import { TeamService } from "@/api/team"
-import { missingWarning, repairStoredLink, resolveLinkedTeam } from "@/api/team/link"
+import { TeamResolutionError, TeamService } from "@/api/team"
 import { Auth } from "@/config/auth"
 import { RepoConfigService } from "@/config/repo"
 import { RepositoryIdentity } from "@/config/repo-identity"
+import { missingWarning, resolveLinkedTeam, storedTeamLink } from "@/context/linked-team"
 import { resolveKey } from "@/context/memo-key"
 import { teamAge } from "@/context/model"
 import { makeNameResolution } from "@/context/resolve/names"
 import { makeContextSources } from "@/context/resolve/sources"
 import { makeViewerLoader } from "@/context/resolve/viewer"
-import { requireTeamError } from "@/context/team-error"
-import { isUuid } from "@/domain/id"
+import { missingTeamError, requireTeamError } from "@/context/team-error"
 import { issueDefaults } from "@/domain/issue-defaults"
 import { LinearGateway } from "@/linear/gateway"
 import { ContextCache } from "@/local/context-cache"
@@ -102,44 +104,33 @@ const layer = Layer.effect(
         refresh: boolean,
         now: number,
       ): Effect.fn.Return<LinkedTeam, ContextResolveError> {
-        if (config === undefined || (config.team === undefined && config.teamId === undefined)) {
-          return { missing: false, team: null, warning: null }
-        }
-        const storedId =
-          config.teamId ??
-          (config.team !== undefined && isUuid(config.team) ? config.team : undefined)
-        if (!refresh && storedId !== undefined) {
-          const cached = yield* cache.readTeam(storedId, credential, now)
+        const link = storedTeamLink(config)
+        if (link.kind === "canonical" && !refresh) {
+          const cached = yield* cache.readTeam(link.id, credential, now)
           if (Option.isSome(cached)) {
             const { id, key, name, timezone } = cached.value.detail
-            const cachedIdentity = { id, key, name, timezone }
-            const warning = yield* repairStoredLink(repoConfig, config, cachedIdentity, false)
             return {
               missing: false,
               team: {
-                identity: cachedIdentity,
+                identity: { id, key, name, timezone },
                 detail: cached.value.detail,
                 ageSeconds: teamAge(cached.value.fetchedAt, now),
                 fetchedAt: cached.value.fetchedAt,
               },
-              warning,
+              warning: null,
             }
           }
         }
-        const linked = yield* resolveLinkedTeam(config, teams)
-        if (linked.kind === "unlinked") {
+        const resolved = yield* resolveLinkedTeam(config, repoConfig, teams)
+        if (resolved.kind === "unlinked") {
           return { missing: false, team: null, warning: null }
         }
-        if (linked.kind === "missing") {
-          return {
-            missing: true,
-            team: null,
-            warning: missingWarning(linked.stored, linked.isId),
-          }
+        if (resolved.kind === "missing") {
+          return { missing: true, team: null, warning: resolved.warning }
         }
         const loaded = yield* loadDetail(
-          linked.linked.team.id,
-          linked.linked.team,
+          resolved.team.id,
+          resolved.team,
           credential,
           true,
           now,
@@ -148,11 +139,10 @@ const layer = Layer.effect(
           return {
             missing: true,
             team: null,
-            warning: missingWarning(linked.linked.team.key),
+            warning: missingWarning(resolved.team.key),
           }
         }
-        const warning = yield* repairStoredLink(repoConfig, config, loaded.detail, true)
-        return { missing: false, team: loaded, warning }
+        return { missing: false, team: loaded, warning: resolved.warning }
       },
     )
 
@@ -235,6 +225,26 @@ const layer = Layer.effect(
       return yield* loadViewer(credential, false, now)
     })
 
+    const resolveTeam = Effect.fn("ContextResolver.resolveTeam")(function* resolveTeamLink(
+      options: ResolveTeamOptions = {},
+    ): Effect.fn.Return<ResolvedTeamLink, ResolveTeamError> {
+      if (options.team !== undefined) {
+        const team = yield* teams.byKey(options.team)
+        return { team, warning: null }
+      }
+      const stored = yield* loadConfig(true)
+      const state = yield* resolveLinkedTeam(Option.getOrUndefined(stored), repoConfig, teams)
+      if (state.kind === "unlinked") {
+        return yield* new TeamResolutionError({
+          message: options.unlinkedMessage ?? "No team. Pass --team, or run `rata admin link`.",
+        })
+      }
+      if (state.kind === "missing") {
+        return yield* missingTeamError(state.stored)
+      }
+      return { team: state.team, warning: state.warning }
+    })
+
     const nameResolution = yield* makeNameResolution()
 
     const resolve = Effect.fn("ContextResolver.resolve")(function* resolveContext(
@@ -262,7 +272,12 @@ const layer = Layer.effect(
 
     yield* nameResolution.connect(resolve)
 
-    return ContextResolver.of({ resolve, resolveNames: nameResolution.resolveNames, viewer })
+    return ContextResolver.of({
+      resolve,
+      resolveNames: nameResolution.resolveNames,
+      resolveTeam,
+      viewer,
+    })
   }),
 )
 

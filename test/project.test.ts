@@ -19,6 +19,12 @@ const team = {
   timezone: "America/Los_Angeles",
 }
 const otherTeam = { id: "team-2", key: "OPS", name: "Operations", timezone: "America/Los_Angeles" }
+const thirdTeam = {
+  id: "0f8fad5b-d9cb-469f-a165-70867728950e",
+  key: "THR",
+  name: "Third",
+  timezone: "America/Los_Angeles",
+}
 
 const run = <A, E>(
   handler: Handler,
@@ -33,7 +39,7 @@ const requestOf = (
   Option.getOrUndefined(Arr.findFirst(requests, (request) => Str.includes(fragment)(request.query)))
 
 const configWithTeam = (key: string): TestAppOptions => ({
-  repositories: [{ key: process.cwd(), team: key }],
+  repositories: [{ key: process.cwd(), team: key, teamId: team.id }],
 })
 
 const createProject = (options: ProjectCreateOptions) =>
@@ -111,17 +117,16 @@ describe("ProjectService.create", () => {
   })
 
   test("uses the explicit teams instead of the default team", async () => {
-    const fake = makeFakeLinear({ teams: [team, otherTeam], labels: [] })
-    const id = "0f8fad5b-d9cb-469f-a165-70867728950e"
+    const fake = makeFakeLinear({ teams: [team, otherTeam, thirdTeam], labels: [] })
     await run(
       fake.handler,
-      createProject({ name: "Spec: login", teams: ["OPS", id] }),
+      createProject({ name: "Spec: login", teams: ["OPS", thirdTeam.id] }),
       configWithTeam("RAT"),
     )
     const create = requestOf(fake.requests, "mutation ProjectCreate")
     expect(inputOf(create?.variables ?? {})).toEqual({
       name: "Spec: login",
-      teamIds: ["team-2", id],
+      teamIds: ["team-2", thirdTeam.id],
     })
   })
 

@@ -283,22 +283,24 @@ The context cache holds the team detail in the local SQLite database for seven
 days. The detail holds the states, labels, members and priorities. The cache key
 is the workspace profile, the team UUID and a SHA-256 hash of the API key. A warm
 read makes no Linear request. A changed key misses the cache because the hash
-changed. `status --refresh` reads Linear and replaces the cache. A team stored by
-an old key only resolves by key, then by name, and `status` repairs the link to
-the team UUID. A link invalidates the cached detail of the linked team, so the
-next read fetches the current key. A warm repair writes only the team UUID and
-never writes a cached key over the linked key. A cache write or invalidation
-failure warns and does not fail the command.
+changed. `status --refresh` reads Linear and replaces the cache. The repository
+config stores the linked team as a canonical key and UUID pair. A link
+invalidates the cached detail of the linked team, so the next read fetches the
+current key. A warm read never writes a cached key over the linked key. A cache
+write or invalidation failure warns and does not fail the command.
 
-A read resolves the stored team by UUID, then by key, then by name. A stale team
-UUID or key that resolves is repaired in place, and the command prints a warning
-that names the old and new values. The fallback runs on a cache miss, after
-expiry, or on `status --refresh`. A warm cache can keep serving the stored UUID
-for up to seven days. When the stored team no longer exists, `status` still
-reports the rest of the context: it exits 0, sets `team`, `defaults` and `cache`
-to `null`, sets `states` and `labels` to empty, and adds a `warning` that names
-the key and the repair: run `rata admin team list`, then `rata admin link --team <key>`. Human
-output prints the warning on stderr.
+A read resolves the stored canonical pair by UUID, then by key. A stale canonical
+team UUID or key that resolves is repaired once in place, and the command prints
+a warning that names the old and new values. The repair runs on a cache miss,
+after expiry, or on `status --refresh`. A warm cache can keep serving the stored
+UUID for up to seven days. Legacy links without both values (a key alone, a UUID
+in the key field, or a team name) are not resolved: a team-scoped command fails
+with a relink hint, and `status` reports the hint in its warning. When the stored
+team no longer exists, `status` still reports the rest of the context: it exits
+0, sets `team`, `defaults` and `cache` to `null`, sets `states` and `labels` to
+empty, and adds a `warning` that names the key and the repair: run
+`rata admin team list`, then `rata admin link --team <key>`. Human output prints
+the warning on stderr.
 
 The first state or label resolution after a cache miss fetches the full team
 detail; later calls use the cache.
@@ -357,8 +359,8 @@ repository config, and `default` for the default profile. `team` and `project`
 are `null` when unset. `defaults` holds the repository issue defaults; each
 field is `null` or empty when it is unset. `states` and `labels` come from the
 context cache. `cache` is `null` without a team; `ageSeconds` counts from
-the last Linear read. `warning` is `null` unless the stored team key changed or
-is missing.
+the last Linear read. `warning` is `null` unless the stored team key changed,
+is missing, or the stored link is legacy.
 
 ## Paging lists
 
@@ -731,8 +733,11 @@ warning. The reader and writer take that context as an argument.
 A team-scoped single write uses the issue's team when it differs from the linked
 team, or when the repository has no link. Otherwise it uses the linked team.
 Cross-team bulk label writes resolve the label names against each child's team.
-The `admin label`, `admin project` and `admin config` commands still use the
-migration adapter `RepoTeam`; moving it into the six-layer split is a follow-up.
+The context resolver owns linked-team detection, resolution, repair and warning.
+`admin label`, `admin project`, `admin config` and `admin team show` resolve
+their team through it, so they agree with issue reads on the linked state and on
+missing-team errors. A team flag or reference given as a UUID is looked up like
+a key; a missing team fails `not_found`.
 
 `issue <ref> --summary` and the lean read do not read the viewer and do not
 repair the repository link. `issue list` and `issue search` print the stale-link
@@ -795,9 +800,10 @@ it reports the change. When the timezone matches, or the machine reports none,
 `link` makes no update.
 
 `link` records the workspace profile and the team in the repository config. It
-stores the team key and the team UUID, so later reads use the UUID. The explicit
-`--workspace` wins. A team found by `--team` records the profile that holds it.
-Without a profile, `link` keeps the `workspace` of an existing config.
+stores the canonical team key and team UUID pair, so later reads use the UUID.
+Legacy key-only, UUID-in-key and team-name links are replaced by a new link. The
+explicit `--workspace` wins. A team found by `--team` records the profile that
+holds it. Without a profile, `link` keeps the `workspace` of an existing config.
 
 `--format json` prints one stable document with the linked team and the
 repository config:

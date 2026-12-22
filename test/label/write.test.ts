@@ -13,12 +13,17 @@ const runLabel = (
   handler: Handler,
   args: readonly string[],
   lines: string[],
-  repositories: { key: string; team?: string }[] = [{ key: process.cwd(), team: "RAT" }],
+  repositories: { key: string; team?: string; teamId?: string }[] = [
+    { key: process.cwd(), team: "RAT", teamId: "00000000-0000-0000-0000-000000000001" },
+  ],
 ) => runCommand(rootProgram(labelCommand), args, lines, repositories, { http: handler })
+
+const isTeamLookup = (query: string): boolean =>
+  Str.includes("query TeamByKey")(query) || Str.includes("query TeamById")(query)
 
 const createHandler = (existing: readonly { id: string; name: string; color: string }[] = []) =>
   makeRecorder((request) => {
-    if (Str.includes("query TeamByKey")(request.query)) {
+    if (isTeamLookup(request.query)) {
       return jsonResponse({ data: { teams: { nodes: [team], pageInfo } } })
     }
     if (Str.includes("query AvailableLabels")(request.query)) {
@@ -44,7 +49,7 @@ const createHandler = (existing: readonly { id: string; name: string; color: str
 
 const createFailureHandler = () =>
   makeRecorder((request) => {
-    if (Str.includes("query TeamByKey")(request.query)) {
+    if (isTeamLookup(request.query)) {
       return jsonResponse({ data: { teams: { nodes: [team], pageInfo } } })
     }
     if (Str.includes("query AvailableLabels")(request.query)) {
@@ -164,6 +169,10 @@ const editHandler = () =>
       const nodes = request.variables.key === team.key ? [team] : []
       return jsonResponse({ data: { teams: { nodes, pageInfo } } })
     }
+    if (Str.includes("query TeamById")(request.query)) {
+      const nodes = request.variables.id === team.id ? [team] : []
+      return jsonResponse({ data: { teams: { nodes, pageInfo } } })
+    }
     if (Str.includes("query AvailableLabels")(request.query)) {
       return jsonResponse({ data: { issueLabels: { nodes: [bug], pageInfo } } })
     }
@@ -189,6 +198,10 @@ const editFailureHandler = () =>
   makeRecorder((request) => {
     if (Str.includes("query TeamByKey")(request.query)) {
       const nodes = request.variables.key === team.key ? [team] : []
+      return jsonResponse({ data: { teams: { nodes, pageInfo } } })
+    }
+    if (Str.includes("query TeamById")(request.query)) {
+      const nodes = request.variables.id === team.id ? [team] : []
       return jsonResponse({ data: { teams: { nodes, pageInfo } } })
     }
     if (Str.includes("query AvailableLabels")(request.query)) {

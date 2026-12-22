@@ -13,9 +13,9 @@ import type { AssigneeError } from "@/tracker/assignee"
 import type { AssigneeInputError } from "@/tracker/error"
 
 import { LabelService } from "@/api/label"
-import { RepoTeam } from "@/api/repo-team"
 import { TeamResolutionError } from "@/api/team"
 import { currentDirectory, RepoConfigService } from "@/config/repo"
+import { reportWarning } from "@/context/linked-team"
 import { ContextResolver } from "@/context/resolve"
 import { issueDefaults } from "@/domain/issue-defaults"
 import { PrioritySchema } from "@/domain/priority"
@@ -112,7 +112,6 @@ const layer = Layer.effect(
   IssueDefaultsService,
   Effect.gen(function* issueDefaultsLayer() {
     const repoConfig = yield* RepoConfigService
-    const repoTeam = yield* RepoTeam
     const labels = yield* LabelService
     const contexts = yield* ContextResolver
     const gateway = yield* LinearGateway
@@ -142,15 +141,15 @@ const layer = Layer.effect(
     }).pipe(Effect.withSpan("IssueDefaults.show"))
 
     const requireLinkedConfig = Effect.fn("IssueDefaults.requireLinked")(function* linked() {
-      const config = yield* readConfig()
-      if (config === undefined || config.team === undefined) {
-        return yield* new TeamResolutionError({
-          message: "No repository link. Run `rata admin link --team <key>` first.",
-        })
+      const unlinkedMessage = "No repository link. Run `rata admin link --team <key>` first."
+      const stored = yield* readConfig()
+      if (stored === undefined) {
+        return yield* new TeamResolutionError({ message: unlinkedMessage })
       }
-      const teamId = yield* repoTeam.resolve()
-      const refreshed = yield* readConfig()
-      return { config: refreshed ?? config, teamId }
+      const resolved = yield* contexts.resolveTeam({ unlinkedMessage })
+      yield* reportWarning(resolved.warning)
+      const config: RepoConfig = { ...stored, team: resolved.team.key, teamId: resolved.team.id }
+      return { config, teamId: resolved.team.id }
     })
 
     const resolveLabels = Effect.fn("IssueDefaults.resolveLabels")(function* resolveLabelNames(

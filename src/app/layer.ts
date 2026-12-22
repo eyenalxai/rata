@@ -10,7 +10,6 @@ import type { LinearGateway } from "@/linear/gateway"
 
 import { layer as labelServiceLayer } from "@/api/label"
 import { layer as projectServiceLayer } from "@/api/project"
-import { layer as repoTeamLayer } from "@/api/repo-team"
 import { layer as teamServiceLayer } from "@/api/team"
 import { layer as authLayer } from "@/config/auth"
 import { layer as issueDefaultsLayer } from "@/config/defaults"
@@ -61,9 +60,8 @@ const appLayer = (adapters: AppAdapters) => {
   const contextResolver = contextResolverLayer.pipe(
     Layer.provide(Layer.mergeAll(auth, gateway, teams, repoConfig, identity, contextCache)),
   )
-  const repoTeam = repoTeamLayer.pipe(Layer.provide(Layer.mergeAll(teams, repoConfig)))
-  const labels = labelServiceLayer.pipe(Layer.provide(Layer.mergeAll(gateway, repoTeam)))
-  const projects = projectServiceLayer.pipe(Layer.provide(Layer.mergeAll(gateway, repoTeam)))
+  const labels = labelServiceLayer.pipe(Layer.provide(Layer.mergeAll(gateway, contextResolver)))
+  const projects = projectServiceLayer.pipe(Layer.provide(Layer.mergeAll(gateway, contextResolver)))
   const reader = issueReaderLayer.pipe(Layer.provide(Layer.mergeAll(gateway, contextResolver)))
   const writeStack = issueWriteStackLayer.pipe(
     Layer.provide(Layer.mergeAll(gateway, contextResolver, projects)),
@@ -73,7 +71,7 @@ const appLayer = (adapters: AppAdapters) => {
   const publish = issuePublishLayer.pipe(Layer.provide(Layer.mergeAll(writeStack, gateway)))
   const writer = issueWriterLayer.pipe(Layer.provide(writeStack))
   const defaults = issueDefaultsLayer.pipe(
-    Layer.provide(Layer.mergeAll(labels, repoConfig, repoTeam, contextResolver, gateway)),
+    Layer.provide(Layer.mergeAll(labels, repoConfig, contextResolver, gateway)),
   )
   const link = linkLayer.pipe(
     Layer.provide(
@@ -87,7 +85,6 @@ const appLayer = (adapters: AppAdapters) => {
     auth,
     gateway,
     teams,
-    repoTeam,
     contextCache,
     contextResolver,
     reader,

@@ -20,7 +20,9 @@ const team = {
   ],
 }
 
-const repositories = [{ key: process.cwd(), team: "RAT" }]
+const repositories = [
+  { key: process.cwd(), team: "RAT", teamId: "00000000-0000-0000-0000-000000000001" },
+]
 
 const runTeam = (handler: Handler, args: readonly string[], lines: string[]) =>
   runCommand(rootProgram(teamCommand), args, lines, repositories, { http: handler })

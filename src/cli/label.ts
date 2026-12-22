@@ -3,13 +3,14 @@ import { Argument, Flag } from "effect/cli"
 import { EOL } from "node:os"
 
 import { LabelService } from "@/api/label"
-import { RepoTeam } from "@/api/repo-team"
 import { resolveColor } from "@/cli/color"
 import { objectField, scalarField } from "@/cli/field/shape"
 import { requirePageSize } from "@/cli/input"
 import { afterFlag, allFlag, limitFlag } from "@/cli/list-flags"
 import { nextPageHint } from "@/cli/output"
 import { collectionOutput, defineCommand, resourceOutput } from "@/cli/spec"
+import { reportWarning } from "@/context/linked-team"
+import { ContextResolver } from "@/context/resolve"
 import { TrackerError } from "@/domain/error"
 
 const teamFlag = Flag.String("team").pipe(
@@ -39,9 +40,10 @@ const labelListSpec = defineCommand("list", {
     Effect.gen(function* listLabels() {
       yield* requirePageSize(input.limit)
       const labels = yield* LabelService
-      const repoTeam = yield* RepoTeam
-      const teamId = yield* repoTeam.resolve(Option.getOrUndefined(input.team))
-      const page = yield* labels.list(teamId, {
+      const contexts = yield* ContextResolver
+      const resolved = yield* contexts.resolveTeam({ team: Option.getOrUndefined(input.team) })
+      yield* reportWarning(resolved.warning)
+      const page = yield* labels.list(resolved.team.id, {
         after: Option.getOrNull(input.after),
         limit: input.limit,
         all: input.all,

@@ -129,7 +129,15 @@ describe("tracker ref resolution", () => {
         const context = yield* resolver.resolve({})
         return yield* Effect.flip(requireTeamId(context))
       }),
-      { repositories: [{ key: process.cwd(), team: "GONE" }] },
+      {
+        repositories: [
+          {
+            key: process.cwd(),
+            team: "GONE",
+            teamId: "11111111-1111-1111-1111-111111111111",
+          },
+        ],
+      },
     )
 
     expect(error._tag).toBe("TeamNotFoundError")
