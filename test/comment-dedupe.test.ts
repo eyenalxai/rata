@@ -15,6 +15,12 @@ describe("dedupeCommentId", () => {
     expect(dedupeCommentId(issueId("i2"), "handoff")).toMatch(uuidV4)
   })
 
+  test("derives the same id from uppercase and lowercase issue ids", () => {
+    expect(
+      String(dedupeCommentId(issueId("5F0C1F2A-3B4C-4D5E-8F90-1234567890AB"), "handoff")),
+    ).toBe(String(dedupeCommentId(issueId("5f0c1f2a-3b4c-4d5e-8f90-1234567890ab"), "handoff")))
+  })
+
   test("changes with the issue and with the key", () => {
     const base = dedupeCommentId(issueId("i1"), "handoff")
     expect(dedupeCommentId(issueId("i2"), "handoff")).not.toBe(base)

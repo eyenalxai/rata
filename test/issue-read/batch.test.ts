@@ -1,5 +1,6 @@
 import { lastJson, lastJsonRecord, runIssueMemory } from "@test/cli-harness"
-import { seed, documentOf } from "@test/issue-read/fixtures"
+import { withIssueId } from "@test/fake-linear/gateway/model"
+import { documentOf, makeIssue, seed } from "@test/issue-read/fixtures"
 import { describe, expect, test } from "bun:test"
 import { Array as Arr, Option, Schema } from "effect"
 
@@ -74,6 +75,20 @@ describe("issue <ref>...", () => {
     )
 
     expect(documentOf(lines).identifier).toBe("RAT-2")
+  })
+
+  test("looks up an issue by an uppercase UUID", async () => {
+    const uuid = "5f0c1f2a-3b4c-4d5e-8f90-1234567890ab"
+    const issue = makeIssue({ identifier: "RAT-30", title: "UUID issue" })
+    const seeded = withIssueId(issue, uuid)
+    const lines: string[] = []
+    await runIssueMemory(
+      seed([seeded]),
+      ["5F0C1F2A-3B4C-4D5E-8F90-1234567890AB", "--format", "json"],
+      lines,
+    )
+
+    expect(documentOf(lines).identifier).toBe("RAT-30")
   })
 
   test("selects summary fields in the working read", async () => {

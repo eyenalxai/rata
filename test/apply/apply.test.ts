@@ -1,4 +1,4 @@
-import type { MemorySeed } from "@test/fake-linear/gateway/model"
+import type { MemoryIssue, MemorySeed } from "@test/fake-linear/gateway/model"
 
 import {
   issueWithDuplicateHeading,
@@ -10,6 +10,7 @@ import {
 } from "@test/apply/fixtures"
 import { lastJson, runIssueMemory, runRootMemory } from "@test/cli-harness"
 import { makeMemoryGateway } from "@test/fake-linear/gateway/memory"
+import { withIssueId } from "@test/fake-linear/gateway/model"
 import { describe, expect, test } from "bun:test"
 import { Option, Schema, Stream } from "effect"
 
@@ -273,6 +274,23 @@ describe("issue apply", () => {
     expect(exit.code).toBe(1)
     expect((await readIssue(seedValue, gateway)).title).toBe("Changed title")
   })
+
+  test("rejects an uppercase UUID as its own parent", async () => {
+    const uuid = "5f0c1f2a-3b4c-4d5e-8f90-1234567890ab"
+    const issue = withIssueId(makeIssue({ identifier: "RAT-30", title: "UUID issue" }), uuid)
+    const seedValue = seed({ issues: [issue] })
+    const gateway = makeMemoryGateway(seedValue)
+    const { lines, exit } = await runApply(
+      seedValue,
+      gateway,
+      { parent: "5F0C1F2A-3B4C-4D5E-8F90-1234567890AB" },
+      "RAT-30",
+    )
+
+    expect(exit.code).toBe(2)
+    expect(lastJson(lines)).toMatchObject({ error: { code: "validation" } })
+    expect((await readIssue(seedValue, gateway, "RAT-30")).parent).toBeNull()
+  })
 })
 
 describe("issue apply sections", () => {
@@ -414,6 +432,40 @@ describe("issue apply relations and comments", () => {
       blockedBy: [expect.objectContaining({ identifier: "RAT-9" })],
       related: [expect.objectContaining({ identifier: "RAT-3" })],
       duplicates: [expect.objectContaining({ identifier: "RAT-4" })],
+    })
+  })
+
+  test("an existing edge given as an uppercase UUID is skipped", async () => {
+    const sourceUuid = "5f0c1f2a-3b4c-4d5e-8f90-1234567890ab"
+    const targetUuid = "6a1d2e3b-4c5d-4e6f-9a01-234567890abc"
+    const source = withIssueId(makeIssue({ identifier: "RAT-30" }), sourceUuid)
+    const target = withIssueId(makeIssue({ identifier: "RAT-31" }), targetUuid)
+    const linked: MemoryIssue = {
+      ...source,
+      relations: [
+        {
+          type: "related",
+          relatedIssue: {
+            id: target.summary.id,
+            identifier: target.summary.identifier,
+            title: target.summary.title,
+            state: target.summary.state,
+          },
+        },
+      ],
+    }
+    const seedValue = seed({ issues: [linked, target] })
+    const gateway = makeMemoryGateway(seedValue)
+    const { lines } = await runApply(
+      seedValue,
+      gateway,
+      { relations: { related: ["6A1D2E3B-4C5D-4E6F-9A01-234567890ABC"] } },
+      "RAT-30",
+    )
+
+    expect(resultOf(lines)).toMatchObject({ status: "skipped", changed: [] })
+    expect((await readIssue(seedValue, gateway, "RAT-30")).relations).toMatchObject({
+      related: [expect.objectContaining({ identifier: "RAT-31" })],
     })
   })
 
