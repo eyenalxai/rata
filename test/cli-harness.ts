@@ -15,6 +15,7 @@ import type { LinearGatewayShape } from "@/linear/gateway"
 import { issueCommand } from "@/cli/issue"
 import { commandGroups, createRoot } from "@/cli/registry"
 import { runCli } from "@/cli/runner"
+import { JsonObject } from "@/domain/json"
 
 type CliOptions = Omit<TestAppOptions, "gateway" | "repositories" | "stdio"> & {
   readonly stdio?: Partial<Stdio.Stdio> | undefined
@@ -147,10 +148,8 @@ const lastJson = (lines: readonly string[]): object => {
   return value
 }
 
-const lastJsonRecord = (lines: readonly string[]): Record<string, unknown> =>
-  Option.getOrThrow(
-    Schema.decodeUnknownOption(Schema.Record(Schema.String, Schema.Unknown))(lastJson(lines)),
-  )
+const lastJsonRecord = (lines: readonly string[]): JsonObject =>
+  Option.getOrThrow(Schema.decodeUnknownOption(JsonObject)(lastJson(lines)))
 
 export {
   lastJson,

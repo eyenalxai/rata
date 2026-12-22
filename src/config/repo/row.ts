@@ -5,15 +5,14 @@ import { Array as Arr, Effect, Option, Result } from "effect"
 
 import type { RepositoryLocation } from "@/config/repo-identity"
 import type { RepoConfig } from "@/config/repo/model"
+import type { JsonObject } from "@/domain/json"
 
 import { firstStoredKey } from "@/config/repo-identity"
 import { decodeStoredRepository } from "@/config/repo/decode"
 import { describeQueryFailure, RepoConfigError } from "@/config/repo/error"
 import { repositories } from "@/db/schema"
 
-const decodeConfig = (
-  row: Readonly<Record<string, unknown>>,
-): Effect.Effect<RepoConfig, RepoConfigError> => {
+const decodeConfig = (row: JsonObject): Effect.Effect<RepoConfig, RepoConfigError> => {
   const decoded = decodeStoredRepository(row)
   if (Result.isFailure(decoded)) {
     return Effect.fail(

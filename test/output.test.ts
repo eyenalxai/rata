@@ -5,10 +5,16 @@ import { Array as Arr, Effect, String as Str } from "effect"
 import { LabelCreateError } from "@/api/label"
 import { TeamResolutionError } from "@/api/team"
 import { JsonOutput, reportFailure } from "@/cli/output"
+import { TrackerError } from "@/domain/error"
 import { LinearNetworkError, LinearRateLimitError } from "@/linear/errors"
 
 const runReport = (
-  error: LinearNetworkError | LinearRateLimitError | LabelCreateError | TeamResolutionError,
+  error:
+    | LinearNetworkError
+    | LinearRateLimitError
+    | LabelCreateError
+    | TeamResolutionError
+    | TrackerError,
   env: Record<string, string>,
   lines: string[],
   json = false,
@@ -45,6 +51,24 @@ describe("reportFailure", () => {
         code: "network",
         message: "Linear returned HTTP 500.",
         hint: "Check the connection and retry.",
+      },
+    })
+  })
+
+  test("keeps a non-JSON cause JSON-safe in JSON debug mode", async () => {
+    const lines: string[] = []
+    await runReport(
+      new TrackerError({ code: "internal", message: "boom", hint: null, cause: 1n }),
+      { RATA_DEBUG: "1" },
+      lines,
+      true,
+    )
+    expect(JSON.parse(lines[0] ?? "")).toEqual({
+      error: {
+        code: "internal",
+        message: "boom",
+        hint: null,
+        details: { cause: "1n" },
       },
     })
   })

@@ -3,9 +3,11 @@ import { makeIssue, seed } from "@test/issue-read/fixtures"
 import { describe, expect, test } from "bun:test"
 import { Array as Arr, Option, Record as Rec, Schema } from "effect"
 
+import { JsonObject } from "@/domain/json"
+
 const PageDocument = Schema.Struct({
-  issues: Schema.Array(Schema.Record(Schema.String, Schema.Unknown)),
-  pageInfo: Schema.Record(Schema.String, Schema.Unknown),
+  issues: Schema.Array(JsonObject),
+  pageInfo: JsonObject,
 })
 
 const pageOf = (lines: readonly string[]) =>

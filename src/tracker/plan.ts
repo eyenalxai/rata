@@ -1,6 +1,7 @@
 import { Array as Arr, Effect, Result } from "effect"
 
 import type { TrackerError } from "@/domain/error"
+import type { JsonObject } from "@/domain/json"
 import type { PlanStatus, WriteAction, WriteActionName } from "@/domain/plan"
 import type { IssueWorkingSetFull } from "@/tracker/model"
 import type { IssueWriteFailure } from "@/tracker/write/model"
@@ -18,14 +19,14 @@ type FailedAction = {
   readonly action: WriteActionName
   readonly target: string
   readonly status: "failed"
-  readonly changes: Readonly<Record<string, unknown>>
+  readonly changes: JsonObject
 }
 
 type ApplyStep = {
   readonly action: WriteActionName
   readonly target: string
   readonly status: PlanStatus
-  readonly changes: Readonly<Record<string, unknown>>
+  readonly changes: JsonObject
   readonly changed: readonly string[]
   readonly actions: readonly WriteAction[]
   readonly execute: Effect.Effect<void, ApplyPlanError>

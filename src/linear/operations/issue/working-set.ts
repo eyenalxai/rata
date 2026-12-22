@@ -5,6 +5,7 @@ import type { IssueRef } from "@/domain/issue-ref"
 import type { LinearClientShape } from "@/linear/client"
 import type { LinearApiError } from "@/linear/errors"
 import type { IssueReadConnection } from "@/linear/operations/issue/working-set/model"
+import type { IssueWorkingSetVariables } from "@/linear/variables"
 
 import { pageOrDrain } from "@/linear/connection"
 import {
@@ -26,11 +27,14 @@ const makeWorkingSetOperation =
   ): Effect.Effect<IssueReadConnection, LinearApiError> => {
     const drains = makeWorkingSetDrains(makeWorkingSetFetchers(execute))
     const batch = workingLimits.batch[options.mode]
-    const variables = (after: string | null) => ({
-      filter: issueFilter({ ids: refs, after, limit: batch }),
-      first: batch,
-      after,
-    })
+    const variables = (after: string | null): IssueWorkingSetVariables => {
+      const filter = issueFilter({ ids: refs, after, limit: batch })
+      return {
+        ...(filter === undefined ? null : { filter }),
+        first: batch,
+        after,
+      }
+    }
     if (options.mode === "summary") {
       const fetchPage = (after: string | null) =>
         execute(workingSummaryQuery, variables(after), WorkingSummaryResponse).pipe(

@@ -5,6 +5,7 @@ import type { Label } from "@/domain/label"
 import type { LinearClientShape } from "@/linear/client"
 import type { Connection, PageOptions } from "@/linear/connection"
 import type { LinearApiError } from "@/linear/errors"
+import type { LabelListVariables } from "@/linear/variables"
 
 import { pageOrDrain } from "@/linear/connection"
 import { LabelConnection } from "@/linear/decode/label"
@@ -29,7 +30,7 @@ const makeLabelOperations = (execute: LinearClientShape["execute"]): LabelReadOp
     const fetchPage = (after: string | null) =>
       execute(
         listLabelsQuery,
-        { teamId, first: options.limit, after },
+        { teamId, first: options.limit, after } satisfies LabelListVariables,
         Schema.Struct({ issueLabels: LabelConnection }),
       ).pipe(Effect.map((data) => data.issueLabels))
     return yield* pageOrDrain(fetchPage, options)
@@ -41,7 +42,7 @@ const makeLabelOperations = (execute: LinearClientShape["execute"]): LabelReadOp
   ) {
     const data = yield* execute(
       listAvailableLabelsQuery,
-      { teamId, first: options.limit, after: options.after },
+      { teamId, first: options.limit, after: options.after } satisfies LabelListVariables,
       Schema.Struct({ issueLabels: LabelConnection }),
     )
     return data.issueLabels

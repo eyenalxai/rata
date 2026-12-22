@@ -9,9 +9,20 @@ import {
   seed,
 } from "@test/issue-read/fixtures"
 import { describe, expect, test } from "bun:test"
-import { Array as Arr, Order, Record as Rec } from "effect"
+import { Array as Arr, Option, Order, Record as Rec, Schema } from "effect"
 
 import { commentId } from "@/domain/id"
+
+const ChildRow = Schema.Struct({
+  identifier: Schema.String,
+  url: Schema.String,
+  labels: Schema.Array(Schema.Struct({ id: Schema.String, name: Schema.String })),
+})
+
+const RelationsRow = Schema.Struct({
+  blocks: Schema.Array(Schema.Struct({ identifier: Schema.String })),
+  blockedBy: Schema.Array(Schema.Struct({ identifier: Schema.String })),
+})
 
 describe("issue <ref>", () => {
   test("returns the working set with sections, blockers, PRs, children and the frontier", async () => {
@@ -58,7 +69,7 @@ describe("issue <ref>", () => {
       expect.objectContaining({ identifier: "RAT-2" }),
       expect.objectContaining({ identifier: "RAT-6" }),
     ])
-    expect(issue.nextChild).toEqual(expect.objectContaining({ identifier: "RAT-2" }))
+    expect(issue.nextChild).toMatchObject({ identifier: "RAT-2" })
     expect(issue.url).toBe("https://linear.app/acme/issue/RAT-1/the-map")
     expect(issue.labels).toEqual([label])
     expect(issue.createdAt).toBe("2026-01-01T00:00:00.000Z")
@@ -133,17 +144,20 @@ describe("issue <ref>", () => {
     await runIssueMemory(seed(), ["RAT-1", "--full", "--format", "json"], lines)
 
     const issue = documentOf(lines)
-    expect(issue.relations).toEqual(
-      expect.objectContaining({
-        blocks: [expect.objectContaining({ identifier: "RAT-6" })],
-        blockedBy: [expect.objectContaining({ identifier: "RAT-9" })],
-      }),
+    expect(
+      Option.getOrThrow(Schema.decodeUnknownOption(RelationsRow)(issue.relations)),
+    ).toMatchObject({
+      blocks: [{ identifier: "RAT-6" }],
+      blockedBy: [{ identifier: "RAT-9" }],
+    })
+    const children = Option.getOrThrow(
+      Schema.decodeUnknownOption(Schema.Array(ChildRow))(issue.children),
     )
-    expect(issue.children).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({ identifier: "RAT-2", url: ready.summary.url, labels: [label] }),
-      ]),
-    )
+    expect(children).toContainEqual({
+      identifier: "RAT-2",
+      url: ready.summary.url,
+      labels: [label],
+    })
   })
 
   test("orders the frontier by priority and then createdAt", async () => {

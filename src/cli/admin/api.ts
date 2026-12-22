@@ -1,4 +1,4 @@
-import { Effect, Option, Schema, Stdio, String as Str } from "effect"
+import { Effect, Option, Stdio, String as Str } from "effect"
 import { Flag } from "effect/cli"
 
 import { findWriteOperation } from "@/cli/admin/query"
@@ -7,6 +7,7 @@ import { readStandardInput } from "@/cli/input"
 import { jsonText } from "@/cli/output"
 import { defineCommand, resourceOutput } from "@/cli/spec"
 import { TrackerError } from "@/domain/error"
+import { JsonValue } from "@/domain/json"
 import { LinearGateway } from "@/linear/gateway"
 
 const queryFlag = Flag.String("query").pipe(
@@ -58,7 +59,7 @@ const apiSpec = defineCommand("api", {
         })
       }
       const gateway = yield* LinearGateway
-      const data = yield* gateway.client.execute(query, {}, Schema.Unknown)
+      const data = yield* gateway.client.execute(query, {}, JsonValue)
       return {
         kind: "resource",
         value: { data },

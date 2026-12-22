@@ -6,9 +6,16 @@ import type {
   GraphQLRequest,
 } from "@test/fake-linear/model"
 
-import { inputOf, jsonResponse, stringField } from "@test/fake-linear/model"
+import { decodeVariables, jsonResponse } from "@test/fake-linear/model"
 import { handleProjectMutation } from "@test/fake-linear/project"
 import { Array as Arr, Option, String as Str } from "effect"
+
+import {
+  CreateLabelVariables,
+  TeamCreateVariables,
+  TeamDeleteVariables,
+  TeamUpdateVariables,
+} from "@/linear/variables"
 
 type FakeState = {
   readonly teams: FakeTeam[]
@@ -20,24 +27,21 @@ type FakeState = {
 const handleMutation = (graphql: GraphQLRequest, state: FakeState): Response | undefined => {
   const query = graphql.query
   if (Str.includes("mutation TeamCreate")(query)) {
-    const input = inputOf(graphql.variables)
-    const name = stringField(input, "name")
-    const key = typeof input.key === "string" ? input.key : undefined
-    if (key !== undefined && Arr.some(state.teams, (team) => team.key === key)) {
-      return jsonResponse({ errors: [{ message: `Duplicate team key: ${key}` }] })
+    const { input } = decodeVariables(TeamCreateVariables, graphql.variables)
+    if (input.key !== undefined && Arr.some(state.teams, (team) => team.key === input.key)) {
+      return jsonResponse({ errors: [{ message: `Duplicate team key: ${input.key}` }] })
     }
     const created = {
       id: `00000000-0000-0000-0000-${Str.padStart(12, "0")(String(state.teams.length + 1))}`,
-      key: key ?? "AUTO",
-      name,
-      timezone: typeof input.timezone === "string" ? input.timezone : "America/Los_Angeles",
+      key: input.key ?? "AUTO",
+      name: input.name,
+      timezone: input.timezone ?? "America/Los_Angeles",
     }
     state.teams.push(created)
     return jsonResponse({ data: { teamCreate: { success: true, team: created } } })
   }
   if (Str.includes("mutation TeamUpdate")(query)) {
-    const id = stringField(graphql.variables, "id")
-    const timezone = stringField(inputOf(graphql.variables), "timezone")
+    const { id, input } = decodeVariables(TeamUpdateVariables, graphql.variables)
     const index = Option.getOrElse(
       Arr.findFirstIndex(state.teams, (item) => item.id === id),
       () => -1,
@@ -46,18 +50,17 @@ const handleMutation = (graphql: GraphQLRequest, state: FakeState): Response | u
     if (current === undefined) {
       return jsonResponse({ data: { teamUpdate: { success: false, team: null } } })
     }
-    const updated = { ...current, timezone }
+    const updated = { ...current, timezone: input.timezone }
     state.teams[index] = updated
     return jsonResponse({ data: { teamUpdate: { success: true, team: updated } } })
   }
   if (Str.includes("mutation CreateLabel")(query)) {
-    const input = inputOf(graphql.variables)
-    const name = stringField(input, "name")
+    const { input } = decodeVariables(CreateLabelVariables, graphql.variables)
     const created = {
       id: `label-${state.labels.length + 1}`,
-      name,
-      color: "#5E6AD2",
-      teamId: stringField(input, "teamId"),
+      name: input.name,
+      color: input.color ?? "#5E6AD2",
+      teamId: input.teamId,
     }
     state.labels.push(created)
     return jsonResponse({
@@ -70,7 +73,7 @@ const handleMutation = (graphql: GraphQLRequest, state: FakeState): Response | u
     })
   }
   if (Str.includes("mutation TeamDelete")(query)) {
-    const id = stringField(graphql.variables, "id")
+    const { id } = decodeVariables(TeamDeleteVariables, graphql.variables)
     const index = Option.getOrElse(
       Arr.findFirstIndex(state.teams, (item) => item.id === id),
       () => -1,

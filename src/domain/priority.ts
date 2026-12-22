@@ -97,6 +97,7 @@ export {
   PriorityFromValue,
   PrioritySchema,
   type PriorityValue,
+  PriorityValueSchema,
   priorityValue,
   storedPriority,
 }

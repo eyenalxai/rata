@@ -8,6 +8,7 @@ import { runTest } from "@test/app"
 import { Array as Arr, Result, Schema, String as Str } from "effect"
 
 import { attachmentId, issueId, labelId, projectId, userId } from "@/domain/id"
+import { JsonObject } from "@/domain/json"
 
 const uuid = "5f0c1f2a-3b4c-4d5e-8f90-1234567890ab"
 
@@ -70,7 +71,7 @@ const attachment = {
 
 const RequestBody = Schema.Struct({
   query: Schema.String,
-  variables: Schema.Record(Schema.String, Schema.Unknown),
+  variables: JsonObject,
 })
 type RequestBody = typeof RequestBody.Type
 

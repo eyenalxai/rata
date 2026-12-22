@@ -10,17 +10,20 @@ import { Array as Arr, Option, Order, Schema, Stream } from "effect"
 import type { LinearGatewayShape } from "@/linear/gateway"
 
 import { issueId } from "@/domain/id"
+import { JsonObject } from "@/domain/json"
 
-const recordOf = (value: unknown): Record<string, unknown> =>
-  Option.getOrThrow(Schema.decodeUnknownOption(Schema.Record(Schema.String, Schema.Unknown))(value))
+const recordOf = (value: unknown): JsonObject =>
+  Option.getOrThrow(Schema.decodeUnknownOption(JsonObject)(value))
 
-const resultOf = (lines: readonly string[]): Record<string, unknown> =>
+const resultOf = (lines: readonly string[]): JsonObject =>
   recordOf(recordOf(lastJson(lines)).result)
 
-const itemsOf = (lines: readonly string[], key: string): readonly Record<string, unknown>[] => {
+const itemsOf = (lines: readonly string[], key: string): readonly JsonObject[] => {
   const value = recordOf(lastJson(lines))[key]
   return Arr.isArray(value) ? Arr.map(value, recordOf) : []
 }
+
+const textOf = (value: unknown): string => (typeof value === "string" ? value : "")
 
 const BatchesDocument = Schema.Struct({ batches: Schema.Array(Schema.Array(Schema.String)) })
 
@@ -150,14 +153,17 @@ describe("issue publish", () => {
       dryRun: false,
       snapshot: "2026-01-03T00:00:00.000Z",
     })
-    expect(result.changed).toEqual(
-      expect.arrayContaining(["node:spec", "node:client", "node:cache", "edge:cache:client"]),
+    const changed = Option.getOrThrow(
+      Schema.decodeUnknownOption(Schema.Array(Schema.String))(result.changed),
     )
+    for (const expected of ["node:spec", "node:client", "node:cache", "edge:cache:client"]) {
+      expect(changed).toContainEqual(expected)
+    }
     const nodes = itemsOf(lines, "nodes")
     expect(nodes).toHaveLength(3)
     expect(
       Arr.sort(
-        Arr.map(nodes, (node) => `${String(node.key)}:${String(node.kind)}:${String(node.action)}`),
+        Arr.map(nodes, (node) => `${textOf(node.key)}:${textOf(node.kind)}:${textOf(node.action)}`),
         Order.String,
       ),
     ).toEqual(
@@ -192,14 +198,14 @@ describe("issue publish", () => {
       body: "Client body",
     })
 
-    const specDoc = await readDoc(seedValue, gateway, String(spec?.identifier))
+    const specDoc = await readDoc(seedValue, gateway, textOf(spec?.identifier))
     expect(recordOf(specDoc.parent)).toMatchObject({ identifier: "RAT-1" })
     expect(recordOf(specDoc.state)).toMatchObject({ name: "Todo", type: "unstarted" })
     expect(recordOf(specDoc.assignee)).toMatchObject({ id: viewer.id })
     expect(specDoc.priority).toBe("high")
     expect(specDoc.labels).toEqual([expect.objectContaining({ name: "ready-for-agent" })])
 
-    const cacheDoc = await readDoc(seedValue, gateway, String(cache?.identifier))
+    const cacheDoc = await readDoc(seedValue, gateway, textOf(cache?.identifier))
     expect(recordOf(cacheDoc.parent)).toMatchObject({ identifier: "RAT-1" })
     expect(cacheDoc.priority).toBe("medium")
     expect(cacheDoc.blockedBy).toEqual([
@@ -210,7 +216,7 @@ describe("issue publish", () => {
     const children = Arr.isArray(parentDoc.children) ? Arr.map(parentDoc.children, recordOf) : []
     expect(
       Arr.sort(
-        Arr.map(children, (child) => String(child.identifier)),
+        Arr.map(children, (child) => textOf(child.identifier)),
         Order.String,
       ),
     ).toEqual(
@@ -243,8 +249,8 @@ describe("issue publish", () => {
     expect(secondNode?.identifier).toBeDefined()
     expect(firstNode?.identifier).not.toBe(secondNode?.identifier)
 
-    const firstDoc = await readDoc(seedValue, gateway, String(firstNode?.identifier))
-    const secondDoc = await readDoc(seedValue, gateway, String(secondNode?.identifier))
+    const firstDoc = await readDoc(seedValue, gateway, textOf(firstNode?.identifier))
+    const secondDoc = await readDoc(seedValue, gateway, textOf(secondNode?.identifier))
     expect(recordOf(firstDoc.parent)).toMatchObject({ identifier: "RAT-1" })
     expect(recordOf(secondDoc.parent)).toMatchObject({ identifier: "RAT-1" })
   })
@@ -277,9 +283,9 @@ describe("issue publish", () => {
     expect(ticket?.parent).toBe("epic")
     expect(follow?.parent).toBe("epic")
 
-    const ticketDoc = await readDoc(seedValue, gateway, String(ticket?.identifier))
+    const ticketDoc = await readDoc(seedValue, gateway, textOf(ticket?.identifier))
     expect(recordOf(ticketDoc.parent)).toMatchObject({ identifier: epic?.identifier })
-    const followDoc = await readDoc(seedValue, gateway, String(follow?.identifier))
+    const followDoc = await readDoc(seedValue, gateway, textOf(follow?.identifier))
     expect(recordOf(followDoc.parent)).toMatchObject({ identifier: epic?.identifier })
     expect(followDoc.blockedBy).toEqual([
       expect.objectContaining({ identifier: ticket?.identifier }),
@@ -308,7 +314,7 @@ describe("issue publish", () => {
     expect(itemsOf(lines, "edges")).toEqual([
       expect.objectContaining({ from: "RAT-9", to: "ticket", action: "created" }),
     ])
-    const ticketDoc = await readDoc(seedValue, gateway, String(ticket?.identifier))
+    const ticketDoc = await readDoc(seedValue, gateway, textOf(ticket?.identifier))
     expect(recordOf(ticketDoc.parent)).toMatchObject({ identifier: "RAT-1" })
     expect(ticketDoc.blockedBy).toEqual([expect.objectContaining({ identifier: "RAT-9" })])
   })
@@ -324,7 +330,7 @@ describe("issue publish", () => {
     expect(resultOf(second)).toMatchObject({ status: "updated", changed: ["edge:spec:client"] })
     expect(
       Arr.sort(
-        Arr.map(itemsOf(second, "nodes"), (node) => `${String(node.key)}:${String(node.action)}`),
+        Arr.map(itemsOf(second, "nodes"), (node) => `${textOf(node.key)}:${textOf(node.action)}`),
         Order.String,
       ),
     ).toEqual(Arr.sort(["spec:reused", "client:reused", "cache:reused"], Order.String))
@@ -335,15 +341,20 @@ describe("issue publish", () => {
       Arr.sort(
         Arr.map(
           itemsOf(second, "edges"),
-          (edge) => `${String(edge.from)}->${String(edge.to)}:${String(edge.action)}`,
+          (edge) => `${textOf(edge.from)}->${textOf(edge.to)}:${textOf(edge.action)}`,
         ),
         Order.String,
       ),
     ).toEqual(Arr.sort(["client->cache:skipped", "client->spec:created"], Order.String))
 
-    expect(resultOf(second).actions).toContainEqual(
-      expect.objectContaining({ action: "reuse", target: "spec", status: "skipped" }),
+    const actions = Option.getOrThrow(
+      Schema.decodeUnknownOption(
+        Schema.Array(
+          Schema.Struct({ action: Schema.String, target: Schema.String, status: Schema.String }),
+        ),
+      )(resultOf(second).actions),
     )
+    expect(actions).toContainEqual({ action: "reuse", target: "spec", status: "skipped" })
 
     const { lines: third } = await runPublish(seedValue, gateway, retryDocument(true))
     expect(resultOf(third)).toMatchObject({ status: "skipped", changed: [] })
@@ -573,7 +584,7 @@ describe("issue publish", () => {
     const spec = Option.getOrUndefined(
       Arr.findFirst(itemsOf(lines, "nodes"), (node) => node.key === "spec"),
     )
-    const specDoc = await readDoc(seedValue, gateway, String(spec?.identifier))
+    const specDoc = await readDoc(seedValue, gateway, textOf(spec?.identifier))
     expect(recordOf(specDoc.parent)).toMatchObject({ identifier: "RAT-1" })
   })
 
@@ -612,7 +623,7 @@ describe("issue publish", () => {
     const spec = Option.getOrUndefined(
       Arr.findFirst(itemsOf(lines, "nodes"), (node) => node.key === "spec"),
     )
-    const specDoc = await readDoc(seedValue, gateway, String(spec?.identifier))
+    const specDoc = await readDoc(seedValue, gateway, textOf(spec?.identifier))
     expect(recordOf(specDoc.parent)).toMatchObject({ identifier: "RAT-1" })
   })
 
@@ -691,7 +702,7 @@ describe("issue publish", () => {
     expect(exit.code).toBe(0)
     expect(task).toMatchObject({ assignee: memberId })
     expect(
-      recordOf((await readDoc(seedValue, gateway, String(task?.identifier))).assignee),
+      recordOf((await readDoc(seedValue, gateway, textOf(task?.identifier))).assignee),
     ).toMatchObject({ id: memberId })
   })
 

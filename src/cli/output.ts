@@ -3,15 +3,17 @@ import { Flag, GlobalFlag } from "effect/cli"
 
 import type { CliExit } from "@/cli/spec"
 import type { ErrorCode } from "@/domain/error"
+import type { JsonObject } from "@/domain/json"
 
 import { exitCodeOf, toTrackerError } from "@/cli/error-report"
 import { TrackerError } from "@/domain/error"
+import { JsonValue } from "@/domain/json"
 
-const jsonOutput = Schema.fromJsonString(Schema.Unknown, { space: 2 })
+const jsonOutput = Schema.fromJsonString(JsonValue, { space: 2 })
 const defectJson = Schema.Defect()
 
 const jsonText = (value: unknown): Effect.Effect<string, TrackerError> =>
-  Schema.encodeEffect(jsonOutput)(value).pipe(
+  Schema.encodeUnknownEffect(jsonOutput)(value).pipe(
     Effect.mapError(
       () =>
         new TrackerError({
@@ -34,9 +36,9 @@ const dryRunFlag = Flag.Boolean("dry-run").pipe(
   Flag.withDefault(false),
 )
 
-const encodeCause = (cause: unknown) => {
+const encodeCause = (cause: unknown): JsonValue => {
   const encoded = Schema.encodeResult(defectJson)(cause)
-  return Result.isSuccess(encoded) ? encoded.success : cause
+  return Result.isSuccess(encoded) ? encoded.success : String(cause)
 }
 
 const errorLike = (
@@ -44,23 +46,8 @@ const errorLike = (
 ): error is { readonly message: string; readonly cause?: unknown } =>
   Predicate.isObject(error) && Predicate.isString(error.message)
 
-const debugValue = (error: unknown): object => {
-  if (!errorLike(error)) {
-    return { error }
-  }
-  if (error.cause === undefined) {
-    return error
-  }
-  // The JSON encoder reads Error fields through the prototype chain.
-  // A spread would drop the non-enumerable message and cause.
-  const value: object = {}
-  Object.setPrototypeOf(value, error)
-  Object.assign(value, { cause: encodeCause(error.cause) })
-  return value
-}
-
 const debugText = (error: unknown): string => {
-  const encoded = Schema.encodeResult(jsonOutput)(debugValue(error))
+  const encoded = Schema.encodeResult(jsonOutput)(encodeCause(error))
   if (Result.isSuccess(encoded)) {
     return encoded.success
   }
@@ -71,7 +58,7 @@ const fallbackErrorJson =
   '{"error":{"code":"internal","message":"Could not serialize the error.","hint":null}}'
 
 const errorJsonText = (value: unknown): string => {
-  const encoded = Schema.encodeResult(jsonOutput)(value)
+  const encoded = Schema.encodeUnknownResult(jsonOutput)(value)
   return Result.isSuccess(encoded) ? encoded.success : fallbackErrorJson
 }
 
@@ -93,13 +80,13 @@ const writeTrackerError = (
   options: {
     readonly debug?: boolean
     readonly cause?: unknown
-    readonly extra?: Readonly<Record<string, unknown>>
+    readonly extra?: JsonObject
   } = {},
 ): Effect.Effect<CliExit> =>
   Effect.gen(function* writeErrorReport() {
     const lines = yield* Effect.sync(() => {
       if (json) {
-        const details: Readonly<Record<string, unknown>> = {
+        const details: JsonObject = {
           ...report.details,
           ...(options.debug === true ? { cause: encodeCause(options.cause ?? report) } : null),
         }
@@ -134,7 +121,7 @@ const writeTrackerError = (
 const reportTrackerError = (
   report: TrackerError,
   json: boolean,
-  extra?: Readonly<Record<string, unknown>>,
+  extra?: JsonObject,
 ): Effect.Effect<CliExit> =>
   Effect.gen(function* reportTrackerFailure() {
     const debug = yield* debugEnabled

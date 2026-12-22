@@ -1,7 +1,14 @@
 import type { FakeProject, GraphQLRequest } from "@test/fake-linear/model"
 
-import { inputOf, jsonResponse, paginate, stringField } from "@test/fake-linear/model"
+import { decodeVariables, jsonResponse, paginate } from "@test/fake-linear/model"
 import { Array as Arr, Option, String as Str } from "effect"
+
+import {
+  ProjectByIdVariables,
+  ProjectCreateVariables,
+  ProjectIdVariables,
+  ProjectListVariables,
+} from "@/linear/variables"
 
 const withTrashed = (project: FakeProject) => ({
   ...project,
@@ -13,10 +20,10 @@ const handleProjectMutation = (
   projects: FakeProject[],
 ): Response | undefined => {
   if (Str.includes("mutation ProjectCreate")(graphql.query)) {
-    const input = inputOf(graphql.variables)
+    const { input } = decodeVariables(ProjectCreateVariables, graphql.variables)
     const created: FakeProject = {
       id: `project-${projects.length + 1}`,
-      name: stringField(input, "name"),
+      name: input.name,
       progress: 0,
       status: { name: "Backlog" },
     }
@@ -26,7 +33,7 @@ const handleProjectMutation = (
     })
   }
   if (Str.includes("mutation ProjectDelete")(graphql.query)) {
-    const id = stringField(graphql.variables, "id")
+    const { id } = decodeVariables(ProjectIdVariables, graphql.variables)
     const index = Option.getOrElse(
       Arr.findFirstIndex(projects, (item) => item.id === id),
       () => -1,
@@ -42,7 +49,7 @@ const handleProjectMutation = (
     })
   }
   if (Str.includes("mutation ProjectUnarchive")(graphql.query)) {
-    const id = stringField(graphql.variables, "id")
+    const { id } = decodeVariables(ProjectIdVariables, graphql.variables)
     const index = Option.getOrElse(
       Arr.findFirstIndex(projects, (item) => item.id === id),
       () => -1,
@@ -65,20 +72,20 @@ const handleProjectQuery = (
   projects: readonly FakeProject[],
 ): Response | undefined => {
   if (Str.includes("query Projects")(graphql.query)) {
-    const includeArchived = graphql.variables.includeArchived === true
+    const variables = decodeVariables(ProjectListVariables, graphql.variables)
     const visible = Arr.map(
-      Arr.filter(projects, (project) => includeArchived || project.trashed !== true),
+      Arr.filter(projects, (project) => variables.includeArchived || project.trashed !== true),
       withTrashed,
     )
-    return jsonResponse({ data: { projects: paginate(visible, graphql.variables) } })
+    return jsonResponse({ data: { projects: paginate(visible, variables) } })
   }
   if (Str.includes("query ProjectById")(graphql.query)) {
-    const id = graphql.variables.id
-    const includeArchived = graphql.variables.includeArchived === true
+    const variables = decodeVariables(ProjectByIdVariables, graphql.variables)
     const nodes = Arr.map(
       Arr.filter(
         projects,
-        (project) => project.id === id && (includeArchived || project.trashed !== true),
+        (project) =>
+          project.id === variables.id && (variables.includeArchived || project.trashed !== true),
       ),
       withTrashed,
     )

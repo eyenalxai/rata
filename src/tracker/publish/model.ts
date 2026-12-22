@@ -2,11 +2,13 @@ import type { Effect } from "effect"
 
 import type { ResolvedContext } from "@/context/model"
 import type { TrackerError } from "@/domain/error"
-import type { TeamId } from "@/domain/id"
+import type { IssueId, TeamId } from "@/domain/id"
+import type { JsonObject } from "@/domain/json"
 import type { PlanStatus, WriteAction } from "@/domain/plan"
 import type { Priority } from "@/domain/priority"
 import type { PublishDocument, PublishKind } from "@/domain/publish"
 import type { LinearGatewayShape } from "@/linear/gateway"
+import type { IssueCreateInput } from "@/linear/input"
 import type { IssueSummary } from "@/tracker/model"
 import type { IssueWriteFailure } from "@/tracker/write/model"
 import type { IssuePublishStack } from "@/tracker/write/stack"
@@ -31,7 +33,7 @@ type PublishNodePlanBase = {
 type PublishCreateNodePlan = PublishNodePlanBase & {
   readonly action: "create"
   readonly existing: null
-  readonly input: Readonly<Record<string, unknown>>
+  readonly input: IssueCreateInput
 }
 
 type PublishReuseNodePlan = PublishNodePlanBase & {
@@ -50,8 +52,8 @@ type PublishEdgeBase = {
 type PublishEdgePlanAction = "create" | "skip"
 
 type PublishEdgePlan = PublishEdgeBase & {
-  readonly fromId: string
-  readonly toId: string
+  readonly fromId: IssueId
+  readonly toId: IssueId
   readonly action: PublishEdgePlanAction
 }
 
@@ -97,7 +99,7 @@ type FailedPublishAction = {
   readonly action: "create" | "link"
   readonly target: string
   readonly status: "failed"
-  readonly changes: Readonly<Record<string, unknown>>
+  readonly changes: JsonObject
 }
 
 type PublishResultBase = {

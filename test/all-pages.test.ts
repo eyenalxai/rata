@@ -6,6 +6,7 @@ import { describe, expect, test } from "bun:test"
 import { Array as Arr, Option, Schema, String as Str } from "effect"
 
 import { issueId, labelId, projectId, teamId, userId } from "@/domain/id"
+import { JsonObject } from "@/domain/json"
 import { Viewer } from "@/linear/decode/viewer"
 
 const viewer = Option.getOrThrow(Schema.decodeOption(Viewer)(defaultViewer))
@@ -82,7 +83,7 @@ const syntheticPageInfo = { hasNextPage: false, endCursor: null }
 
 const IssuePageDocument = Schema.Struct({
   issues: Schema.Array(Schema.Struct({ identifier: Schema.String })),
-  pageInfo: Schema.Unknown,
+  pageInfo: JsonObject,
 })
 
 const pageDocumentOf = (lines: readonly string[]) =>

@@ -6,7 +6,13 @@ import type { Connection, PageOptions } from "@/linear/connection"
 import type { Team, TeamDetail } from "@/linear/decode/team"
 import type { LinearApiError } from "@/linear/errors"
 import type { LinearGatewayShape } from "@/linear/gateway"
+import type { TeamCreateInput } from "@/linear/input"
 import type { MutationRunner } from "@/linear/mutation"
+import type {
+  TeamCreateVariables,
+  TeamDeleteVariables,
+  TeamUpdateVariables,
+} from "@/linear/variables"
 
 import { teamCreateMutation, teamDeleteMutation, teamUpdateMutation } from "@/api/team/queries"
 import { isUuid, teamId } from "@/domain/id"
@@ -118,21 +124,21 @@ const makeTeamOperations = (
   })
 
   const create = Effect.fn("TeamService.create")(function* createTeam(options: TeamCreateOptions) {
-    const input: Record<string, unknown> = { name: options.name }
-    if (options.key !== undefined) {
-      input.key = options.key
+    const input: TeamCreateInput = {
+      name: options.name,
+      ...(options.key === undefined ? null : { key: options.key }),
+      ...(options.description === undefined ? null : { description: options.description }),
+      ...(options.timezone === undefined ? null : { timezone: options.timezone }),
     }
-    if (options.description !== undefined) {
-      input.description = options.description
-    }
-    if (options.timezone !== undefined) {
-      input.timezone = options.timezone
-    }
-    const variables: Record<string, unknown> = { input }
-    if (options.copySettingsFrom !== undefined) {
-      variables.copySettingsFromTeamId = isUuid(options.copySettingsFrom)
-        ? options.copySettingsFrom
-        : (yield* byKey(options.copySettingsFrom)).id
+    const copySettingsFromTeamId =
+      options.copySettingsFrom === undefined
+        ? undefined
+        : isUuid(options.copySettingsFrom)
+          ? teamId(options.copySettingsFrom)
+          : (yield* byKey(options.copySettingsFrom)).id
+    const variables: TeamCreateVariables = {
+      input,
+      ...(copySettingsFromTeamId === undefined ? null : { copySettingsFromTeamId }),
     }
     return yield* mutations.run({
       document: teamCreateMutation,
@@ -149,7 +155,7 @@ const makeTeamOperations = (
   ) {
     return yield* mutations.run({
       document: teamUpdateMutation,
-      variables: { id: team.id, input: { timezone } },
+      variables: { id: team.id, input: { timezone } } satisfies TeamUpdateVariables,
       response: Schema.Struct({ teamUpdate: TeamWritePayload }),
       select: (payload) => mutationValue(payload.teamUpdate.success, payload.teamUpdate.team),
       message: `Linear did not update the timezone of the team ${team.key}.`,
@@ -159,7 +165,7 @@ const makeTeamOperations = (
   const deleteTeam = Effect.fn("TeamService.delete")(function* deleteTeam(team: Team) {
     const entityId = yield* mutations.run({
       document: teamDeleteMutation,
-      variables: { id: team.id },
+      variables: { id: team.id } satisfies TeamDeleteVariables,
       response: Schema.Struct({ teamDelete: DeletePayload }),
       select: (payload) => mutationValue(payload.teamDelete.success, payload.teamDelete.entityId),
       message: `Linear did not delete the team ${team.key}.`,

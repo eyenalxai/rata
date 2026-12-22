@@ -6,14 +6,15 @@ import type { PublishNode } from "@/domain/publish"
 import type { PublishDependencies, PublishPlanError } from "@/tracker/publish/model"
 
 import { TrackerError } from "@/domain/error"
+import { issueId } from "@/domain/id"
 import { parseIssueRef } from "@/domain/issue-ref"
 import { publishUuid } from "@/domain/publish"
 
 type DraftNode = {
   readonly node: PublishNode
-  readonly id: string
+  readonly id: IssueId
   readonly parent: string | null
-  readonly parentId: string | null
+  readonly parentId: IssueId | null
 }
 
 const toIssueRef = (value: string): Effect.Effect<IssueRef> =>
@@ -96,7 +97,7 @@ const draftNodes = Effect.fn("IssuePublish.draftNodes")(function* draftPublishNo
       })
     }
     const parent = node.parent ?? documentParent ?? null
-    let parentId: string | null = null
+    let parentId: IssueId | null = null
     if (parent !== null) {
       if (keys.has(parent)) {
         const resolved = drafts.get(parent)
@@ -122,7 +123,7 @@ const draftNodes = Effect.fn("IssuePublish.draftNodes")(function* draftPublishNo
     }
     drafts.set(key, {
       node,
-      id: publishUuid({ parentId, teamId, key }),
+      id: issueId(publishUuid({ parentId, teamId, key })),
       parent,
       parentId,
     })

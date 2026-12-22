@@ -1,12 +1,11 @@
 import { Array as Arr, Order, Record as Rec, Result } from "effect"
 
 import type { FieldPath, FieldShape, FieldShapeFields } from "@/cli/field/shape"
+import type { JsonObject, JsonValue } from "@/domain/json"
 
 import { FieldSelectionError } from "@/cli/field/error"
 import { scalarField } from "@/cli/field/shape"
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null && !Arr.isArray(value)
+import { isJsonArray, isJsonObject, isJsonValue } from "@/domain/json"
 
 const unknownPath = (path: FieldPath, fields: FieldShapeFields): FieldSelectionError => {
   const validPaths = Arr.sort(Rec.keys(fields), Order.String)
@@ -114,23 +113,23 @@ const crossesArray = (shape: FieldShape, path: FieldPath): boolean => {
 
 type Selector = (
   shape: FieldShape,
-  value: unknown,
+  value: JsonValue,
   paths: readonly FieldPath[],
-) => Result.Result<unknown, FieldSelectionError>
+) => Result.Result<JsonValue, FieldSelectionError>
 
 const selectArrayValue = (
   itemsShape: FieldShape,
-  value: readonly unknown[],
+  value: readonly JsonValue[],
   paths: readonly FieldPath[],
   select: Selector,
-): Result.Result<unknown[], FieldSelectionError> => {
+): Result.Result<readonly JsonValue[], FieldSelectionError> => {
   const path = paths[0]
   const flatten =
     paths.length === 1 &&
     path !== undefined &&
     shapeAt(itemsShape, path).kind === "scalar" &&
     !crossesArray(itemsShape, path)
-  const selected: unknown[] = []
+  const selected: JsonValue[] = []
   for (const item of value) {
     const projected = select(itemsShape, item, paths)
     if (Result.isFailure(projected)) {
@@ -139,11 +138,16 @@ const selectArrayValue = (
     let leaf = projected.success
     if (flatten && path !== undefined) {
       for (const key of path) {
-        if (!isRecord(leaf) || !Rec.has(leaf, key)) {
+        if (!isJsonObject(leaf)) {
           leaf = null
           break
         }
-        leaf = leaf[key]
+        const next = leaf[key]
+        if (next === undefined) {
+          leaf = null
+          break
+        }
+        leaf = next
       }
     }
     selected.push(leaf)
@@ -153,10 +157,10 @@ const selectArrayValue = (
 
 const selectObjectValue = (
   fields: FieldShapeFields,
-  value: Record<string, unknown>,
+  value: JsonObject,
   paths: readonly FieldPath[],
   select: Selector,
-): Result.Result<Record<string, unknown>, FieldSelectionError> => {
+): Result.Result<JsonObject, FieldSelectionError> => {
   const groups = new Map<string, FieldPath[]>()
   for (const path of paths) {
     const key = path[0]
@@ -170,10 +174,13 @@ const selectObjectValue = (
       tails.push(path.slice(1))
     }
   }
-  const selected: Record<string, unknown> = {}
+  const selected: Record<string, JsonValue> = {}
   for (const [key, tails] of groups) {
     if (Arr.some(tails, (tail) => tail.length === 0)) {
-      selected[key] = value[key]
+      const fieldValue = value[key]
+      if (fieldValue !== undefined) {
+        selected[key] = fieldValue
+      }
       continue
     }
     const child = value[key]
@@ -194,16 +201,16 @@ const selectValue: Selector = (shape, value, paths) => {
   if (Arr.some(paths, (path) => path.length === 0)) {
     return Result.succeed(value)
   }
-  if (value === null || value === undefined) {
+  if (value === null) {
     return Result.succeed(null)
   }
   if (shape.kind === "array") {
-    return Arr.isArray(value)
+    return isJsonArray(value)
       ? selectArrayValue(shape.items, value, paths, selectValue)
       : Result.succeed(null)
   }
   if (shape.kind === "object") {
-    return isRecord(value)
+    return isJsonObject(value)
       ? selectObjectValue(shape.fields, value, paths, selectValue)
       : Result.succeed(null)
   }
@@ -214,26 +221,26 @@ const selectFields = (
   shape: FieldShape,
   value: unknown,
   paths: readonly FieldPath[],
-): Result.Result<unknown, FieldSelectionError> => {
+): Result.Result<JsonValue, FieldSelectionError> => {
   const valid = validateFieldPaths(shape, paths)
   if (Result.isFailure(valid)) {
-    return valid
+    return Result.fail(valid.failure)
   }
-  return selectValue(shape, value, paths)
+  return selectValue(shape, isJsonValue(value) ? value : null, paths)
 }
 
 const selectValues = (
   shape: FieldShape,
   values: readonly unknown[],
   paths: readonly FieldPath[],
-): Result.Result<unknown[], FieldSelectionError> => {
+): Result.Result<readonly JsonValue[], FieldSelectionError> => {
   const valid = validateFieldPaths(shape, paths)
   if (Result.isFailure(valid)) {
     return Result.fail(valid.failure)
   }
-  const selected: unknown[] = []
+  const selected: JsonValue[] = []
   for (const value of values) {
-    const item = selectValue(shape, value, paths)
+    const item = selectValue(shape, isJsonValue(value) ? value : null, paths)
     if (Result.isFailure(item)) {
       return Result.fail(item.failure)
     }

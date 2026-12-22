@@ -9,6 +9,7 @@ import { Array as Arr, Effect, Option, Schema } from "effect"
 
 import { TeamService } from "@/api/team"
 import { labelId, teamId, userId, workflowStateId } from "@/domain/id"
+import { JsonObject } from "@/domain/json"
 import { Viewer } from "@/linear/decode/viewer"
 
 const viewer = Option.getOrThrow(Schema.decodeOption(Viewer)(defaultViewer))
@@ -69,10 +70,10 @@ const seed: MemorySeed = { viewer, teams: [team], labels }
 
 const TeamDocument = Schema.Struct({
   key: Schema.String,
-  states: Schema.Array(Schema.Unknown),
-  labels: Schema.Array(Schema.Unknown),
-  members: Schema.Array(Schema.Unknown),
-  priorities: Schema.Array(Schema.Unknown),
+  states: Schema.Array(JsonObject),
+  labels: Schema.Array(JsonObject),
+  members: Schema.Array(JsonObject),
+  priorities: Schema.Array(JsonObject),
 })
 
 const ErrorEnvelope = Schema.Struct({

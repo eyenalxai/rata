@@ -4,6 +4,11 @@ import type { IssueId } from "@/domain/id"
 import type { IssueRef } from "@/domain/issue-ref"
 import type { RelationKind } from "@/domain/relation"
 import type { LinearClientShape } from "@/linear/client"
+import type {
+  IssueRefsVariables,
+  IssueRelationsVariables,
+  IssueRelationsWithInverseVariables,
+} from "@/linear/variables"
 import type { IssueRelationChanges, ResolvedRelationTarget } from "@/tracker/write/model"
 
 import { isUuid, issueId as asIssueId } from "@/domain/id"
@@ -67,7 +72,11 @@ const makeRelationResolvers = ({ client }: RelationResolverDependencies) => {
         client
           .execute(
             issueRefsQuery,
-            { filter: { id: { in: [...new Set(unresolved)] } }, first: pageSize, after },
+            {
+              filter: { id: { in: [...new Set(unresolved)] } },
+              first: pageSize,
+              after,
+            } satisfies IssueRefsVariables,
             IssueRefsResponse,
           )
           .pipe(Effect.map((data) => data.issues)),
@@ -116,19 +125,23 @@ const makeRelationResolvers = ({ client }: RelationResolverDependencies) => {
   ) {
     const combined = yield* client.execute(
       relationsWithInverseQuery,
-      { id: issueId, first: pageSize },
+      { id: issueId, first: pageSize } satisfies IssueRelationsWithInverseVariables,
       RelationsWithInverseResponse,
     )
     const outgoing = yield* collectPages(combined.issue.relations, (after) =>
       client
-        .execute(relationsQuery, { id: issueId, first: pageSize, after }, RelationsResponse)
+        .execute(
+          relationsQuery,
+          { id: issueId, first: pageSize, after } satisfies IssueRelationsVariables,
+          RelationsResponse,
+        )
         .pipe(Effect.map((page) => page.issue.relations)),
     )
     const incoming = yield* collectPages(combined.issue.inverseRelations, (after) =>
       client
         .execute(
           inverseRelationsQuery,
-          { id: issueId, first: pageSize, after },
+          { id: issueId, first: pageSize, after } satisfies IssueRelationsVariables,
           InverseRelationsResponse,
         )
         .pipe(Effect.map((page) => page.issue.inverseRelations)),

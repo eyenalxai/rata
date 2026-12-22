@@ -1,6 +1,7 @@
 import { Array as Arr, Predicate, Record as Rec, Schema } from "effect"
 
 import type { CodedError, ErrorCode } from "@/domain/error"
+import type { JsonObject } from "@/domain/json"
 
 import { CodedError as CodedErrorSchema, TrackerError } from "@/domain/error"
 
@@ -129,7 +130,7 @@ const hintOf = (error: CodedError): string | null => {
   return build === undefined ? null : build(error)
 }
 
-const detailsOf = (error: CodedError): Readonly<Record<string, unknown>> | undefined => {
+const detailsOf = (error: CodedError): JsonObject | undefined => {
   if (error._tag === "SectionBatchError") {
     const lines = numberArrayField(error, "lines") ?? []
     return lines.length === 0 ? undefined : { lines }
@@ -142,11 +143,7 @@ const detailsOf = (error: CodedError): Readonly<Record<string, unknown>> | undef
   return undefined
 }
 
-const report = (
-  error: CodedError,
-  hint: string | null,
-  details?: Readonly<Record<string, unknown>>,
-): TrackerError => {
+const report = (error: CodedError, hint: string | null, details?: JsonObject): TrackerError => {
   const source: unknown = error
   const retryAfter = Predicate.isObject(source) ? source.retryAfterSeconds : undefined
   return new TrackerError({

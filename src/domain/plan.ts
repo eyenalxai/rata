@@ -1,5 +1,7 @@
 import { Schema } from "effect"
 
+import { JsonObject } from "@/domain/json"
+
 const writeActionNames = [
   "update-fields",
   "update-sections",
@@ -30,7 +32,7 @@ const WriteAction = Schema.Struct({
   action: WriteActionNameSchema,
   target: Schema.String,
   status: PlanStatusSchema,
-  changes: Schema.Record(Schema.String, Schema.Unknown),
+  changes: JsonObject,
 })
 type WriteAction = typeof WriteAction.Type
 

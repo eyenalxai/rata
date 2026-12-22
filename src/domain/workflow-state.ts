@@ -53,6 +53,7 @@ export {
   type StateType,
   stateByName,
   stateByType,
+  StateTypeSchema,
   stateTypes,
   WorkflowState,
   WorkflowStateNode,

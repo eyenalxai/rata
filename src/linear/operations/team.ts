@@ -4,8 +4,17 @@ import type { LinearClientShape } from "@/linear/client"
 import type { Connection, PageOptions } from "@/linear/connection"
 import type { Team, TeamDetail } from "@/linear/decode/team"
 import type { LinearApiError } from "@/linear/errors"
+import type {
+  TeamByIdVariables,
+  TeamByKeyVariables,
+  TeamByNameVariables,
+  TeamLabelsVariables,
+  TeamMembersVariables,
+  TeamStatesVariables,
+  TeamsVariables,
+} from "@/linear/variables"
 
-import { isUuid } from "@/domain/id"
+import { isUuid, teamId } from "@/domain/id"
 import { collectConnection, pageOrDrain, pageSize } from "@/linear/connection"
 import {
   TeamConnection,
@@ -32,6 +41,11 @@ type TeamIdentity = {
   readonly timezone: string
 }
 
+type TeamLookupVariables =
+  | Pick<TeamByIdVariables, "id">
+  | Pick<TeamByKeyVariables, "key">
+  | Pick<TeamByNameVariables, "name">
+
 type TeamReadOperations = {
   readonly list: (options: PageOptions) => Effect.Effect<Connection<Team>, LinearApiError>
   readonly byKey: (ref: string) => Effect.Effect<Team | undefined, LinearApiError>
@@ -45,7 +59,7 @@ const makeTeamOperations = (execute: LinearClientShape["execute"]): TeamReadOper
     const fetchPage = (after: string | null) =>
       execute(
         teamsQuery,
-        { first: options.limit, after },
+        { first: options.limit, after } satisfies TeamsVariables,
         Schema.Struct({ teams: TeamConnection }),
       ).pipe(Effect.map((data) => data.teams))
     return yield* pageOrDrain(fetchPage, options)
@@ -53,7 +67,7 @@ const makeTeamOperations = (execute: LinearClientShape["execute"]): TeamReadOper
 
   const lookup = Effect.fn("LinearTeam.lookup")(function* lookupTeam(
     query: string,
-    variables: Record<string, unknown>,
+    variables: TeamLookupVariables,
   ) {
     const teams = yield* collectConnection((after) =>
       execute(
@@ -67,7 +81,8 @@ const makeTeamOperations = (execute: LinearClientShape["execute"]): TeamReadOper
 
   const byKey = Effect.fn("LinearTeam.byKey")(function* findTeamByKey(ref: string) {
     const byId = isUuid(ref)
-    return yield* lookup(byId ? teamByIdQuery : teamByKeyQuery, byId ? { id: ref } : { key: ref })
+    const variables: TeamLookupVariables = byId ? { id: teamId(ref) } : { key: ref }
+    return yield* lookup(byId ? teamByIdQuery : teamByKeyQuery, variables)
   })
 
   const byName = Effect.fn("LinearTeam.byName")(function* findTeamByName(name: string) {
@@ -82,21 +97,21 @@ const makeTeamOperations = (execute: LinearClientShape["execute"]): TeamReadOper
     const states = yield* collectConnection((after) =>
       execute(
         teamStatesQuery,
-        { teamId: team.id, first: pageSize, after },
+        { teamId: team.id, first: pageSize, after } satisfies TeamStatesVariables,
         Schema.Struct({ team: Schema.Struct({ states: TeamStateConnection }) }),
       ).pipe(Effect.map((data) => data.team.states)),
     )
     const labels = yield* collectConnection((after) =>
       execute(
         teamLabelsQuery,
-        { teamId: team.id, first: pageSize, after },
+        { teamId: team.id, first: pageSize, after } satisfies TeamLabelsVariables,
         Schema.Struct({ issueLabels: TeamLabelConnection }),
       ).pipe(Effect.map((data) => data.issueLabels)),
     )
     const members = yield* collectConnection((after) =>
       execute(
         teamMembersQuery,
-        { teamId: team.id, first: pageSize, after },
+        { teamId: team.id, first: pageSize, after } satisfies TeamMembersVariables,
         Schema.Struct({ team: Schema.Struct({ members: TeamMemberConnection }) }),
       ).pipe(Effect.map((data) => data.team.members)),
     )

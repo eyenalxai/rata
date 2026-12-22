@@ -2,13 +2,12 @@ import { Option, Result, Schema, String as Str } from "effect"
 
 import type { RepoConfig } from "@/config/repo/model"
 import type { TeamId } from "@/domain/id"
+import type { JsonObject } from "@/domain/json"
 
 import { UuidTeamId } from "@/domain/id"
 import { priorityFromStored } from "@/domain/priority"
 
 const DefaultLabelsJson = Schema.fromJsonString(Schema.Array(Schema.String))
-
-type StoredRepository = Readonly<Record<string, unknown>>
 
 type RepoConfigDecodeError = {
   readonly message: string
@@ -73,7 +72,7 @@ const storedLabels = (
 }
 
 const decodeStoredRepository = (
-  row: StoredRepository,
+  row: JsonObject,
 ): Result.Result<RepoConfig, RepoConfigDecodeError> => {
   const team = decodeStringField("team", row.team)
   if (Result.isFailure(team)) {

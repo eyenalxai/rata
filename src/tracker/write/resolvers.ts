@@ -2,6 +2,7 @@ import { Array as Arr, Effect } from "effect"
 
 import type { ResolvedContext } from "@/context/model"
 import type { IssueId, LabelId, ProjectId } from "@/domain/id"
+import type { IssueLabelVariables } from "@/linear/variables"
 import type { ResolvedAssignee } from "@/tracker/assignee"
 import type {
   IssueWriteFailure,
@@ -49,7 +50,7 @@ const makeIssueWriteResolvers = ({
     return yield* mutations
       .run({
         document: addLabelMutation,
-        variables: { id: issueId, labelId },
+        variables: { id: issueId, labelId } satisfies IssueLabelVariables,
         response: AddLabelResponse,
         select: (data) => mutationValue(data.issueAddLabel.success, data.issueAddLabel.issue),
         message: "Linear did not add the label.",
@@ -64,7 +65,7 @@ const makeIssueWriteResolvers = ({
     return yield* mutations
       .run({
         document: removeLabelMutation,
-        variables: { id: issueId, labelId },
+        variables: { id: issueId, labelId } satisfies IssueLabelVariables,
         response: RemoveLabelResponse,
         select: (data) => mutationValue(data.issueRemoveLabel.success, data.issueRemoveLabel.issue),
         message: "Linear did not remove the label.",

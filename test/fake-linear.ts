@@ -11,6 +11,7 @@ import type {
 import type { FakeState } from "@test/fake-linear/mutation"
 
 import {
+  decodeVariables,
   defaultPriorities,
   defaultViewer,
   jsonResponse,
@@ -20,6 +21,18 @@ import {
 import { handleMutation } from "@test/fake-linear/mutation"
 import { handleProjectQuery } from "@test/fake-linear/project"
 import { Array as Arr, Option, Record as Rec, String as Str } from "effect"
+
+import {
+  LabelListVariables,
+  TeamByIdVariables,
+  TeamByKeyVariables,
+  TeamByNameVariables,
+  TeamLabelsVariables,
+  TeamMembersVariables,
+  TeamStatesVariables,
+  TeamsVariables,
+  UserByIdVariables,
+} from "@/linear/variables"
 
 const handleQuery = (
   graphql: GraphQLRequest,
@@ -31,65 +44,70 @@ const handleQuery = (
     return jsonResponse({ data: { viewer } })
   }
   if (Str.includes("query TeamById")(query)) {
-    const id = graphql.variables.id
+    const variables = decodeVariables(TeamByIdVariables, graphql.variables)
     return jsonResponse({
       data: {
         teams: paginate(
-          Arr.filter(state.teams, (item) => item.id === id),
-          graphql.variables,
+          Arr.filter(state.teams, (item) => item.id === variables.id),
+          variables,
         ),
       },
     })
   }
   if (Str.includes("query TeamByKey")(query)) {
-    const key = graphql.variables.key
+    const variables = decodeVariables(TeamByKeyVariables, graphql.variables)
     return jsonResponse({
       data: {
         teams: paginate(
-          Arr.filter(state.teams, (item) => item.key === key),
-          graphql.variables,
+          Arr.filter(state.teams, (item) => item.key === variables.key),
+          variables,
         ),
       },
     })
   }
   if (Str.includes("query TeamByName")(query)) {
-    const name = graphql.variables.name
+    const variables = decodeVariables(TeamByNameVariables, graphql.variables)
     return jsonResponse({
       data: {
         teams: paginate(
           Arr.filter(
             state.teams,
-            (item) =>
-              typeof name === "string" && Str.toLowerCase(item.name) === Str.toLowerCase(name),
+            (item) => Str.toLowerCase(item.name) === Str.toLowerCase(variables.name),
           ),
-          graphql.variables,
+          variables,
         ),
       },
     })
   }
   if (Str.includes("query Teams")(query)) {
-    return jsonResponse({ data: { teams: paginate(state.teams, graphql.variables) } })
+    const variables = decodeVariables(TeamsVariables, graphql.variables)
+    return jsonResponse({ data: { teams: paginate(state.teams, variables) } })
   }
   if (Str.includes("query TeamStates")(query)) {
+    const variables = decodeVariables(TeamStatesVariables, graphql.variables)
     const team = Option.getOrUndefined(
-      Arr.findFirst(state.teams, (item) => item.id === graphql.variables.teamId),
+      Arr.findFirst(state.teams, (item) => item.id === variables.teamId),
     )
     return jsonResponse({
-      data: { team: { states: paginate(team?.states ?? [], graphql.variables) } },
+      data: { team: { states: paginate(team?.states ?? [], variables) } },
     })
   }
   if (Str.includes("query TeamMembers")(query)) {
+    const variables = decodeVariables(TeamMembersVariables, graphql.variables)
     const team = Option.getOrUndefined(
-      Arr.findFirst(state.teams, (item) => item.id === graphql.variables.teamId),
+      Arr.findFirst(state.teams, (item) => item.id === variables.teamId),
     )
     return jsonResponse({
-      data: { team: { members: paginate(team?.members ?? [], graphql.variables) } },
+      data: { team: { members: paginate(team?.members ?? [], variables) } },
     })
   }
   if (Str.includes("query TeamLabels")(query)) {
-    const teamId = graphql.variables.teamId
+    const variables = decodeVariables(TeamLabelsVariables, graphql.variables)
     const labels = Arr.map(
-      Arr.filter(state.labels, (label) => label.teamId === teamId || label.teamId === null),
+      Arr.filter(
+        state.labels,
+        (label) => label.teamId === variables.teamId || label.teamId === null,
+      ),
       (label) => ({
         id: label.id,
         name: label.name,
@@ -97,31 +115,34 @@ const handleQuery = (
         team: label.teamId === null ? null : { id: label.teamId },
       }),
     )
-    return jsonResponse({ data: { issueLabels: paginate(labels, graphql.variables) } })
+    return jsonResponse({ data: { issueLabels: paginate(labels, variables) } })
   }
   if (Str.includes("query IssuePriorityValues")(query)) {
     return jsonResponse({ data: { issuePriorityValues: state.priorities } })
   }
   if (Str.includes("query UserById")(query)) {
-    const id = graphql.variables.id
-    const users = id === defaultViewer.id ? [{ id: defaultViewer.id }] : []
+    const variables = decodeVariables(UserByIdVariables, graphql.variables)
+    const users = variables.id === defaultViewer.id ? [{ id: defaultViewer.id }] : []
     return jsonResponse({ data: { users: { nodes: users } } })
   }
   if (Str.includes("query AvailableLabels")(query)) {
-    const teamId = graphql.variables.teamId
+    const variables = decodeVariables(LabelListVariables, graphql.variables)
     const available = Arr.map(
-      Arr.filter(state.labels, (label) => label.teamId === teamId || label.teamId === null),
+      Arr.filter(
+        state.labels,
+        (label) => label.teamId === variables.teamId || label.teamId === null,
+      ),
       ({ id, name, color }) => ({ id, name, color }),
     )
-    return jsonResponse({ data: { issueLabels: paginate(available, graphql.variables) } })
+    return jsonResponse({ data: { issueLabels: paginate(available, variables) } })
   }
   if (Str.includes("query Labels")(query)) {
-    const teamId = graphql.variables.teamId
+    const variables = decodeVariables(LabelListVariables, graphql.variables)
     const teamLabels = Arr.map(
-      Arr.filter(state.labels, (label) => label.teamId === teamId),
+      Arr.filter(state.labels, (label) => label.teamId === variables.teamId),
       ({ id, name, color }) => ({ id, name, color }),
     )
-    return jsonResponse({ data: { issueLabels: paginate(teamLabels, graphql.variables) } })
+    return jsonResponse({ data: { issueLabels: paginate(teamLabels, variables) } })
   }
   return handleProjectQuery(graphql, state.projects)
 }

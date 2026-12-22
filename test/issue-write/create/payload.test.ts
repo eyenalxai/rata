@@ -127,7 +127,7 @@ describe("issue create payload", () => {
     )
 
     const create = requestOf(recorder, "mutation CreateIssue")
-    expect(inputOf(create?.variables ?? {})).toEqual({
+    expect(inputOf(create?.variables ?? {})).toStrictEqual({
       teamId: "00000000-0000-0000-0000-000000000001",
       title: "No body",
     })

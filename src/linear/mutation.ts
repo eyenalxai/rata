@@ -2,7 +2,7 @@ import { Effect } from "effect"
 
 import type { LinearClientShape } from "@/linear/client"
 import type { LinearApiError } from "@/linear/errors"
-import type { ClientSchema } from "@/linear/schema"
+import type { ClientSchema, GraphQLVariables } from "@/linear/schema"
 
 import { LinearInternalError } from "@/linear/errors"
 import { maxRetries, retryPolicy } from "@/linear/retry"
@@ -16,7 +16,7 @@ type MutationFailure<E> = (message: string) => E
 
 type MutationSpec<S extends ClientSchema, A, E> = {
   readonly document: string
-  readonly variables: Record<string, unknown>
+  readonly variables: GraphQLVariables
   readonly response: S
   readonly select: (data: S["Type"]) => MutationValue<A>
   readonly message: string
@@ -25,7 +25,7 @@ type MutationSpec<S extends ClientSchema, A, E> = {
 
 type UnitMutationSpec<S extends ClientSchema, E> = {
   readonly document: string
-  readonly variables: Record<string, unknown>
+  readonly variables: GraphQLVariables
   readonly response: S
   readonly success: (data: S["Type"]) => boolean
   readonly message: string
@@ -61,7 +61,7 @@ const failureOf = <E>(
 const makeMutationRunner = (client: LinearClientShape): MutationRunner => {
   const attempt = <S extends ClientSchema>(
     document: string,
-    variables: Record<string, unknown>,
+    variables: GraphQLVariables,
     response: S,
   ): Effect.Effect<S["Type"], LinearApiError> =>
     client.executeMutationAttempt(document, variables, response).pipe(

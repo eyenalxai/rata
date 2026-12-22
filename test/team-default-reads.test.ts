@@ -8,6 +8,8 @@ import { jsonResponse, summaryNode } from "@test/issue-fixtures"
 import { describe, expect, test } from "bun:test"
 import { Array as Arr, Option, Schema, String as Str } from "effect"
 
+import type { JsonObject } from "@/domain/json"
+
 import { issueCommand } from "@/cli/issue"
 import { labelCommand, projectCommand, teamCommand } from "@/cli/registry"
 
@@ -327,7 +329,7 @@ describe("linked team agreement", () => {
 
 describe("issue search pages", () => {
   test("prints pure JSON for the linked team", async () => {
-    const variables: Record<string, unknown>[] = []
+    const variables: JsonObject[] = []
     const handler: Handler = (request) => {
       const body = readRequest(request)
       if (Str.includes("query Viewer")(body.query)) {

@@ -1,9 +1,10 @@
 import { Array as Arr, Effect, String as Str } from "effect"
 
 import type { ResolvedContext } from "@/context/model"
-import type { IssueId, TeamId } from "@/domain/id"
+import type { IssueId, TeamId, WorkflowStateId } from "@/domain/id"
 import type { Priority } from "@/domain/priority"
 import type { PublishDocument, PublishNode } from "@/domain/publish"
+import type { IssueCreateInput } from "@/linear/input"
 import type { ResolvedAssignee } from "@/tracker/assignee"
 import type { IssueSummary } from "@/tracker/model"
 import type { PublishEdgePlan } from "@/tracker/publish/model"
@@ -118,39 +119,28 @@ const createInput = Effect.fnUntraced(function* createPublishInput(
   context: ResolvedContext,
   teamId: TeamId,
   labels: readonly ResolvedLabel[],
-  states: ReadonlyMap<string, string>,
+  states: ReadonlyMap<string, WorkflowStateId>,
   assignee: ResolvedAssignee | undefined,
-): Effect.fn.Return<Readonly<Record<string, unknown>>> {
-  const input: Record<string, unknown> = {
+): Effect.fn.Return<IssueCreateInput> {
+  const state = effectiveState(draft.node, document)
+  const stateId = state === undefined ? undefined : states.get(Str.toLowerCase(state))
+  if (state !== undefined && stateId === undefined) {
+    return yield* Effect.die(`The state ${state} was not resolved before the publish plan.`)
+  }
+  const priority = effectivePriority(draft.node, document, context)
+  return {
     id: draft.id,
     teamId,
     title: draft.node.title,
+    ...(draft.node.body !== undefined && draft.node.body.length > 0
+      ? { description: draft.node.body }
+      : null),
+    ...(draft.parentId === null ? null : { parentId: draft.parentId }),
+    ...(labels.length === 0 ? null : { labelIds: Arr.map(labels, (label) => label.id) }),
+    ...(stateId === undefined ? null : { stateId }),
+    ...(assignee === undefined ? null : { assigneeId: assignee.id }),
+    ...(priority === null ? null : { priority: priorityValue(priority) }),
   }
-  if (draft.node.body !== undefined && draft.node.body.length > 0) {
-    input.description = draft.node.body
-  }
-  if (draft.parentId !== null) {
-    input.parentId = draft.parentId
-  }
-  if (labels.length > 0) {
-    input.labelIds = Arr.map(labels, (label) => String(label.id))
-  }
-  const state = effectiveState(draft.node, document)
-  if (state !== undefined) {
-    const stateId = states.get(Str.toLowerCase(state))
-    if (stateId === undefined) {
-      return yield* Effect.die(`The state ${state} was not resolved before the publish plan.`)
-    }
-    input.stateId = stateId
-  }
-  if (assignee !== undefined) {
-    input.assigneeId = assignee.id
-  }
-  const priority = effectivePriority(draft.node, document, context)
-  if (priority !== null) {
-    input.priority = priorityValue(priority)
-  }
-  return input
 })
 
 const makeEdges = Effect.fnUntraced(function* makePublishEdges(
