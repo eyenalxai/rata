@@ -1205,7 +1205,9 @@ A closed issue is skipped by `issue close`; a new comment posts once, and the
 same comment is skipped. A `canceled` or `duplicate` issue counts as closed.
 `issue create` always creates a new object. `admin label create` fails on a
 duplicate name with `conflict` unless `--if-not-exists` returns it with
-`created: false`.
+`created: false`. With `--if-not-exists`, if the create loses a race to a
+concurrent create, it re-reads the label and returns it with `created: false`;
+if the label is still absent it fails `not_found`.
 
 ## Executable hints
 
