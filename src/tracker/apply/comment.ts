@@ -51,8 +51,8 @@ const planCommentStep = Effect.fn("IssueApply.planCommentStep")(function* planCo
     target: ref,
     status,
     changes: {
-      ...(comment.dedupeKey === undefined ? {} : { dedupeKey: comment.dedupeKey }),
-      ...(commentId === undefined ? {} : { commentId }),
+      ...(comment.dedupeKey === undefined ? null : { dedupeKey: comment.dedupeKey }),
+      ...(commentId === undefined ? null : { commentId }),
     },
     changed: status === "updated" ? ["comment"] : [],
     actions: [commentAction(ref, status, commentId)],

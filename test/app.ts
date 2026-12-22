@@ -103,8 +103,8 @@ const testApp = (options: TestAppOptions = {}) => {
         options.database ??
         seededDatabaseLayer(options.repositories, options.profiles, options.cache),
       config: ConfigProvider.layer(ConfigProvider.fromEnvRecord(options.env ?? defaultEnv)),
-      ...(gateway === undefined ? {} : { gateway: LayerModule.succeed(LinearGateway, gateway) }),
-      ...(gateway === undefined || handler === undefined ? {} : { client: httpClient }),
+      ...(gateway === undefined ? null : { gateway: LayerModule.succeed(LinearGateway, gateway) }),
+      ...(gateway === undefined || handler === undefined ? null : { client: httpClient }),
     }),
     TestConsole.layer,
     helpLayer,

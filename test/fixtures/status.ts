@@ -2,7 +2,7 @@ import type { CliOptions } from "@test/cli-harness"
 import type { Handler } from "@test/fake-linear/model"
 import type { RepositorySeed } from "@test/fixtures/database"
 
-import { rootProgram, runCommand } from "@test/cli-harness"
+import { lastJson, rootProgram, runCommand } from "@test/cli-harness"
 import { defaultViewer } from "@test/fake-linear/model"
 import { Clock, Effect } from "effect"
 
@@ -26,8 +26,6 @@ const runStatus = (
     http: handler,
   })
 }
-
-const lastJson = (lines: readonly string[]): unknown => JSON.parse(lines.at(-1) ?? "")
 
 const now = (): Promise<number> => Effect.runPromise(Clock.currentTimeMillis)
 
