@@ -144,7 +144,7 @@ const layer = Layer.effect(
         teamId,
         after: options.after,
         limit: options.limit,
-        ...(options.all === undefined ? {} : { all: options.all }),
+        ...(options.all === undefined ? null : { all: options.all }),
       })
       return {
         issues: Arr.map(page.nodes, toSummary),

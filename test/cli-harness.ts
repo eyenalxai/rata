@@ -6,7 +6,7 @@ import type { Command as CliCommand } from "effect/cli"
 
 import { runTest } from "@test/app"
 import { makeMemoryGateway } from "@test/fake-linear/gateway/memory"
-import { Effect, Option, Schema } from "effect"
+import { Effect, Option, Predicate, Schema } from "effect"
 
 import type { CliExit, Root } from "@/cli/spec"
 import type { Surface, SurfaceError } from "@/cli/surface"
@@ -49,7 +49,7 @@ const runProgram = <A, E>(
   errors?: string[],
 ) => {
   const { errors: _errors, ...appOptions } = options
-  const output = { lines, ...(errors === undefined ? {} : { errors }) }
+  const output = { lines, ...(errors === undefined ? null : { errors }) }
   const stdio = {
     stdoutIsTerminal: Effect.succeed(true),
     ...appOptions.stdio,
@@ -137,7 +137,13 @@ const runIssueMemory = (
   )
 }
 
-const lastJson = (lines: readonly string[]): unknown => JSON.parse(lines.at(-1) ?? "")
+const lastJson = (lines: readonly string[]): object => {
+  const value: unknown = JSON.parse(lines.at(-1) ?? "")
+  if (!Predicate.isObject(value)) {
+    throw new TypeError("Expected the last output line to be a JSON object.")
+  }
+  return value
+}
 
 const lastJsonRecord = (lines: readonly string[]): Record<string, unknown> =>
   Option.getOrThrow(

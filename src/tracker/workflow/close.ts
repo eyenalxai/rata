@@ -53,8 +53,8 @@ const planClose = Effect.fn("IssueWorkflow.close")(function* planCloseWork(
   const commentDocument =
     comment === undefined ? undefined : { body: comment, dedupeKey: closeDedupeKey(comment) }
   const document: ApplyDocument = {
-    ...(state === undefined ? {} : { state }),
-    ...(commentDocument === undefined ? {} : { comment: commentDocument }),
+    ...(state === undefined ? null : { state }),
+    ...(commentDocument === undefined ? null : { comment: commentDocument }),
   }
   return yield* dependencies.apply.plan(context, ref, document, { command: "close", snapshot })
 })

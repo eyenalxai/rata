@@ -41,8 +41,6 @@ const numberField = (metadata: Metadata, key: string): number | null => {
 const booleanField = (metadata: Metadata, key: string): boolean | null =>
   Predicate.isBoolean(metadata[key]) ? metadata[key] : null
 
-const rawField = (metadata: Metadata, key: string): unknown => metadata[key] ?? null
-
 const repoField = (metadata: Metadata): string | null => {
   const repo = stringField(metadata, "repo")
   if (repo !== null) {
@@ -63,7 +61,7 @@ const toPullRequest = (attachment: AttachmentLike): PullRequest => {
     title: attachment.title,
     status: stringField(metadata, "status"),
     draft: booleanField(metadata, "draft"),
-    reviews: rawField(metadata, "reviews"),
+    reviews: metadata.reviews ?? null,
     hasConflicts: booleanField(metadata, "hasConflicts"),
     mergedAt: stringField(metadata, "mergedAt"),
     closedAt: stringField(metadata, "closedAt"),

@@ -1,10 +1,34 @@
 import type { OxlintConfig } from "oxlint"
 
+import cloudflare from "@cloudflare/oxlint-config"
 import { recommended } from "@effect/tsgo/oxlint-presets"
 import { defineConfig } from "oxlint"
 
 type PluginConfig = NonNullable<OxlintConfig["plugins"]>
 type RuleConfig = NonNullable<OxlintConfig["rules"]>
+type OverridesConfig = NonNullable<OxlintConfig["overrides"]>
+
+// rata is a Bun CLI with no React, browser accessibility, or Vitest surface.
+// Exclude those Cloudflare rule families, including the nkzw useEffect rule.
+const excludedPlugin = /^(?:vitest|react|jsx-a11y)\//
+const excludedCloudflareRules = new Set(["@nkzw/require-use-effect-arguments"])
+const isApplicableRule = (rule: string) =>
+  !excludedPlugin.test(rule) && !excludedCloudflareRules.has(rule)
+const filterRules = (rules: RuleConfig | undefined): RuleConfig =>
+  Object.fromEntries(
+    Object.entries(rules ?? {}).filter(([rule]) => isApplicableRule(rule)),
+  ) as RuleConfig
+const cloudflareRules = filterRules(cloudflare.rules)
+const cloudflareOverrides = (cloudflare.overrides ?? []).flatMap((override) => {
+  if (override.rules === undefined) return [override]
+  const rules = filterRules(override.rules)
+  return Object.keys(rules).length === 0 ? [] : [{ ...override, rules }]
+}) as OverridesConfig
+// The Cloudflare test override relaxes several TypeScript rules. Drop it so
+// tests stay as strict as production code.
+const strictCloudflareOverrides = cloudflareOverrides.filter(
+  (override) => override.rules?.["typescript/no-explicit-any"] !== "off",
+)
 
 // Adapted from vingroto's oxlint config.
 const basePlugins: PluginConfig = ["typescript", "unicorn", "oxc", "promise", "import", "node"]
@@ -156,11 +180,22 @@ const ignorePatterns = [
 ]
 
 export default defineConfig({
-  extends: [recommended],
-  plugins: basePlugins,
+  plugins: [...basePlugins, "effecttsgo"],
+  jsPlugins: cloudflare.jsPlugins ?? [],
+  options: { ...recommended.options, ...cloudflare.options, typeCheck: false },
   categories,
-  rules: { ...baseRules, ...effectRuleSeverities, ...disabledEffectRules },
+  rules: {
+    ...recommended.rules,
+    ...cloudflareRules,
+    ...baseRules,
+    ...effectRuleSeverities,
+    ...disabledEffectRules,
+    // Schema-derived GraphQL and JSON boundary types replace the unsafe
+    // dictionaries in the follow-up (RATA-201) and enable this rule.
+    "quality/no-unsafe-dictionary-type": "off",
+  },
   overrides: [
+    ...strictCloudflareOverrides,
     {
       files: ["src/**/*.ts", "test/**/*.ts"],
       rules: {
